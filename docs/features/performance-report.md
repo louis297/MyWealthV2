@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -31,6 +31,7 @@ related:
   - ../architecture.md
   - ../glossary.md
   - fund-tax.md
+  - fund-update.md
 ---
 
 # Performance report
@@ -241,7 +242,7 @@ The rules of [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-cha
 
 | ID | Rule |
 | --- | --- |
-| R29 | **One builder.** `ReportChart` draws every chart of every report: `Line` for a line chart and `Bars` for a bar chart, each from a plain record of what to draw, each returning an SVG document as a string whose user unit is one point. `ReportChartTicks` holds the rules of chart look "Ticks". Both are in `src/Application/Reports/Charts` and read no clock, no store and no font file. `CustomerPerformanceReport.Build` chooses what each chart draws; `CustomerPerformancePdf` calls the builder and places the SVG with QuestPDF's `Svg`, in a box of the chart's width and height. A generator draws no chart of its own. A chart is never split across two pages, and its title stays with it. |
+| R29 | **One builder.** `ReportChart` draws every chart of every report: `Line` for a line chart and `Bars` for a bar chart, each from a plain record of what to draw, each returning an SVG document as a string whose user unit is one point. `ReportChartTicks` holds the rules of chart look "Ticks". Both are in `src/Application/Reports/Charts` and read no clock, no store and no font file. `CustomerPerformanceReport.Build` chooses what each chart draws; `CustomerPerformancePdf` calls the builder and places the SVG with QuestPDF's `Svg`, in a box of the chart's width and height. A generator draws no chart of its own. A chart is never split across two pages, and its title stays with it. The builder draws two more things for the Fund Update of a managed fund, `Pie` and `RiskScale`, with the measures of R31 and the light values of the chart look ([fund-update.md](fund-update.md) R39; accepted 2026-12-29, landed 2026-12-29). |
 | R30 | **The ticks.** `ReportChartTicks` gives the ticks and the labels of chart look "The value axis" and "The time axis". Its functions take the width of a character and the least gap between two labels as arguments, because the rules are written in pixels for the portal. Called with 7 and 8, they give every worked case of the two tables of chart look "Ticks": that is the unit test the chart look asks for. A report calls them with the measures of R31. |
 | R31 | **Measures.** Those of the table below, for every chart of a report. The text is drawn by the SVG with the family name `Lato`, the face QuestPDF carries and the other text of the report is in; the builder reads no font. The width of a label is reckoned at 0.6 of the text size a character, so that the rules need no layout. The chart of the Funds Under Management Report is drawn with these measures and the rules of chart 1 ([funds-under-management-report.md](funds-under-management-report.md) R35; accepted 2026-12-10, landed 2026-12-10). |
 | R32 | **Chart 1, "Value".** A line chart as wide as the page's content, 782 points, and 150 points high. The series is the `value` of each day of `days`, an incomplete day drawn as chart look "Incomplete days" says: the stretch to it and from it dashed, a hollow marker, the first and the last only in a run of three or more. The reference line is `contributed` of each day, drawn as steps. The value axis is of money and is fitted to the values of the complete days and of the reference line together. End labels: the value of the last day with "Value" under it, and the last contributed value with "Start value plus net money in" under it. When `contributed` is `null` on a day, the reference line is not drawn, and the chart has the value only as its end label. Legend, when a day is incomplete: the hollow marker on a short dashed line and "Incomplete day". |
@@ -692,3 +693,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R31: a second report draws a chart with these measures. Accepted, not landed |
 | 2026-12-11 | — | The status note: regulations 210 and 211 were read on 2026-12-08, as §11 says. No rule changed |
 | 2026-12-28 | [fund-tax.md](fund-tax.md) | R24, statement 8: the words beside the tax withheld name the tax of a managed fund. No figure changes. Accepted 2026-12-28, landed 2026-12-28 |
+| 2026-12-29 | [fund-update.md](fund-update.md) | R29: two more drawings of the builder, a pie and a risk scale. No chart of this report changes. Accepted 2026-12-29, landed 2026-12-29 |

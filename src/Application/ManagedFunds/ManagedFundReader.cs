@@ -3,6 +3,7 @@ using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Updates;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
 
@@ -64,6 +65,8 @@ internal static class ManagedFundReader
             IncomeThrough = fund.IncomeThrough,
             AttributedThrough = fund.AttributedThrough,
             OpenFundTaxQuarters = (await FundTaxQuarterReader.OpenCountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id),
+            TargetInvestmentMix = (await FundTargetInvestmentMixReader.OfFundsAsync(db, [fund.Id], today, cancellationToken)).GetValueOrDefault(fund.Id),
+            LatestFundUpdate = (await FundUpdateReleaseReader.LatestAsync(db, [fund.Id], cancellationToken)).TryGetValue(fund.Id, out var released) ? released : null,
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
@@ -81,7 +84,8 @@ internal static class ManagedFundReader
 
     public static ManagedFundDto Item(
         ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit, ManagedFundFeeDto? fee,
-        int openFundChargePayments, DateOnly? multiRatePieFrom, int openFundTaxQuarters) => new()
+        int openFundChargePayments, DateOnly? multiRatePieFrom, int openFundTaxQuarters,
+        IReadOnlyList<TargetInvestmentMixRowDto>? targetInvestmentMix, DateOnly? latestFundUpdate) => new()
     {
         Id = fund.PublicId,
         TenantId = tenantPublicId,
@@ -100,6 +104,8 @@ internal static class ManagedFundReader
         IncomeThrough = fund.IncomeThrough,
         AttributedThrough = fund.AttributedThrough,
         OpenFundTaxQuarters = openFundTaxQuarters,
+        TargetInvestmentMix = targetInvestmentMix,
+        LatestFundUpdate = latestFundUpdate,
         Accounts = [.. accounts],
         RowVersion = Convert.ToBase64String(fund.RowVersion ?? [])
     };

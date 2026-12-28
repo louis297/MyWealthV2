@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-01
-last_updated: 2026-12-24
+last_updated: 2026-12-29
 related:
   - ../adviser-portal/adviser-portal-due-diligence.md
   - ../function-plan.md
@@ -29,6 +29,7 @@ related:
   - period-close.md
   - compliance-role.md
   - due-diligence-reliance.md
+  - fund-update.md
 ---
 
 # Adviser Portal BFF
@@ -278,7 +279,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/advice-review-reasons` | GET | TenantAdmin, Adviser, ComplianceOfficer: `advice.read` | [advice-review.md](advice-review.md) R40: the advice review reasons in the caller's scope, for the list and the count of the nav item Advice reviews (its R43, R44; accepted and landed 2026-12-24). The routes of one Customer's review are under `/users`. The Customer Portal BFF does not gain it |
 | `/managed-funds` | GET, POST, PUT, DELETE | TenantAdmin: `managed-funds.read` and `managed-funds.manage`; ComplianceOfficer: `managed-funds.read` | [managed-funds.md](managed-funds.md), [fund-valuation.md](fund-valuation.md), [fund-units.md](fund-units.md), [fund-dealing.md](fund-dealing.md) and [fund-charges.md](fund-charges.md): a managed fund with its accounts, valuations, unit, register, settlements and charges, for the pages of [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md) (its S1), [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md) and [adviser-portal-fund-charges.md](../adviser-portal/adviser-portal-fund-charges.md); accepted and landed 2026-12-27. The Customer Portal BFF does not gain it |
 | `/dealing-instructions` | GET, POST | TenantAdmin, Adviser: `dealing-instructions.read` and `dealing-instructions.place`; ComplianceOfficer: the first | [fund-dealing.md](fund-dealing.md) R6 to R11, R41, R42: applications and redemptions, for the pages of [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md) (its S1; accepted and landed 2026-12-27) |
-| `/dealing-funds` | GET | TenantAdmin, Adviser, ComplianceOfficer: `dealing-instructions.read` | [fund-dealing.md](fund-dealing.md) R43: the funds that can be dealt in, for the same pages (accepted and landed 2026-12-27) |
+| `/dealing-funds` | GET | TenantAdmin, Adviser, ComplianceOfficer: `dealing-instructions.read` | [fund-dealing.md](fund-dealing.md) R43: the funds that can be dealt in, for the same pages (accepted and landed 2026-12-27). The released fund updates of a fund and their download are under the same prefix, and the settings, the figures and the release of a fund update under `/managed-funds` ([fund-update.md](fund-update.md) §8; accepted 2026-12-29, landed 2026-12-29); no page calls them yet |
 
 R20. There is no open `/api/{**path}` catch-all.
 
@@ -488,3 +489,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) | §8.3: the pages that call the disclosure statement, the adviser statement and the disclosure lines. The allow-list does not change. Accepted, not landed |
 | 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) | The pages of §8.3 landed. The allow-list did not change |
 | 2026-12-27 | [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md) | §8.3: the prefixes `/managed-funds`, `/dealing-instructions` and `/dealing-funds`. R20 unchanged: the list is in §8.3. Accepted, landed 2026-12-27 |
+| 2026-12-29 | [fund-update.md](fund-update.md) | §8.3: a note. The new routes are under prefixes that are proxied, and the allow-list does not change. Accepted 2026-12-29, landed 2026-12-29 |

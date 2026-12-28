@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-28
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../adr/0013-roles-authorization-single-user-table.md
@@ -18,6 +18,7 @@ related:
   - fund-pricing-errors.md
   - fund-income.md
   - fund-tax.md
+  - fund-update.md
   - interest-run.md
   - customers.md
   - due-diligence-records.md
@@ -475,7 +476,7 @@ A certificate line (R37). `s` is the tax summary and `h` its holder (R12).
 
 | ID | Rule |
 | --- | --- |
-| R51 | **What later items rely on, and add.** MF11 reads the tax lines for the return of a fund after tax, and nothing of this slice. MF12 adds a last day to the tax settings; a fund tax year is then final when the last quarter the fund has in that tax year is `Applied`, which is quarter 4 until then. A portal spec of this item adds the pages: the IRD number on the tax details of a Customer and on the tax settings of a fund, the return figures of a quarter, the tax years of a fund with their unit holders and the files made, the form of the batch and of the two reports, what a Customer reads of a tax year, the link to an exit notice on a tax line, and a tax year in the rich seed. A later kind of file changes no record that is stored. |
+| R51 | **What later items rely on, and add.** MF11 reads the tax lines for the return of a fund after tax, and nothing of this slice. MF12 adds a last day to the tax settings; a fund tax year is then final when the last quarter the fund has in that tax year is `Applied`, which is quarter 4 until then. A portal spec of this item adds the pages: the IRD number on the tax details of a Customer and on the tax settings of a fund, the return figures of a quarter, the tax years of a fund with their unit holders and the files made, the form of the batch and of the two reports, what a Customer reads of a tax year, the link to an exit notice on a tax line, and a tax year in the rich seed. A later kind of file changes no record that is stored. MF11 is answered: it reads the fund attributions and the applied quarters of MF9 and no tax line, and nothing of this slice ([fund-update.md](fund-update.md) R13; accepted 2026-12-29, landed 2026-12-29). |
 | R52 | **Nothing else changes.** A fund income, a fund attribution, a fund tax quarter and a tax line are as they were, and so is every figure MF9 gives: the `totals` of a quarter still sum the lines as they were worked out ([fund-tax.md](fund-tax.md) R40). No tax is worked out, no unit is cancelled or issued, nothing is posted to the ledger and no line of a fund valuation is added. `irdNumberHeld` decides what it decided, and a stored number changes no withholding and no rate. The three attributes of the tax profile and its write are as they were, except the one refusal of R5, and its `rowVersion` moves only with a stored number (R5). A report batch of the Customer Statement and of the Performance Report, and the choice of a Customer for automatic reports, are as they were. A fund with no tax settings, a Tenant with no fund and a Customer who holds no unit see no route answer differently, except the new fields that are `null`, empty or `false`. Period close gets no new bound. The simulator does not change. |
 
 Policies: none new. The routes of a Customer's IRD number take the policies of the tax profile; the reads under `/managed-funds` `managed-funds.read`; the IRD number of a fund, the files and the exit notices of a quarter `managed-funds.manage`; the summaries of an Account `accounts.read`; the three reports the policies of their scope.
@@ -938,3 +939,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless
 | 2026-12-28 | Written for review (managed fund roadmap MF10) |
 | 2026-12-28 | Accepted. The thirty-three points of §11 confirmed as recommended, the rest of Q16 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11: R5, R6, R16, R18, R43, R48, R52, §6, §7 and §9 |
 | 2026-12-28 | Landed. "Found while building" added to §11. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |
+| 2026-12-29 | [fund-update.md](fund-update.md) accepted: R51, answered. No rule changed. Accepted 2026-12-29, landed 2026-12-29 |

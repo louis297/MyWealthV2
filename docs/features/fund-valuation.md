@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-25
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -36,6 +36,7 @@ related:
   - fund-charges.md
   - fund-pricing-errors.md
   - fund-tax.md
+  - fund-update.md
 ---
 
 # Fund valuation: the net asset value of a day
@@ -245,7 +246,7 @@ What the example shows:
 | --- | --- |
 | R29 | **The figure later items rely on.** An item that needs the value of a fund on a past day reads the fund valuation of that day. When the day is not stored yet, it waits; when the stored day is incomplete, it decides itself what to do, as the readers of a stored valuation do ([valuation-run.md](valuation-run.md) R25). The unit price is the first reader: for each pricing day it divides `netAssetValue` by the units on issue at the end of the day before, and it holds back the price of an incomplete day. The run values the fund's accounts, then the fund and its price, then the other Accounts, so that a unit holder's stored valuation of a day reads that day's price. That is why R22 puts the fund in the valuation run and not in a job beside it ([fund-units.md](fund-units.md) R21 to R23, R34; accepted 2026-12-25, landed 2026-12-26). |
 | R30 | **Lines that later items add.** MF4 adds the money of applications dealt and not yet paid in, and redemptions dealt and not yet paid; MF5 the fee accrued and not paid; MF9 the tax to pay. Each is a new kind with a side, a rule of its own for which rows count on a day, and the fold of R12. A new kind changes no fund valuation that is already stored. MF4's two kinds: a settlement has a line from the day after its pricing day until its money is booked on the fund account ([fund-dealing.md](fund-dealing.md) R32; accepted 2026-12-26, landed 2026-12-26). MF5's two kinds: what each fund charge has accrued through the day, to the cent, less what was paid by the end of the day ([fund-charges.md](fund-charges.md) R18, R19; accepted 2026-12-26, landed 2026-12-26). MF7's two kinds: what the firm owes the fund for a pricing error, and what the fund owes former unit holders, each from the day after the error is applied until the money is booked ([fund-pricing-errors.md](fund-pricing-errors.md) R34; accepted 2026-12-27, landed 2026-12-27). MF8 adds no line: the income of a day is a record of its own, and its tax is in no net asset value before MF9 ([fund-income.md](fund-income.md) R33; accepted 2026-12-27, landed 2026-12-28). MF9 adds what the fund owes Inland Revenue for an applied quarter, or is owed by it, from the day after the tax is applied until its payment is booked ([fund-tax.md](fund-tax.md) R27; accepted 2026-12-28, landed 2026-12-28). |
-| R31 | **Nothing else changes.** A stored valuation is as it was: it still leaves out a dividend that has gone ex, for a fund account and for every Account of a Customer ([account-valuation.md](account-valuation.md) R6). The performance read of a fund account still follows its stored valuations and is not the return of the fund ([managed-funds.md](managed-funds.md) R14). No figure about Customers reads a fund valuation ([managed-funds.md](managed-funds.md) R35). No domain event is raised, nothing is posted to the ledger, and no route answers differently for a Tenant with no fund. |
+| R31 | **Nothing else changes.** A stored valuation is as it was: it still leaves out a dividend that has gone ex, for a fund account and for every Account of a Customer ([account-valuation.md](account-valuation.md) R6). The performance read of a fund account still follows its stored valuations and is not the return of the fund ([managed-funds.md](managed-funds.md) R14). No figure about Customers reads a fund valuation ([managed-funds.md](managed-funds.md) R35). No domain event is raised, nothing is posted to the ledger, and no route answers differently for a Tenant with no fund. The return of the fund is worked out from its published unit prices ([fund-update.md](fund-update.md) R10; accepted 2026-12-29, landed 2026-12-29). |
 
 Policies: none new. The reads take `managed-funds.read`.
 
@@ -690,3 +691,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) accepted: R13, R19, R26, R30, the line kinds `CompensationReceivable` and `CompensationPayable`. R20, the question a person asks is the price check. Accepted, landed 2026-12-27 |
 | 2026-12-27 | [fund-income.md](fund-income.md) accepted: R10, R11, the entitlement is also income of its ex day. R22, R23, the income step and three counts more. R30, no line added. Accepted 2026-12-27, landed 2026-12-28 |
 | 2026-12-28 | [fund-tax.md](fund-tax.md) accepted: R13, R26, R30, the line kinds `TaxPayable` and `TaxReceivable`. R22, the attribution step and four counts more. Accepted 2026-12-28, landed 2026-12-28 |
+| 2026-12-29 | [fund-update.md](fund-update.md) accepted: R31, a pointer. No rule changed. Accepted 2026-12-29, landed 2026-12-29 |

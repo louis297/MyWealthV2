@@ -3,7 +3,7 @@ title: Performance report roadmap
 status: note
 language: en
 created: 2026-12-05
-updated: 2026-12-23
+updated: 2026-12-29
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -288,10 +288,10 @@ For one account. PF1 writes this as a rule; the questions in the last column dec
 | The return of an External account | Later. Its stored days are the closed days of its Tenant only (closed-day-valuations), and its flows are numbers a caller typed. A later item can report its closed days (Q1) |
 | The return of an Adviser's book or of the firm, a composite, the GIPS presentation rules and a claim of compliance | Not planned. The platform keeps no history of assignments (valuation-history R4), and a composite needs rules for which accounts belong to it |
 | The return of a model portfolio, and of the accounts that follow one | Later, with a history of portfolio assignments. Item AD5 of [advice-roadmap.md](advice-roadmap.md) added that history: an assignment keeps when and how it was removed, and a read gives the assignments an account had ([advice-assignments.md](../features/advice-assignments.md) R16, R19; accepted and landed 2026-12-23). An assignment removed before it landed has no end day. The return itself is future-plans §16 |
-| A benchmark beside a return | Later. The instrument catalog has no index, and an index needs a price history of its own |
+| A benchmark beside a return | Later. The instrument catalog has no index, and an index needs a price history of its own. A fund update of a managed fund prints the rows of its market index as not available until then ([fund-update.md](../features/fund-update.md) R28; accepted 2026-12-29, landed 2026-12-29) |
 | The return of one holding, and what each holding or currency added to the total (contribution, attribution) | Later. The stored lines hold the value of each holding per day, so the data is there |
 | A return after the Customer's own tax | Not planned. It needs the Customer's tax position; the FIF report and the income summary are what the platform says about tax |
-| Risk figures: volatility, drawdown, a ratio | Later |
+| Risk figures: volatility, drawdown, a ratio | Later, for an account and a Customer. A managed fund has one: a risk indicator from the annualised standard deviation of its weekly returns ([fund-update.md](../features/fund-update.md) R26; accepted 2026-12-29, landed 2026-12-29) |
 | Stored returns, and a return frozen at a period close | Later, if a firm's figures must not move (§1.3). Period close already keeps a closed day's prices and rates (closed-day-market-data) |
 | Income earned and a fee accrued as part of a value | Not in the first version (Q7, Q8). It would change the stored valuation, not this step |
 | A return up to today | Not planned. A return ends at the last final day (valuation-run R4) |

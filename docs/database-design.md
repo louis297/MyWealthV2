@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-28
+updated: 2026-12-29
 related:
   - README.md
   - glossary.md
@@ -24,6 +24,7 @@ related:
   - features/fund-income.md
   - features/fund-tax.md
   - features/fund-tax-statements.md
+  - features/fund-update.md
 ---
 
 # Database design
@@ -454,6 +455,7 @@ Beyond PK / unique constraints already listed:
 0110_fund_income.sql                       -- FundTaxSettings, FundIncomes, FundIncomeLines; a column on ManagedFunds, three on ValuationRuns, a key on StoredValuationLines
 0111_fund_tax.sql                          -- CustomerInvestorRateNotices, FundAttributions, FundAttributionLines, FundTaxQuarters, FundTaxLines; columns on six tables; the source kinds of Transactions
 0112_fund_tax_statements.sql               -- InlandRevenueFiles; three columns on CustomerTaxProfiles, one on FundTaxSettings; three Reports rows
+0113_fund_update.sql                       -- FundUpdateSettings, FundKeyPersonnel, FundTargetInvestmentMixes, FundTargetInvestmentMixRows, FundUpdateReleases; one Reports row
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1252,6 +1254,19 @@ Feature spec: [features/fund-tax-statements.md](features/fund-tax-statements.md)
 
 All FKs RESTRICT and with `TenantId`. No back-fill. A tax summary and a figure of a return are worked out on the read, and no table holds one.
 
+### 11.55 Fund update (accepted 2026-12-29, landed 2026-12-29)
+
+Feature spec: [features/fund-update.md](features/fund-update.md) §6. Script `0113_fund_update.sql`; it runs after the script of §11.54. It adds five tables:
+
+- `FundUpdateSettings` — at most one row per fund (unique `ManagedFundId`), written in place. `SchemeName`, `Description`, `RiskProfileUrl`, `OfferRegisterUrl`, `CurrencyHedging` and `Notes`, all NULL; `StatedRiskCategory tinyint NULL` (CHECK 1 to 7) with `StatedRiskBasis` (CHECK both or neither); `PreparedUnderActStated bit`; `UpdatedByUserId`, `UpdatedByName`, `UpdatedAt`; `RowVersion`.
+- `FundKeyPersonnel` — one row per person of the settings. `Position` (CHECK 1 to 5; unique in the settings), `Name`, `Title`, `PositionSince`, and the four columns of another position (CHECK all or none; `OtherMonths` 0 to 1,200).
+- `FundTargetInvestmentMixes` — dated rows. `EffectiveFrom date NULL`: the first row of a fund has none (a filtered unique index), and two rows never have the same day (another). `CreatedByUserId`, `CreatedAt`, `RowVersion`.
+- `FundTargetInvestmentMixRows` — one row per asset category of a mix. `Category tinyint` (CHECK 1 to 9; unique in the mix), `PercentValue tinyint` (CHECK 1 to 100). The sum of 100 is held by the Domain.
+- `FundUpdateReleases` — the released executions, never deleted. `QuarterEnd` (CHECK a quarter end), `ReportExecutionId`, who released it and when, `ReplacedAt`, and the four columns of a withdrawal (CHECK all or none; not with `ReplacedAt`). A filtered unique index on `(ManagedFundId, QuarterEnd)`: one current release.
+- `Reports` — the row `fund-update`.
+
+All FKs RESTRICT and with `TenantId`. No back-fill. A return, a figure and a risk indicator are worked out on the read, and no table holds one.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1464,6 +1479,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-27 | `0110` | Fund income (§11.52): tables `FundTaxSettings`, `FundIncomes` and `FundIncomeLines`; `ManagedFunds.IncomeThrough` (§11.46); three counts on `ValuationRuns` (§11.22); unique `(TenantId, Id)` on `StoredValuationLines` (§11.22). No back-fill. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
 | 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
 | 2026-12-28 | `0112` | Fund tax statements (§11.54): table `InlandRevenueFiles`; an IRD number on `CustomerTaxProfiles` and on `FundTaxSettings`; three `Reports` rows. No back-fill. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
+| 2026-12-29 | `0113` | Fund update (§11.55): tables `FundUpdateSettings`, `FundKeyPersonnel`, `FundTargetInvestmentMixes`, `FundTargetInvestmentMixRows` and `FundUpdateReleases`; one `Reports` row. No back-fill. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-update.md](features/fund-update.md)) |
 
 ---
 

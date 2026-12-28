@@ -34,3 +34,9 @@ public sealed record BarSlot(string Label, decimal? Value);
 /// <summary>What a bar chart of returns draws (performance-report R34): its size in points, its slots, and an optional
 /// line of legend.</summary>
 public sealed record BarChart(double Width, double Height, IReadOnlyList<BarSlot> Slots, string? Legend = null);
+
+/// <summary>A slice of a pie: its label, with the figure in it, and its size.</summary>
+public sealed record PieSlice(string Label, decimal Value);
+
+/// <summary>What a pie draws (fund-update R39): its size in points and its slices, each above 0, in their order.</summary>
+public sealed record PieChart(double Width, double Height, IReadOnlyList<PieSlice> Slices);

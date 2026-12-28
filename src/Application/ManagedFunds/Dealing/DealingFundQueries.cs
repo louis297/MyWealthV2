@@ -2,6 +2,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Updates;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
@@ -9,7 +10,8 @@ using MyWealthV2.Domain.ManagedFunds;
 namespace MyWealthV2.Application.ManagedFunds.Dealing;
 
 /// <summary>Fund-dealing R43: what a person who deals in a fund reads of it. The next pricing day and its cut-off are what an
-/// instruction entered now would get, and the three dealing settings are those of that day.</summary>
+/// instruction entered now would get, and the three dealing settings are those of that day. The latest fund update is the latest quarter
+/// end whose fund update is released (fund-update R42).</summary>
 public sealed record DealingFundDto(
     Guid ManagedFundId,
     string Name,
@@ -24,7 +26,8 @@ public sealed record DealingFundDto(
     decimal MinimumApplicationAmount,
     decimal MinimumHoldingUnits,
     int PriceDecimals,
-    int UnitDecimals);
+    int UnitDecimals,
+    DateOnly? LatestFundUpdate);
 
 /// <summary>Fund-dealing R43: the Open funds of the caller's Tenant that have a unit, by name. No account, no bank account, no
 /// valuation and no register: those stay under <c>/managed-funds</c>.</summary>
@@ -58,10 +61,11 @@ public class GetDealingFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
         var settings = (await db.UnitPricingSettings.AsNoTracking()
                 .Where(row => ids.Contains(row.ManagedFundId)).ToListAsync(cancellationToken))
             .ToLookup(row => row.ManagedFundId);
+        var released = await FundUpdateReleaseReader.LatestAsync(db, ids, cancellationToken);
         var now = time.GetUtcNow();
         return new PagedList<DealingFundDto>
         {
-            Items = funds.Select(fund => Item(fund, units[fund.Id], settings[fund.Id].ToList(), now)).ToList(),
+            Items = funds.Select(fund => Item(fund, units[fund.Id], settings[fund.Id].ToList(), released.TryGetValue(fund.Id, out var end) ? end : null, now)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount
@@ -69,7 +73,7 @@ public class GetDealingFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
     }
 
     private static DealingFundDto Item(
-        ManagedFund fund, ManagedFundUnitDto unit, IReadOnlyCollection<UnitPricingSettings> settings, DateTimeOffset now)
+        ManagedFund fund, ManagedFundUnitDto unit, IReadOnlyCollection<UnitPricingSettings> settings, DateOnly? latestFundUpdate, DateTimeOffset now)
     {
         var next = DealingRules.PricingDayFor(now, fund.NextDayToPrice, settings);
         var terms = UnitPricingSettings.On(settings, next.PricingDay);
@@ -87,6 +91,7 @@ public class GetDealingFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
             terms.MinimumApplicationAmount,
             terms.MinimumHoldingUnits,
             terms.PriceDecimals,
-            terms.UnitDecimals);
+            terms.UnitDecimals,
+            latestFundUpdate);
     }
 }

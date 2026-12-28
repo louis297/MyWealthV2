@@ -12,10 +12,13 @@ public static class PrescribedInvestorRates
     /// <summary>R6: the rate of a Customer who notified none.</summary>
     public const decimal Default = 28m;
 
-    /// <summary>The low and the mid rate of Inland Revenue's file layout, whose top rate is <see cref="Default"/>
+    /// <summary>The low and the mid rate of Inland Revenue's file layout, whose top rate is <see cref="Top"/>
     /// (docs/features/fund-tax-statements.md R3).</summary>
     public const decimal Low = 10.5m;
     public const decimal Mid = 17.5m;
+
+    /// <summary>The highest of the four: the rate of the model unit holder (docs/features/fund-update.md R3, R12).</summary>
+    public const decimal Top = 28m;
 
     /// <summary>R5: the rates a notice may have, lowest first.</summary>
     public static IReadOnlyList<decimal> All { get; } = [0m, Low, Mid, Default];

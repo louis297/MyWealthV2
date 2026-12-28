@@ -16,6 +16,7 @@ using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
 using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Updates;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuationByDate;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
@@ -97,6 +98,18 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxYears, "{id}/tax-years").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundUpdateSettings, "{id}/fund-update-settings").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(WriteFundUpdateSettings, "{id}/fund-update-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundTargetInvestmentMixes, "{id}/target-investment-mixes").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(AddFundTargetInvestmentMix, "{id}/target-investment-mixes").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundTargetInvestmentMixById, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(ChangeFundTargetInvestmentMix, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeleteFundTargetInvestmentMix, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundReturn, "{id}/returns").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundUpdateQuarters, "{id}/fund-updates").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundUpdateFigures, "{id}/fund-updates/{quarterEnd}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(ReleaseFundUpdate, "{id}/fund-updates/{quarterEnd}/release").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(WithdrawFundUpdate, "{id}/fund-updates/{quarterEnd}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -854,6 +867,97 @@ public class ManagedFunds : IEndpointGroup
         command.FundId = id;
         command.ErrorId = errorId;
         command.LineId = lineId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Read the return of a managed fund")]
+    [EndpointDescription("Returns the change of the published unit price from the day before from to the end of to, before tax and after the tax of a unit holder at 28%. Defaults to the time since the first price day, and to is at most the last day the fund is dealt for. The answer has the day each price is of, and the pricing errors of those days. Status NoPrice and no figure for a fund with no return yet (fund-update R9 to R15, R44).")]
+    public static async Task<Ok<FundReturnDto>> GetFundReturn(
+        ISender sender, Guid id, string? from = null, string? to = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundReturnQuery(id, from, to, tenantId)));
+
+    [EndpointSummary("Get the fund update settings of a managed fund")]
+    [EndpointDescription("Returns the firm's own texts for the fund update of the fund, with the key personnel and the risk category that the firm states. A fund with no settings yet has an empty record with no rowVersion (fund-update R4, R46).")]
+    public static async Task<Ok<FundUpdateSettingsDto>> GetFundUpdateSettings(ISender sender, Guid id, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundUpdateSettingsQuery(id, tenantId)));
+
+    [EndpointSummary("Write the fund update settings of a managed fund")]
+    [EndpointDescription("Replaces the whole record: what the body leaves out is empty. The first write of a fund takes no rowVersion. TenantAdmin only (fund-update R4 to R6).")]
+    public static async Task<NoContent> WriteFundUpdateSettings(ISender sender, Guid id, WriteFundUpdateSettingsCommand command)
+    {
+        command.FundId = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the target investment mixes of a managed fund")]
+    [EndpointDescription("Returns every target investment mix of the fund: the first row, which has no effectiveFrom, then by effectiveFrom, each with its state: InEffect or Pending (fund-update R7, R46).")]
+    public static async Task<Ok<PagedList<FundTargetInvestmentMixDto>>> GetFundTargetInvestmentMixes(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTargetInvestmentMixesQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("Add a target investment mix to a managed fund")]
+    [EndpointDescription("Adds what the fund aims to hold: a whole percentage per asset category, adding up to 100. The first one of a fund takes no effectiveFrom; every other needs a day after today (UTC). TenantAdmin only (fund-update R7, R8).")]
+    public static async Task<Created<CreatedFundTargetInvestmentMixDto>> AddFundTargetInvestmentMix(
+        ISender sender, Guid id, AddFundTargetInvestmentMixCommand command)
+    {
+        command.FundId = id;
+        var mixId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/target-investment-mixes/{mixId}", new CreatedFundTargetInvestmentMixDto(mixId));
+    }
+
+    [EndpointSummary("Get one target investment mix of a managed fund")]
+    [EndpointDescription("Returns one target investment mix by PublicId, with its state: InEffect or Pending (fund-update R46).")]
+    public static async Task<Ok<FundTargetInvestmentMixDto>> GetFundTargetInvestmentMixById(ISender sender, Guid id, Guid mixId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTargetInvestmentMixByIdQuery(id, mixId, tenantId)));
+
+    [EndpointSummary("Change a pending target investment mix of a managed fund")]
+    [EndpointDescription("Replaces the whole of a mix that has not reached its first day. One in effect is 409 target_investment_mix_in_effect. TenantAdmin only (fund-update R8).")]
+    public static async Task<NoContent> ChangeFundTargetInvestmentMix(
+        ISender sender, Guid id, Guid mixId, ChangeFundTargetInvestmentMixCommand command)
+    {
+        command.FundId = id;
+        command.MixId = mixId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete a pending target investment mix of a managed fund")]
+    [EndpointDescription("Deletes a mix that has not reached its first day. One in effect is 409 target_investment_mix_in_effect. TenantAdmin only (fund-update R8).")]
+    public static async Task<NoContent> DeleteFundTargetInvestmentMix(ISender sender, Guid id, Guid mixId, Guid? tenantId = null)
+    {
+        await sender.Send(new DeleteFundTargetInvestmentMixCommand(id, mixId, tenantId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the quarter ends of a managed fund")]
+    [EndpointDescription("Returns a paged list of the quarter ends that have come since the fund had its first price, the latest first: whether the figures of each can be read, and what it waits for: NoPrice, NotDealt or NotAttributed (fund-update R16, R45).")]
+    public static async Task<Ok<PagedList<FundUpdateQuarterDto>>> GetFundUpdateQuarters(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundUpdateQuartersQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("Read the figures of a managed fund at a quarter end")]
+    [EndpointDescription("Returns what a fund update prints: the value of the fund, its returns before and after tax, its fund charges, what it invests in, its largest assets and its risk indicator, with the notes that apply and what is not stated yet. Worked out on the read. A quarter end that is not ready has its reason and no figure (fund-update R17 to R29, R45).")]
+    public static async Task<Ok<FundUpdateDto>> GetFundUpdateFigures(ISender sender, Guid id, string quarterEnd, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundUpdateFiguresQuery(id, quarterEnd, tenantId)));
+
+    [EndpointSummary("Release the fund update of a quarter")]
+    [EndpointDescription("Makes a finished execution of the Fund Update the fund update of the quarter, which an Adviser and a Customer read under /dealing-funds. It replaces the one released before; the same execution again changes nothing. TenantAdmin only (fund-update R40).")]
+    public static async Task<NoContent> ReleaseFundUpdate(ISender sender, Guid id, string quarterEnd, ReleaseFundUpdateCommand command)
+    {
+        command.FundId = id;
+        command.QuarterEnd = quarterEnd;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw the released fund update of a quarter")]
+    [EndpointDescription("Ends the current release, with a reason. It is kept, and nobody reads the document under /dealing-funds until the next release. TenantAdmin only (fund-update R41).")]
+    public static async Task<NoContent> WithdrawFundUpdate(ISender sender, Guid id, string quarterEnd, WithdrawFundUpdateCommand command)
+    {
+        command.FundId = id;
+        command.QuarterEnd = quarterEnd;
         await sender.Send(command);
         return TypedResults.NoContent();
     }

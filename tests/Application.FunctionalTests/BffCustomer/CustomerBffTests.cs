@@ -219,6 +219,16 @@ public class CustomerBffTests : TestBase
             json.RootElement.GetProperty("items").GetArrayLength().ShouldBe(0);
         }
 
+        // fund-update R42, R43: the released fund updates and their download reach the API, which refuses the parameter.
+        foreach (var path in new[] { "fund-updates", "fund-updates/2028-03-31/download" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/dealing-funds/{Guid.NewGuid()}/{path}?tenantId={tenant.PublicId}");
+            request.Headers.TryAddWithoutValidation("Cookie", session);
+            var response = await _bff.SendAsync(request);
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, path);
+            (await response.Content.ReadAsStringAsync()).ShouldContain("TenantId cannot be set.");
+        }
+
         // customer-portal-fund-units S1 (R20): the two prefixes of dealing are proxied for GET only.
         foreach (var path in new[] { "/api/dealing-funds", "/api/dealing-instructions", $"/api/dealing-instructions/{Guid.NewGuid()}/cancel" })
         {
