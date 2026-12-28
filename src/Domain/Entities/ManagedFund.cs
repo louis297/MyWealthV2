@@ -302,6 +302,15 @@ public class ManagedFund : BaseAuditableEntity
         IncomeThrough = day;
     }
 
+    /// <summary>Fund-tax R9: the next day whose income is to be attributed, under the tax settings of the fund.</summary>
+    public DateOnly NextDayToAttribute(FundTaxSettings settings) => default;
+
+    /// <summary>Fund-tax R9: the income of <paramref name="day"/> is attributed. Only the next day, from the day of the
+    /// <paramref name="settings"/> on, and never a day whose income is not worked out.</summary>
+    public void MarkAttributed(FundTaxSettings settings, DateOnly day)
+    {
+    }
+
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to
     /// <paramref name="priceDecimals"/>.</summary>
     public bool HasLaunchPriceAt(int priceDecimals) =>

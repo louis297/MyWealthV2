@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Tax;
 
@@ -54,8 +55,16 @@ internal static class FundTaxFixtures
         new(E, 5, Rate(28m, InvestorRateBasis.NotNotified), 840m, 70m, 0m, 0m)
     ];
 
+    /// <summary>The fund, with its income attributed through <paramref name="day"/>.</summary>
+    public static ManagedFund Attributed(DateOnly? day)
+    {
+        var fund = DealingFixtures.Fund();
+        typeof(ManagedFund).GetProperty(nameof(ManagedFund.AttributedThrough))!.SetValue(fund, day);
+        return fund;
+    }
+
     public static FundTaxQuarter WorkedOut(bool complete = true, IReadOnlyList<FundTaxLineInput>? inputs = null) =>
-        FundTaxQuarter.WorkOut(DealingFixtures.Fund(), Quarter, complete, inputs ?? Inputs(), RunId, At);
+        FundTaxQuarter.WorkOut(Attributed(Friday), Quarter, complete, inputs ?? Inputs(), RunId, At);
 
     /// <summary>Every line with its outcome at the price of Monday 3 January.</summary>
     public static FundTaxQuarter WithOutcomes()

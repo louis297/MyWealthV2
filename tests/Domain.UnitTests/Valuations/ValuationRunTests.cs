@@ -174,6 +174,41 @@ public class ValuationRunTests
         run.CompletedAt.ShouldBeNull();
     }
 
+    /// <summary>Fund-tax R26, R36: a quarter is worked out in a run that has no day of the fund too.</summary>
+    [Test]
+    public void TheTaxOfTheFunds_IsCounted()
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+        (run.FundAttributionDays, run.FundTaxQuartersWorkedOut, run.FundTaxQuartersHeld, run.FundTaxLinesApplied).ShouldBe((0, 0, 0, 0));
+
+        run.Complete(
+            Counts(1, 0, 0, 0, funds: 1) with
+            {
+                FundAttributionDays = 3, FundTaxQuartersWorkedOut = 2, FundTaxQuartersHeld = 1, FundTaxLinesApplied = 5
+            },
+            At);
+
+        (run.FundAttributionDays, run.FundTaxQuartersWorkedOut, run.FundTaxQuartersHeld, run.FundTaxLinesApplied).ShouldBe((3, 2, 1, 5));
+    }
+
+    [TestCase(-1, 0, 0, 0)]
+    [TestCase(0, -1, 0, 0)]
+    [TestCase(0, 1, -1, 0)]
+    [TestCase(0, 1, 2, 0)]
+    [TestCase(0, 0, 0, -1)]
+    public void Complete_WithTaxCountsThatDoNotFit_IsRefused(int days, int workedOut, int held, int lines)
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+
+        Should.Throw<DomainException>(() => run.Complete(
+            Counts(1, 0, 0, 0, funds: 1) with
+            {
+                FundAttributionDays = days, FundTaxQuartersWorkedOut = workedOut, FundTaxQuartersHeld = held, FundTaxLinesApplied = lines
+            },
+            At));
+        run.CompletedAt.ShouldBeNull();
+    }
+
     private static ValuationRunCounts Counts(
         int accounts, int accountsFailed, int days, int daysIncomplete,
         int funds = 0, int fundsFailed = 0, int fundsWaiting = 0, int fundDays = 0, int fundDaysIncomplete = 0,

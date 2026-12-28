@@ -66,6 +66,18 @@ public class FundTaxQuarterTests
     public void AnAccount_HasOneLine() =>
         Should.Throw<DomainException>(() => WorkedOut(inputs: [Inputs()[0], Inputs()[0]]));
 
+    /// <summary>R14: only once its last day is attributed.</summary>
+    [Test]
+    public void AQuarterWhoseLastDayIsNotAttributed_IsRefused()
+    {
+        foreach (var through in new DateOnly?[] { null, Friday.AddDays(-1) })
+        {
+            Should.Throw<DomainException>(() => FundTaxQuarter.WorkOut(Attributed(through), Quarter, true, Inputs(), RunId, At));
+        }
+
+        FundTaxQuarter.WorkOut(Attributed(Friday.AddDays(3)), Quarter, true, Inputs(), RunId, At).To.ShouldBe(Friday);
+    }
+
     [Test]
     public void AFundWithNoUnit_HasNoQuarter() =>
         Should.Throw<DomainException>(() =>
