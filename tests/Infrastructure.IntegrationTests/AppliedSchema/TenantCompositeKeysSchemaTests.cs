@@ -1536,8 +1536,153 @@ public class TenantCompositeKeysSchemaTests
         ("FK_FundIncomeLines_FundChargeAccruals_TenantId_FundChargeAccrualId", "FundChargeAccruals",
             OwnUnitRows() + FundIncomeRow() + OtherFundValuationRows() + ManagementFeeRateRow("@{p}_tenant", "@{p}_fund")
             + FundChargeAccrualRow("@{p}_fund", "@fvaluation").Replace("(@a_tenant", "(@{p}_tenant", StringComparison.Ordinal)
-            + "DECLARE @accrual bigint = SCOPE_IDENTITY();\n" + FundIncomeLineRow("[FundChargeAccrualId]", "@accrual", account: "NULL", kind: 4, status: 1))
+            + "DECLARE @accrual bigint = SCOPE_IDENTITY();\n" + FundIncomeLineRow("[FundChargeAccrualId]", "@accrual", account: "NULL", kind: 4, status: 1)),
+        ("FK_CustomerInvestorRateNotices_Users_TenantId_UserId", "Users", InvestorRateNoticeRow(customer: "@{p}_customer")),
+        ("FK_CustomerInvestorRateNotices_Users_TenantId_RecordedByUserId", "Users", InvestorRateNoticeRow(recordedBy: "@{p}_adviser")),
+        ("FK_FundAttributions_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnUnitRows() + FundIncomeRow() + ManagedFundRow("{p}") + FundAttributionRow(fund: "@{p}_fund")),
+        ("FK_FundAttributions_FundIncomes_TenantId_FundIncomeId", "FundIncomes",
+            OwnUnitRows() + OtherFundValuationRows() + FundIncomeRow("@{p}_tenant", "@{p}_fund", "@fvaluation", "@{p}_vrun") + FundAttributionRow()),
+        ("FK_FundAttributions_ValuationRuns_TenantId_ValuationRunId", "ValuationRuns",
+            OwnUnitRows() + FundIncomeRow() + ValuationRunRow("{p}") + FundAttributionRow(run: "@{p}_vrun")),
+        ("FK_FundAttributionLines_FundAttributions_TenantId_FundAttributionId", "FundAttributions",
+            OtherFundValuationRows() + FundIncomeRow("@{p}_tenant", "@{p}_fund", "@fvaluation", "@{p}_vrun")
+            + FundAttributionRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun") + FundAttributionLineRow()),
+        ("FK_FundAttributionLines_Accounts_TenantId_AccountId", "Accounts",
+            OwnUnitRows() + FundIncomeRow() + FundAttributionRow() + FundAttributionLineRow("@{p}_brokerage")),
+        ("FK_FundTaxQuarters_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnUnitRows() + ManagedFundRow("{p}") + FundTaxQuarterRow(fund: "@{p}_fund")),
+        ("FK_FundTaxQuarters_ValuationRuns_TenantId_WorkedOutRunId", "ValuationRuns",
+            OwnUnitRows() + ValuationRunRow("{p}") + FundTaxQuarterRow(run: "@{p}_vrun")),
+        ("FK_FundTaxQuarters_ValuationRuns_TenantId_AppliedRunId", "ValuationRuns",
+            OwnUnitRows() + ValuationRunRow("{p}") + FundTaxQuarterRow() + AppliedQuarter("@{p}_vrun")),
+        ("FK_FundTaxQuarters_Users_TenantId_ReleasedByUserId", "Users", OwnUnitRows() + FundTaxQuarterRow() + """
+            UPDATE [FundTaxQuarters]
+            SET [Complete] = 0, [ReleaseReason] = N'Note', [ReleasedByUserId] = @{p}_adviser, [ReleasedAt] = SYSDATETIMEOFFSET() WHERE [Id] = @tquarter;
+            """),
+        ("FK_FundTaxQuarters_BankStatementLines_TenantId_PaymentStatementLineId", "BankStatementLines",
+            OwnUnitRows() + FundTaxQuarterRow() + AppliedQuarter() + ClientMoney("@{p}_tenant", "cma") + StatementLineRow("@{p}_tenant") + PaidQuarter()),
+        ("FK_FundTaxQuarters_Transactions_TenantId_PaymentTransactionId", "Transactions",
+            OwnUnitRows() + FundTaxQuarterRow() + AppliedQuarter() + ClientMoney("@a_tenant", "cma") + StatementLineRow() + PaidQuarter("@{p}_buy")),
+        ("FK_FundTaxQuarters_Users_TenantId_PaymentRecordedByUserId", "Users",
+            OwnUnitRows() + FundTaxQuarterRow() + AppliedQuarter() + ClientMoney("@a_tenant", "cma") + StatementLineRow()
+            + PaidQuarter(recordedBy: "@{p}_adviser")),
+        ("FK_FundTaxLines_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters",
+            OtherFundValuationRows() + FundTaxQuarterRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun") + FundTaxLineRow()),
+        ("FK_FundTaxLines_Accounts_TenantId_AccountId", "Accounts",
+            OwnUnitRows() + FundTaxQuarterRow() + FundTaxLineRow(account: "@{p}_brokerage")),
+        ("FK_FundTaxLines_Users_TenantId_CustomerUserId", "Users",
+            OwnUnitRows() + FundTaxQuarterRow() + FundTaxLineRow(customer: "@{p}_customer")),
+        ("FK_FundTaxLines_CustomerInvestorRateNotices_TenantId_InvestorRateNoticeId", "CustomerInvestorRateNotices",
+            OwnUnitRows() + FundTaxQuarterRow() + InvestorRateNoticeRow("@{p}_tenant", "@{p}_customer", "@{p}_adviser") + FundTaxLineRow(rate: "0, @rnotice")),
+        ("FK_FundTaxLines_Transactions_TenantId_TransactionId", "Transactions", OwnUnitRows() + FundTaxQuarterRow() + FundTaxLineRow() + """
+            UPDATE [FundTaxLines]
+            SET [Outcome] = 0, [AppliedRatePercent] = 28, [Price] = 1, [HeldBefore] = 10, [Units] = 1, [Amount] = 1, [TransactionId] = @{p}_buy,
+                [AppliedAt] = SYSDATETIMEOFFSET()
+            WHERE [Id] = @tline;
+            """),
+        ("FK_UnitRegisterLines_FundTaxLines_TenantId_FundTaxLineId", "FundTaxLines", OwnUnitRows() + OtherFundTaxLineRows() + """
+            INSERT INTO [UnitRegisterLines]
+                ([PublicId], [TenantId], [ManagedFundId], [AccountId], [EffectiveDate], [Kind], [Units], [RecordedAt], [Reason], [FundTaxLineId], [TransactionId])
+            VALUES (NEWID(), @a_tenant, @own_fund, @a_brokerage, '2028-01-03', 1, 10, SYSDATETIMEOFFSET(), 3, @tline, @a_buy);
+            """),
+        ("FK_FundValuationLines_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters", OwnUnitRows() + OtherFundTaxLineRows() + """
+            INSERT INTO [FundValuationLines] ([TenantId], [FundValuationId], [Kind], [AccountId], [FundTaxQuarterId], [Currency], [Amount], [Status], [Value])
+            VALUES (@a_tenant, @own_fvaluation, 8, @a_brokerage, @tquarter, 'NZD', 5, 0, 5);
+            """),
+        ("FK_BankStatementLines_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters",
+            ClientMoney("@a_tenant", "cma") + OtherFundTaxLineRows() + StatementLineRow() + """
+            UPDATE [BankStatementLines]
+            SET [Status] = 1, [MatchMethod] = 12, [MatchedAt] = SYSDATETIMEOFFSET(), [MatchedAccountId] = @a_brokerage, [MatchedTransactionId] = @a_buy,
+                [FundTaxQuarterId] = @tquarter
+            WHERE [Id] = @sline;
+            """),
+        ("FK_PricingErrorDeals_FundTaxLines_TenantId_FundTaxLineId", "FundTaxLines",
+            OwnDealOfAnErrorRows() + OtherFundTaxLineRows() + """
+            INSERT INTO [PricingErrorDeals]
+                ([TenantId], [PricingErrorId], [PricingErrorDayId], [Kind], [FundTaxLineId], [CompensationLineId], [HeldBefore], [Units], [Amount],
+                 [CorrectUnits], [CorrectAmount], [UnitsShort], [CashShort], [LossUnits], [Loss])
+            VALUES (@a_tenant, @own_perror, @own_pday, 1, @tline, @own_pline, 0, 10, 11.06, 15, 11.06, 5, 0, 5, 5.5);
+            """)
     ];
+
+    /// <summary>An investor rate notice in <c>@rnotice</c> (script 0111).</summary>
+    private static string InvestorRateNoticeRow(string tenant = "@a_tenant", string customer = "@a_customer", string recordedBy = "@a_adviser") => $"""
+        INSERT INTO [CustomerInvestorRateNotices] ([PublicId], [TenantId], [UserId], [RatePercent], [NotifiedOn], [RecordedByUserId], [RecordedAt])
+        VALUES (NEWID(), {tenant}, {customer}, 28, '2027-11-10', {recordedBy}, SYSDATETIMEOFFSET());
+        DECLARE @rnotice int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>The attribution of <c>@fincome</c> in <c>@fattribution</c> (script 0111).</summary>
+    private static string FundAttributionRow(string tenant = "@a_tenant", string fund = "@own_fund", string run = "@own_vrun") => $"""
+        INSERT INTO [FundAttributions]
+            ([TenantId], [ManagedFundId], [AttributionDate], [TaxYear], [FundIncomeId], [UnitsOnIssue], [TaxableAmount], [AttributedAmount],
+             [UnattributedAmount], [ImputationCredits], [ForeignTaxCredits], [Complete], [LineCount], [ValuationRunId], [AttributedAt])
+        VALUES ({tenant}, {fund}, '2026-11-24', 2027, @fincome, 10, 0, 0, 0, 0, 0, 1, 1, {run}, SYSDATETIMEOFFSET());
+        DECLARE @fattribution bigint = SCOPE_IDENTITY();
+
+        """;
+
+    private static string FundAttributionLineRow(string account = "@a_brokerage") => $"""
+        INSERT INTO [FundAttributionLines] ([TenantId], [FundAttributionId], [AccountId], [Units], [Amount], [ImputationCredit], [ForeignTaxCredit])
+        VALUES (@a_tenant, @fattribution, {account}, 10, 0, 0, 0);
+
+        """;
+
+    /// <summary>A tax quarter that is ready, in <c>@tquarter</c> (script 0111).</summary>
+    private static string FundTaxQuarterRow(string tenant = "@a_tenant", string fund = "@own_fund", string run = "@own_vrun") => $"""
+        INSERT INTO [FundTaxQuarters]
+            ([PublicId], [TenantId], [ManagedFundId], [TaxYear], [Quarter], [FromDate], [ToDate], [Status], [Complete], [AttributedAmount],
+             [PaymentStatus], [WorkedOutRunId], [WorkedOutAt], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {fund}, 2028, 3, '2027-12-29', '2027-12-31', 1, 1, 0, 0, {run}, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+        DECLARE @tquarter int = SCOPE_IDENTITY();
+
+        """;
+
+    private static string AppliedQuarter(string run = "@own_vrun") => $"""
+        UPDATE [FundTaxQuarters]
+        SET [Status] = 2, [AppliedDay] = '2028-01-03', [Price] = 1, [AppliedAt] = SYSDATETIMEOFFSET(), [AppliedRunId] = {run}, [UnitsCancelled] = 5,
+            [UnitsIssued] = 0, [TaxPayable] = 5, [PaymentStatus] = 1
+        WHERE [Id] = @tquarter;
+
+        """;
+
+    private static string PaidQuarter(string transaction = "@a_buy", string recordedBy = "@a_adviser") => $"""
+        UPDATE [FundTaxQuarters]
+        SET [PaymentStatus] = 2, [PaymentStatementLineId] = @sline, [PaymentTransactionId] = {transaction}, [PaymentRecordedByUserId] = {recordedBy},
+            [PaymentRecordedAt] = SYSDATETIMEOFFSET()
+        WHERE [Id] = @tquarter;
+
+        """;
+
+    /// <summary>A line of the bank account <c>@cma</c> that nobody handled, in <c>@sline</c>.</summary>
+    private static string StatementLineRow(string tenant = "@a_tenant") => $"""
+        INSERT INTO [BankStatementLines]
+            ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency],
+             [ReceivedAt], [Status], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, @cma, N'simulator', CONVERT(nvarchar(100), NEWID()), '2026-11-25', 1, 5, 'NZD',
+                SYSDATETIMEOFFSET(), 0, SYSDATETIMEOFFSET(), N'test');
+        DECLARE @sline int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A line of <c>@tquarter</c> in <c>@tline</c> (script 0111); <paramref name="rate"/> is the basis and the notice.</summary>
+    private static string FundTaxLineRow(
+        string tenant = "@a_tenant", string account = "@a_brokerage", string customer = "@a_customer", string rate = "1, NULL") => $"""
+        INSERT INTO [FundTaxLines]
+            ([PublicId], [TenantId], [FundTaxQuarterId], [AccountId], [CustomerUserId], [AttributedAmount], [RatePercent], [RateBasis],
+             [InvestorRateNoticeId], [Tax], [ImputationCredits], [ImputationCreditsUsed], [ForeignTaxCredits], [ForeignTaxCreditsBroughtForward],
+             [ForeignTaxCreditsUsed], [ForeignTaxCreditsCarriedForward], [ForeignTaxCreditsForfeited], [NetTax])
+        VALUES (NEWID(), {tenant}, @tquarter, {account}, {customer}, 0, 28, {rate}, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        DECLARE @tline int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A quarter (<c>@tquarter</c>) with a line (<c>@tline</c>), of the tenant that owns the parent row.</summary>
+    private static string OtherFundTaxLineRows() =>
+        ManagedFundRow("{p}") + ValuationRunRow("{p}") + FundTaxQuarterRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun")
+        + FundTaxLineRow("@{p}_tenant", "@{p}_brokerage", "@{p}_customer");
 
     /// <summary>The tax settings of a fund (script 0110).</summary>
     private static string FundTaxSettingsRow(string fund = "@own_fund", string statedBy = "@a_adviser") => $"""

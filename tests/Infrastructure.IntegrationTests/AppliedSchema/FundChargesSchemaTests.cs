@@ -251,7 +251,7 @@ public class FundChargesSchemaTests
     public async Task ATransaction_TakesTheNewSource()
     {
         (await RunAsync($"""{World()}{Fee(15, "NEWID()")} SELECT COUNT(*) FROM [Transactions] WHERE [Id] = @fee;""")).ShouldBe(1);
-        await ShouldViolate($"""{World()}{Fee(18, "NEWID()")}""", 547, "CK_Transactions_Source");
+        await ShouldViolate($"""{World()}{Fee(20, "NEWID()")}""", 547, "CK_Transactions_Source");
         await ShouldViolate($"""{World()}{Fee(15, "NULL")}""", 547, "CK_Transactions_SourcePublicId");
     }
 
@@ -274,7 +274,7 @@ public class FundChargesSchemaTests
     [TestCase("1, 10, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", null)]
     [TestCase("1, 3, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", null)]
     [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", null)]
-    [TestCase("1, 12, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
+    [TestCase("1, 13, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
     [TestCase("1, 10, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", "CK_BankStatementLines_Match")]
     [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
     [TestCase("1, 10, SYSDATETIMEOFFSET(), NULL, NULL, @payment", "CK_BankStatementLines_Match")]

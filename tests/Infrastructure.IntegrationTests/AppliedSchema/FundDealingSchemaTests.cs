@@ -228,7 +228,7 @@ public class FundDealingSchemaTests
         }
 
         await ShouldViolate($"{World()}{Transaction(22, 13)}", 547, "CK_Transactions_Type");
-        await ShouldViolate($"{World()}{Transaction(19, 18)}", 547, "CK_Transactions_Source");
+        await ShouldViolate($"{World()}{Transaction(19, 20)}", 547, "CK_Transactions_Source");
         await ShouldViolate($"""{World()}{Transaction(19, 13, "NULL")}""", 547, "CK_Transactions_SourcePublicId");
         (await RunAsync($"{World()}{Transaction(19, 13)}{Detail("1.0816, 10")} SELECT COUNT(*) FROM [TransactionUnitDealingDetails];")).ShouldBe(1);
         await ShouldViolate($"{World()}{Transaction(19, 13)}{Detail("0, 10")}", 547, "CK_TransactionUnitDealingDetails_UnitPrice");
@@ -271,7 +271,7 @@ public class FundDealingSchemaTests
     {
         (await RunAsync($"""{World()}{Settlement()}{Line("1, 9, SYSDATETIMEOFFSET(), NULL, @settlement, NULL")} SELECT @@ROWCOUNT;""")).ShouldBe(1);
         (await RunAsync($"""{World()}{Line("2, NULL, NULL, 17, NULL, NULL")} SELECT @@ROWCOUNT;""")).ShouldBe(1);
-        await ShouldViolate($"""{World()}{Settlement()}{Line("1, 12, SYSDATETIMEOFFSET(), NULL, @settlement, NULL")}""", 547, "CK_BankStatementLines_MatchMethod");
+        await ShouldViolate($"""{World()}{Settlement()}{Line("1, 13, SYSDATETIMEOFFSET(), NULL, @settlement, NULL")}""", 547, "CK_BankStatementLines_MatchMethod");
         await ShouldViolate($"""{World()}{Line("2, NULL, NULL, 18, NULL, NULL")}""", 547, "CK_BankStatementLines_UnmatchedReason");
         await ShouldViolate($"""{World()}{Settlement()}{Line("2, NULL, NULL, 17, @settlement, NULL")}""", 547, "CK_BankStatementLines_Match");
         await ShouldViolate($"""{World()}{Line("1, 9, SYSDATETIMEOFFSET(), NULL, NULL, NULL")}""", 547, "CK_BankStatementLines_Match");
