@@ -20,12 +20,18 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-28 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
 | 2026-12-28 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
+| 2026-12-28 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | review | features |
 | 2026-12-28 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-28 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-28 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-28 | [Managed funds](features/managed-funds.md) | accepted | features |
+| 2026-12-28 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-28 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-28 | [Valuation run](features/valuation-run.md) | accepted | features |
+| 2026-12-28 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-28 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-28 | [Documentation](README.md) | draft | . |
+| 2026-12-28 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-27 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
@@ -76,18 +82,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
 | 2026-12-27 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-27 | [Posting](features/posting.md) | accepted | features |
-| 2026-12-27 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-27 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-27 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-27 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-27 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-27 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-27 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-27 | [Future plans](future-plans.md) | note | . |
-| 2026-12-27 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-27 | [Documentation](README.md) | draft | . |
 | 2026-12-27 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
-| 2026-12-27 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-26 | [Adjustment review](features/adjustment-review.md) | accepted | features |
 | 2026-12-26 | [Adjustments](features/adjustments.md) | accepted | features |
