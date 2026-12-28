@@ -54,7 +54,7 @@ It is the first tax that the platform works out for a person by the day, and the
 
 New: the tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`, and changes to seven tables (one script); two reasons of a register line; two kinds of a Transaction source; two kinds of line of a fund valuation; one match method of a statement line; two kinds of deal of a pricing error; an attribution step and a tax step in the valuation run; the routes of §8; seven glossary terms. No permission, Transaction type, domain event, catalog report, port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list, a seed or the simulator.
 
-**Status is `accepted`** (2026-12-28), not landed. The thirty-three points of §11 were confirmed as recommended, and with them the answers Q16, as far as the rate, and Q18 of the roadmap. The docs listed in §12 were changed in the same commit.
+**Status is `accepted`** (2026-12-28), landed 2026-12-28. It is a build contract. Where the code and its tests are: §13. The thirty-three points of §11 were confirmed as recommended, and with them the answers Q16, as far as the rate, and Q18 of the roadmap. The docs listed in §12 were changed with the acceptance; the row marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec says that a fund is a portfolio investment entity, that a rate is the prescribed investor rate the Income Tax Act 2007 gives a person, that the platform's figure is the tax the Act asks of the fund, or that a firm which uses it meets the law (roadmap P9). The platform works out a figure from what the firm stated, from what a Customer told the firm and from its own books. It files nothing and pays nothing. §11 names what was read and what was not.
 
@@ -587,22 +587,7 @@ Pages that exist show what they already show. The "Tax details" of a Customer ig
 
 ## 10. Tests
 
-Suggested layout; the tests are the executable form of §4. The feature partition is `ManagedFunds`. The change touches the valuation run, the tax profile, the performance read, the Customer statement, the bank statement lines and the bank reconciliation, so the partitions `Valuations`, `Interest`, `Performance`, `Reports`, `StatementLines` and `BankReconciliations` run with it, as a search for the changed types finds them.
-
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `Tax/PrescribedInvestorRatesTests`, `Tax/InvestorRateNoticeTests` | R5: the rates of each kind of holder, with each refusal; overseas; no IRD number; a day after today. R6: each row of the table; a notice on the last day of the quarter holds and one of the day after does not; two notices of one day; a notice that is recorded after a later one |
-| Domain.UnitTests | `ManagedFunds/FundTaxRulesTests` | R13: the quarter of 31 March, 1 April and 31 December; a first quarter that starts on `multiRatePieFrom`. R11: the shares of the three days of §1.1; a share that leaves a last decimal unattributed; no unit on issue. R15, R16: the five lines of §1.1; 160.125 is 160.13 and 57.645 is 57.65; a net loss; quarter 4 forfeits what quarters 1 to 3 carry; a line at 0%. The examples of Inland Revenue's guide (§11): five investors of 20% each, three at 17.5% and two at 28%, with 17,000 on one day and −7,000 on the next, give a tax of 2,170; income of 100 with foreign tax of 30 at 17.5% uses 17.50 and carries 12.50, and the next quarter with income of 100 and foreign tax of 15 uses 17.50 and forfeits 10.00 at the end of the year; income of 1,000 with imputation credits of 280 at 17.5% gives a net tax of −105.00. R21, R22: the outcomes of §1.1; 165.4511 cancelled and 9.4721 and 40.3071 issued at 1.0420; a holding worth exactly the tax is exiting; a holding of 0 with a loss is exiting; an issue that rounds to no unit |
-| Domain.UnitTests | `ManagedFunds/FundAttributionTests`, `FundTaxQuarterTests`, `ManagedFundAttributedThroughTests` | R9, R12, R14, R18, R24: the next day only and never past `IncomeThrough`; `Held` with an incomplete day; a release; the totals and `taxPayable` of §1.1; nothing changes after `Applied` |
-| Application.FunctionalTests | `Interest/InvestorRateNoticeRouteTests` | R1, R5, R37: each check with its 400; the list; the three fields of the profile for an Adviser, a TenantAdmin and the Customer; an Adviser of another Customer and another Tenant → 404; the profile's own write still works and moves no notice |
-| Application.FunctionalTests | `ManagedFunds/FundAttributionTests` | R9 to R12, R36: the three days of §1.1 with each line; a redemption with the pricing day `d` is attributed the income of `d` and an application is not; a weekend day; a fund with no unit on issue; a day whose income is not complete; nothing before `multiRatePieFrom`; a fund whose income waits is attributed when it catches up; a second run stores nothing twice |
-| Application.FunctionalTests | `ManagedFunds/FundTaxQuarterTests` | R13 to R26: the quarter of §1.1 line by line, the register and the holdings after it, the two Transactions with their source and no cash leg; no record before the last day is attributed; a `Held` quarter is not applied until it is released; a notice recorded after the quarter was worked out changes nothing; a day with no price makes the quarter wait; a residual holding worth less than the tax is cancelled whole; a `Waiting` redemption of the form `Units` is dealt on what is left; a failed line stops the fund and the next run goes on; the four counts |
-| Application.FunctionalTests | `ManagedFunds/FundTaxPaymentTests` | R27 to R29, R34, R35: the `TaxPayable` line from the day after `appliedDay` until the payment is booked, and a `TaxReceivable` line for a quarter of credits; the reserved cash, with a buy order refused and a fund charge payment that waits; each refusal of the record of a payment; the `TransferOut`, the matched line and the reconciliation run of the fund bank account; the close of the fund's account refused |
-| Application.FunctionalTests | `ManagedFunds/FundTaxRouteTests`, `ManagedFunds/CountedOnceTests` (more cases) | R1, R38 to R43: every read by role, with its filters and their 400; the lines of an Account for its Adviser and its Customer, and none of a quarter that is not applied; the two-tenant fixture: another Tenant's fund, quarter and Account → 404. R45: a Customer with no unit has no entry, and the unit price of each day is as it was without the tax |
-| Application.FunctionalTests | `ManagedFunds/PricingErrorTaxDealTests`, `Performance/AccountFlowsTests` (more cases), `Reports/CustomerStatement/GenerateCustomerStatementTests` (more cases) | R33: a pricing error on the `appliedDay` has the cancellation and the issue as deals, netted with the Account's other deals. R31: the cancellation is a `WithholdingTax` flow out at the value of the stored line. R32: the two entries of the statement |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/FundTaxSchemaTests` | The five tables with their keys; the tenant composite keys; one attribution per fund and day and one line per Account; one quarter per fund and quarter; each CHECK of §6; a register line with a tax reason names a tax line; a deal names exactly one of its two sources |
-
-No test of the simulator or of a portal: neither changes. The new functional fixtures are `[Parallelizable]`.
+What is tested, and where, is in §13. The feature partition is `ManagedFunds`. The change touches the valuation run, the tax profile, the performance read, the Customer Statement, the bank statement lines and the bank reconciliation, so the partitions `Valuations`, `Interest`, `Performance`, `Reports`, `StatementLines` and `BankReconciliations` run with it. The simulator and the portals do not change.
 
 The example of §1.1 is in the future, and no run works out a day that is not final. The Domain tests hold its figures as they stand. The functional tests replay it on Wednesday 2021-12-29 to Friday 2021-12-31, which have the same weekdays and are in quarter 3 of tax year 2022, with the tax applied at the price of Monday 2022-01-03. They store the tax settings, the fund incomes of the three days and the notices through the Domain: no route writes them for a past day, and the figures of a fund income are given, not worked out again.
 
@@ -725,11 +710,20 @@ Checked against the code on 2026-12-28 and written into the rules:
 - **A tax deal on the notice and on the report of a pricing error** (R33). Both read the dealing instruction of a deal, and a tax deal has none.
 - **The unique constraint of the deals of a pricing error** (§6), and the sum of the foreign tax credits on a line at 0% (§5).
 
+### Found while building
+
+- **A redemption of every unit stopped a fund whose `unitDecimals` was lowered.** Confirmed with a test: with a holding of 400,959.6928 units and a setting of 2 decimals the redemption failed at the register line in every run, so the fund was not dealt, priced or valued again. A cancellation of a whole holding now keeps its decimals (R22; [fund-units.md](fund-units.md) R13), for a redemption and for tax.
+- **The payment detail has 18 characters for a reference, and the bank's text may have more.** The platform sent no payment, so the reference of a recorded one is the text of the bank's line, and it is left out when it is longer. The line keeps the whole text.
+- **A matched debit line had a refusal of its own.** Undoing the match of a payment of tax answers "This line is a payment out and cannot be unmatched.", as for every other payment out; the message that names the tax is that of a refund.
+- **A unit holder whose tax before credits is more than the holding is exiting, also when the credits cover it.** The test of R21 reads `tax` and not `netTax`, as the Act does. So the limit of R22, a cancellation of at most `held`, is met only by rounding.
+- **`kindOfHolder` is `null` for a Customer with no due diligence record** (R38). The rates such a Customer may notify are those of an individual (R5).
+- **A Customer whose tax profile was never saved is overdue after the six weeks** (R8): the profile reads as `NewZealand` and `irdNumberHeld` `false` ([interest-run.md](interest-run.md) R2).
+
 ---
 
 ## 12. Changes to other docs
 
-Each doc changed in place when this spec was accepted.
+Each doc was changed in place when this spec was accepted (2026-12-28). The part marked "With the code" changed when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -765,24 +759,26 @@ Each doc changed in place when this spec was accepted.
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
+Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on the shared `FundTaxWorld` (the example of §1.1 in December 2021) with `FundTaxDb` and `FundTaxHttp`. The Application code is in `src/Application/ManagedFunds/Tax/` and the Domain code in `src/Domain/ManagedFunds/` unless a path is given.
 
-1. The rates, who may notify which, and the rate of a quarter, in Domain (R5 to R7).
-2. The quarter of a day, the share of a day, the tax and the credits of a line, the exit test and the units, in Domain (R11, R13, R15 to R17, R20 to R22).
-3. `InvestorRateNotice`; `FundAttribution` with its lines and `attributedThrough`; `FundTaxQuarter` with its lines (R4, R9, R12, R14, R18, R24).
-4. The script and the mapping (§6).
-5. The routes of the notices and the three fields of the tax profile (R1, R5, R37).
-6. The attribution step of the valuation run, and its reads (R9 to R12, R36, R39).
-7. The working out of a quarter, the held quarter and its release, and the reads of a quarter (R13 to R18, R40).
-8. The tax step in the dealing step: the outcomes, the two Transactions and the register lines, a failure and the counts (R19 to R26).
-9. The two kinds of line of a fund valuation and the reserved cash (R27, R28).
-10. The record of a payment, the bank reconciliation and the refusal of a close (R29, R34, R35).
-11. The return of an account and the entries of the statement (R31, R32).
-12. A tax line as a deal of a pricing error (R33).
-13. The list of the unit holders for tax, the lines of an Account and the fields on items that exist (R8, R38, R41, R42).
-14. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script and the mapping (§6) | `database/schema/0111_fund_tax.sql`; `src/Infrastructure/Data/Configurations/FundTaxConfiguration.cs` | integration `AppliedSchema/FundTaxSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The rates, who may notify which, and the rate of a quarter (R4 to R7) | `src/Domain/Tax/PrescribedInvestorRates.cs`; `src/Domain/Entities/InvestorRateNotice.cs` | unit `Tax/PrescribedInvestorRatesTests.cs`, `Tax/InvestorRateNoticeTests.cs` |
+| The routes of the notices and the fields of the tax profile (R1, R5, R37) | `src/Application/Interest/TaxProfiles/RecordInvestorRateNotice.cs`, `GetInvestorRateNotices.cs`, `TaxProfileDto.cs` | functional `Interest/InvestorRateNoticeRouteTests.cs` |
+| The quarter of a day, the share of a day, the tax and the credits of a line, the exit test, the units and the six weeks (R8, R11, R13, R15 to R17, R20 to R22, R30) | `FundTaxRules.cs` | unit `ManagedFunds/FundTaxRulesTests.cs` |
+| The attribution of a day (R9 to R12, R26, R36, R39) | `FundAttribution.cs`; `src/Domain/Entities/ManagedFund.cs`; `AttributeFundIncome.cs`, `FundAttributionQueries.cs` | unit `ManagedFunds/FundAttributionTests.cs`, `ManagedFundAttributedThroughTests.cs`; functional `FundAttributionTests.cs`, `FundTaxRouteTests.cs` |
+| The quarter, held and released (R13 to R18, R40) | `FundTaxQuarter.cs`, `FundTaxLine.cs`; `WorkOutFundTaxQuarter.cs`, `ReleaseFundTaxQuarter.cs`, `FundTaxQuarterQueries.cs`, `FundTaxQuarterReader.cs` | unit `ManagedFunds/FundTaxQuarterTests.cs`; functional `FundTaxQuarterTests.cs`, `FundTaxRouteTests.cs` |
+| The tax step: outcomes, Transactions, register lines, a failure (R19 to R26) | `ApplyFundTax.cs`; `src/Application/ManagedFunds/Dealing/DealFundDay.cs`; `UnitRegisterLine.cs`; `src/Domain/Entities/Transaction.cs` | unit `ManagedFunds/FundTaxPostingsTests.cs`; functional `FundTaxStepTests.cs` |
+| The counts of the run (R26) | `src/Application/Valuations/Runs/RunValuations.cs`; `src/Domain/Entities/ValuationRun.cs` | unit `Valuations/ValuationRunTests.cs`; functional `Valuations/GetValuationRunsTests.cs` |
+| What the fund owes: the valuation lines and the reserved cash (R27, R28) | `FundValuation.cs`; `src/Application/ManagedFunds/Valuations/FundDayLines.cs`, `Dealing/DealingReservations.cs` | unit `ManagedFunds/FundTaxValuationLineTests.cs`; functional `FundTaxPaymentTests.cs` |
+| The record of the payment, the bank reconciliation, the close of the account (R29, R34, R35) | `RecordFundTaxPayment.cs`; `src/Domain/Entities/BankStatementLine.cs`; `src/Application/BankReconciliations/ReconcileClientMoneyAccount.cs`, `BankFeed/BankRecalls.cs`, `Accounts/Commands/CloseAccount/CloseAccount.cs` | unit `ManagedFunds/FundTaxRecordedPaymentTests.cs`; functional `FundTaxPaymentTests.cs` |
+| The return, the statement and the words of the two reports (R31, R32) | `src/Domain/Performance/LegEffects.cs`; `src/Application/Performance/AccountFlows.cs`, `Reports/CustomerStatement/CustomerStatementReport.cs`, `Reports/CustomerPerformance/CustomerPerformanceReport.cs` | unit `Performance/LegEffectsTests.cs`, `Reports/CustomerStatement/`, `Reports/CustomerPerformance/`; functional `FundTaxReturnTests.cs` |
+| Tax as a deal of a pricing error (R33) | `PricingErrorWorking.cs`, `PricingErrorDeal.cs`; `src/Application/ManagedFunds/PricingErrors/WorkOutPricingError.cs`, `Reports/CustomerPricingErrorNotice/`, `Reports/FundPricingError/` | unit `ManagedFunds/PricingErrorTaxDealTests.cs`, `Reports/CustomerPricingErrorNotice/`, `Reports/FundPricingError/`; functional `FundTaxPricingErrorTests.cs` |
+| The unit holders for tax, the lines of an Account and the fields (R8, R38, R41, R42) | `UnitHolderTaxDetails.cs`, `AccountFundTaxLines.cs`; `UnitRegister.cs`; `src/Application/ManagedFunds/ManagedFundReader.cs`, `Transactions/TransactionLegReader.cs` | unit `ManagedFunds/UnitRegisterTests.cs`; functional `FundTaxRouteTests.cs` |
+| What stays as it was (R45) | — | functional `CountedOnceTests.cs` |
 
 ---
 
@@ -792,3 +788,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | --- | --- |
 | 2026-12-28 | Written for review (managed fund roadmap MF9) |
 | 2026-12-28 | Accepted. The thirty-three points of §11 confirmed as recommended, Q16 as far as the rate and Q18 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11: R13, R16, R22, R29, R31 to R33, §5 and §6 |
+| 2026-12-28 | Landed. "Found while building" added to §11. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |

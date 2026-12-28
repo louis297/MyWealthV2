@@ -1224,7 +1224,7 @@ Feature spec: [features/fund-income.md](features/fund-income.md) §6, which has 
 
 All FKs RESTRICT. No back-fill: no fund has tax settings before the script. Size: about 365 rows per fund a year, with a line per holding under the periodic method and per charge on each.
 
-### 11.53 Fund tax (accepted 2026-12-28, not landed)
+### 11.53 Fund tax (accepted 2026-12-28, landed 2026-12-28)
 
 Feature spec: [features/fund-tax.md](features/fund-tax.md) §6, which has every column of the new tables. Script `0111_fund_tax.sql`; it runs after the script of §11.52. It adds five tables and changes seven:
 
@@ -1449,7 +1449,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-26 | `0108` | Fund charges (§11.50): tables `ManagementFeeRates`, `FundExpenses`, `FundChargeAccruals`, `FundChargePayments` and `FirmBankAccounts`; columns on `FundValuationLines` (whose `AccountId` may be null), `TransactionFeeDetails`, `OutgoingPayments`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions`; the function text of the `Reports` row `fee-income`. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
 | 2026-12-27 | `0109` | Fund pricing errors (§11.51): tables `PricingErrors`, `PricingErrorDays`, `PricingErrorDeals` and `PricingErrorCompensationLines`; columns on `UnitPricingSettings`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions` and `DealingSettlements`; two `Reports` rows. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
 | 2026-12-27 | `0110` | Fund income (§11.52): tables `FundTaxSettings`, `FundIncomes` and `FundIncomeLines`; `ManagedFunds.IncomeThrough` (§11.46); three counts on `ValuationRuns` (§11.22); unique `(TenantId, Id)` on `StoredValuationLines` (§11.22). No back-fill. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
-| 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, not landed ([features/fund-tax.md](features/fund-tax.md)) |
+| 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
 
 ---
 
