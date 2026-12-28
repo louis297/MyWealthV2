@@ -98,6 +98,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxYears, "{id}/tax-years").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundUpdateSettings, "{id}/fund-update-settings").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(WriteFundUpdateSettings, "{id}/fund-update-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundReturn, "{id}/returns").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
@@ -865,4 +867,18 @@ public class ManagedFunds : IEndpointGroup
     public static async Task<Ok<FundReturnDto>> GetFundReturn(
         ISender sender, Guid id, string? from = null, string? to = null, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundReturnQuery(id, from, to, tenantId)));
+
+    [EndpointSummary("Get the fund update settings of a managed fund")]
+    [EndpointDescription("Returns the firm's own texts for the fund update of the fund, with the key personnel and the risk category that the firm states. A fund with no settings yet has an empty record with no rowVersion (fund-update R4, R46).")]
+    public static async Task<Ok<FundUpdateSettingsDto>> GetFundUpdateSettings(ISender sender, Guid id, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundUpdateSettingsQuery(id, tenantId)));
+
+    [EndpointSummary("Write the fund update settings of a managed fund")]
+    [EndpointDescription("Replaces the whole record: what the body leaves out is empty. The first write of a fund takes no rowVersion. TenantAdmin only (fund-update R4 to R6).")]
+    public static async Task<NoContent> WriteFundUpdateSettings(ISender sender, Guid id, WriteFundUpdateSettingsCommand command)
+    {
+        command.FundId = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 }

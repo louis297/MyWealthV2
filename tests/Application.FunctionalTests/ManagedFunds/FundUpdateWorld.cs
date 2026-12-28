@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 
@@ -137,6 +138,60 @@ internal sealed record FundUpdateWorld(FundWorld Fund)
 internal static class FundUpdateHttp
 {
     public static string ReturnsPath(Guid fundId, string query = "") => $"{FundHttp.Path}/{fundId}/returns{query}";
+
+    public static string SettingsPath(Guid fundId) => $"{FundHttp.Path}/{fundId}/fund-update-settings";
+
+    /// <summary>The settings of the example, on days of the past, with the fields of <paramref name="with"/> added or replaced.</summary>
+    public static Dictionary<string, object?> SettingsBody(object? with = null) => FundUnitHttp.With(
+        new Dictionary<string, object?>
+        {
+            ["schemeName"] = "Demo Wealth Investment Funds",
+            ["description"] = "The North Balanced Fund invests in a mix of shares, listed property and cash.",
+            ["riskProfileUrl"] = "https://demowealth.example.test/risk-profile",
+            ["offerRegisterUrl"] = "https://disclose-register.example.test/offers/NBF",
+            ["currencyHedging"] = null,
+            ["notes"] = null,
+            ["keyPersonnel"] = new object[]
+            {
+                new
+                {
+                    name = "Rua Example",
+                    position = "Chief investment officer",
+                    positionSince = "1998-10-01",
+                    otherPosition = new { title = "Portfolio manager", organisation = "Sample Asset Management Limited", months = 52, current = false }
+                },
+                new { name = "Kit Example", position = "Senior investment analyst", positionSince = "1999-02-01", otherPosition = (object?)null }
+            },
+            ["statedRiskCategory"] = null,
+            ["preparedUnderActStated"] = false
+        },
+        with);
+
+    public static Task<HttpResponseMessage> PutSettingsAsync(string? accessToken, Guid fundId, Dictionary<string, object?> body) =>
+        TenantHttp.Send(HttpMethod.Put, SettingsPath(fundId), accessToken, body);
+
+    public static string MixesPath(Guid fundId, Guid? mixId = null) =>
+        $"{FundHttp.Path}/{fundId}/target-investment-mixes{(mixId is { } id ? $"/{id}" : "")}";
+
+    /// <summary>The first target mix of the example.</summary>
+    public static readonly (string Category, decimal Percent)[] TargetMix =
+    [
+        ("CashAndCashEquivalents", 10m), ("InternationalFixedInterest", 5m), ("AustralasianEquities", 45m), ("InternationalEquities", 30m),
+        ("ListedProperty", 10m)
+    ];
+
+    public static Dictionary<string, object?> MixBody(object? with = null, params (string Category, decimal Percent)[] rows) => FundUnitHttp.With(
+        new Dictionary<string, object?>
+        {
+            ["rows"] = (rows.Length == 0 ? TargetMix : rows).Select(row => new { category = row.Category, percent = row.Percent }).ToList()
+        },
+        with);
+
+    public static Task<HttpResponseMessage> PostMixAsync(string? accessToken, Guid fundId, Dictionary<string, object?> body) =>
+        TenantHttp.Send(HttpMethod.Post, MixesPath(fundId), accessToken, body);
+
+    public static async Task<Guid> AddMixAsync(string accessToken, Guid fundId, Dictionary<string, object?>? body = null) =>
+        (await FundHttp.JsonAsync(await PostMixAsync(accessToken, fundId, body ?? MixBody()), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
     public static Task<HttpResponseMessage> GetAsync(string? accessToken, string path) => TenantHttp.Send(HttpMethod.Get, path, accessToken);
 }
