@@ -32,13 +32,14 @@ public class GetFundUpdateQuartersQueryHandler(IApplicationDbContext db, ICurren
         var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
         var state = await FundUpdateState.ReadAsync(db, fund, cancellationToken);
         var ends = state.QuarterEnds(UnitPricingSettingsRules.Today(time));
+        var page = ends.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToList();
+        var releases = await FundUpdateReleaseReader.CurrentAsync(db, fund, page, cancellationToken);
         return new PagedList<FundUpdateQuarterDto>
         {
             Items =
             [
-                .. ends.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
-                    .Select(end => (End: end, NotReady: state.NotReady(end)))
-                    .Select(row => new FundUpdateQuarterDto(row.End, row.NotReady is null, row.NotReady?.ToString(), Release: null))
+                .. page.Select(end => (End: end, NotReady: state.NotReady(end)))
+                    .Select(row => new FundUpdateQuarterDto(row.End, row.NotReady is null, row.NotReady?.ToString(), releases.GetValueOrDefault(row.End)))
             ],
             Page = request.Page,
             PageSize = request.PageSize,
@@ -88,6 +89,7 @@ public class GetFundUpdateFiguresQueryHandler(IApplicationDbContext db, ICurrent
             ? await FundUpdateFiguresReader.ReadAsync(db, currencies, fund, quarterEnd, settings, cancellationToken)
             : null;
         return FundUpdateDto.Of(
-            fund, symbol, quarterEnd, notReady, figures, await FundUpdateSettingsReader.ItemAsync(db, settings, cancellationToken), releases: []);
+            fund, symbol, quarterEnd, notReady, figures, await FundUpdateSettingsReader.ItemAsync(db, settings, cancellationToken),
+            await FundUpdateReleaseReader.HistoryAsync(db, fund, quarterEnd, cancellationToken));
     }
 }

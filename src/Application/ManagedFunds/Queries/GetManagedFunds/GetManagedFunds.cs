@@ -68,6 +68,7 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
         var openQuarters = await FundTaxQuarterReader.OpenCountsAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
         var targetMixes = await FundTargetInvestmentMixReader.OfFundsAsync(
             db, [.. funds.Select(row => row.Id)], UnitPricingSettingsRules.Today(time), cancellationToken);
+        var released = await FundUpdateReleaseReader.LatestAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
         var openPayments = await FundChargePaymentReader.OpenCountsAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
 
         return new PagedList<ManagedFundDto>
@@ -77,7 +78,8 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
                 .. funds.Select(fund => ManagedFundReader.Item(
                     fund, tenant.PublicId, accounts[fund.Id], units.GetValueOrDefault(fund.Id), fees.GetValueOrDefault(fund.Id),
                     openPayments.GetValueOrDefault(fund.Id), pieDays.TryGetValue(fund.Id, out var pieDay) ? pieDay : null,
-                    openQuarters.GetValueOrDefault(fund.Id), targetMixes.GetValueOrDefault(fund.Id)))
+                    openQuarters.GetValueOrDefault(fund.Id), targetMixes.GetValueOrDefault(fund.Id),
+                    released.TryGetValue(fund.Id, out var quarterEnd) ? quarterEnd : null))
             ],
             Page = request.Page,
             PageSize = request.PageSize,

@@ -52,6 +52,9 @@ public class ManagedFundDto
     /// <summary>The rows of the target investment mix of today (UTC); <c>null</c> for a fund with none (fund-update R7, R46).</summary>
     public required IReadOnlyList<TargetInvestmentMixRowDto>? TargetInvestmentMix { get; init; }
 
+    /// <summary>The latest quarter end whose fund update is released; <c>null</c> for a fund with none (fund-update R42).</summary>
+    public required DateOnly? LatestFundUpdate { get; init; }
+
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
     public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }

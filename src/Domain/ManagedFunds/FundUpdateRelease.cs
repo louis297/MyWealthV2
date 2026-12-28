@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Exceptions;
+
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
@@ -8,6 +10,8 @@ namespace MyWealthV2.Domain.ManagedFunds;
 public class FundUpdateRelease : BaseEntity
 {
     public const int WithdrawnReasonMaxLength = 500;
+
+    public static readonly string ReasonMessage = $"Reason must be 1 to {WithdrawnReasonMaxLength} characters.";
 
     private FundUpdateRelease()
     {
@@ -45,13 +49,53 @@ public class FundUpdateRelease : BaseEntity
 
     /// <summary>R40: <paramref name="reportExecutionId"/> is the fund update of the quarter from now.</summary>
     public static FundUpdateRelease Of(
-        ManagedFund fund, DateOnly quarterEnd, int reportExecutionId, int releasedByUserId, string releasedByName, DateTimeOffset now) => new();
+        ManagedFund fund, DateOnly quarterEnd, int reportExecutionId, int releasedByUserId, string releasedByName, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        if (!FundUpdateQuarter.IsQuarterEnd(quarterEnd))
+        {
+            throw new DomainException("A fund update is released for a quarter end.");
+        }
+
+        return new FundUpdateRelease
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            QuarterEnd = quarterEnd,
+            ReportExecutionId = reportExecutionId,
+            ReleasedByUserId = releasedByUserId,
+            ReleasedByName = releasedByName,
+            ReleasedAt = now
+        };
+    }
 
     /// <summary>R40: another execution is released for the quarter. This one is kept.</summary>
-    public void Replace(DateTimeOffset now) => throw new NotImplementedException();
+    public void Replace(DateTimeOffset now)
+    {
+        EnsureCurrent();
+        ReplacedAt = now;
+    }
 
     /// <summary>R41: the quarter has no released update from now. This one is kept, with the reason.</summary>
-    public void Withdraw(string? reason, int withdrawnByUserId, string withdrawnByName, DateTimeOffset now) => throw new NotImplementedException();
+    public void Withdraw(string? reason, int withdrawnByUserId, string withdrawnByName, DateTimeOffset now)
+    {
+        EnsureCurrent();
+        if (!IsReason(reason))
+        {
+            throw new DomainException(ReasonMessage);
+        }
 
-    public static bool IsReason(string? reason) => throw new NotImplementedException();
+        (WithdrawnReason, WithdrawnByUserId, WithdrawnByName, WithdrawnAt) = (reason!.Trim(), withdrawnByUserId, withdrawnByName, now);
+    }
+
+    public static bool IsReason(string? reason) => reason?.Trim().Length is >= 1 and <= WithdrawnReasonMaxLength;
+
+    private void EnsureCurrent()
+    {
+        if (!IsCurrent)
+        {
+            throw new DomainException("Only the current release of a quarter can end.");
+        }
+    }
 }

@@ -872,10 +872,12 @@ public class BffApiTests
         _api.Calls.ShouldContain(call => call.Path == "/fees/trade-schedules/preview" && call.Method == HttpMethod.Post);
     }
 
-    /// <summary>adviser-portal-managed-funds S1 and adviser-portal-fund-dealing S1 (bff-adviser-portal §8.3).</summary>
+    /// <summary>adviser-portal-managed-funds S1, adviser-portal-fund-dealing S1 and fund-update R42, R43 (bff-adviser-portal §8.3).</summary>
     [TestCase("/managed-funds")]
     [TestCase("/dealing-instructions")]
     [TestCase("/dealing-funds")]
+    [TestCase("/dealing-funds/3b9e1f0c-6a55-4b0e-9a7e-0f2f6f1f7a11/fund-updates")]
+    [TestCase("/dealing-funds/3b9e1f0c-6a55-4b0e-9a7e-0f2f6f1f7a11/fund-updates/2028-03-31/download")]
     public async Task Session_ProxiesTheReadsOfAManagedFund(string path)
     {
         const string body = """{"items":[],"page":1,"pageSize":20,"totalCount":0}""";
