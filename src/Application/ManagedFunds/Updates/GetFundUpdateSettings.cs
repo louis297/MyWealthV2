@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Application.ManagedFunds.Updates;
@@ -24,7 +25,11 @@ public sealed record FundUpdateSettingsDto(
 /// <summary>Fund-update R6.</summary>
 public sealed record FundKeyPersonDto(string Name, string Position, DateOnly PositionSince, FundOtherPositionDto? OtherPosition)
 {
-    public static FundKeyPersonDto Of(FundKeyPerson person) => throw new NotImplementedException();
+    public static FundKeyPersonDto Of(FundKeyPerson person) => new(
+        person.Name, person.Title, person.PositionSince,
+        person.OtherTitle is null
+            ? null
+            : new FundOtherPositionDto(person.OtherTitle, person.OtherOrganisation!, person.OtherMonths!.Value, person.OtherIsCurrent!.Value));
 }
 
 public sealed record FundOtherPositionDto(string Title, string Organisation, int Months, bool Current);
@@ -41,9 +46,35 @@ public class GetFundUpdateSettingsQueryValidator : AbstractValidator<GetFundUpda
     public GetFundUpdateSettingsQueryValidator(ICurrentUser currentUser) => this.RefuseTenant(query => query.TenantId, currentUser);
 }
 
-public class GetFundUpdateSettingsQueryHandler
+public class GetFundUpdateSettingsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetFundUpdateSettingsQuery, FundUpdateSettingsDto>
 {
-    public Task<FundUpdateSettingsDto> Handle(GetFundUpdateSettingsQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<FundUpdateSettingsDto> Handle(GetFundUpdateSettingsQuery request, CancellationToken cancellationToken)
+    {
+        var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
+        if (await FundUpdateSettingsReader.FindAsync(db, fund.TenantId, fund.Id, cancellationToken) is not { } settings)
+        {
+            return new FundUpdateSettingsDto(null, null, null, null, null, null, [], null, false, null, null, null);
+        }
+
+        var updatedBy = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(user => user.TenantId == fund.TenantId && user.Id == settings.UpdatedByUserId)
+            .Select(user => user.PublicId)
+            .SingleAsync(cancellationToken);
+        return new FundUpdateSettingsDto(
+            settings.SchemeName, settings.Description, settings.RiskProfileUrl, settings.OfferRegisterUrl, settings.CurrencyHedging, settings.Notes,
+            [.. settings.KeyPersonnel.Select(FundKeyPersonDto.Of)],
+            settings.StatedRiskCategory is { } category ? new StatedRiskCategoryDto(category, settings.StatedRiskBasis!) : null,
+            settings.PreparedUnderActStated, new UnitPricePersonDto(updatedBy, settings.UpdatedByName), settings.UpdatedAt,
+            Convert.ToBase64String(settings.RowVersion ?? []));
+    }
+}
+
+internal static class FundUpdateSettingsReader
+{
+    /// <summary>The settings of a fund with the people in their order; none for a fund that has no record.</summary>
+    public static Task<FundUpdateSettings?> FindAsync(IApplicationDbContext db, int tenantId, int fundId, CancellationToken cancellationToken) =>
+        db.FundUpdateSettings.IgnoreQueryFilters().AsNoTracking()
+            .Include(row => row.KeyPersonnel.OrderBy(person => person.Position))
+            .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.ManagedFundId == fundId, cancellationToken);
 }

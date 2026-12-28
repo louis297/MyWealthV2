@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.ManagedFunds;
 
@@ -80,11 +82,37 @@ public class WriteFundUpdateSettingsCommandValidator : AbstractValidator<WriteFu
     }
 }
 
-public class WriteFundUpdateSettingsCommandHandler
+public class WriteFundUpdateSettingsCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<WriteFundUpdateSettingsCommand>
 {
     public const string FirstWriteMessage = "The fund has no fund update settings yet: send no RowVersion.";
     public const string RowVersionMessage = "RowVersion is required: the fund has fund update settings.";
 
-    public Task Handle(WriteFundUpdateSettingsCommand request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public Task Handle(WriteFundUpdateSettingsCommand request, CancellationToken cancellationToken)
+    {
+        var (by, name) = (FundChargeWrites.PersonId(currentUser), currentUser.Person!.Name);
+        return FundChargeWrites.RunAsync(db, currentUser, request.FundId, async (fund, token) =>
+        {
+            var (terms, now, today) = (request.Terms(), time.GetUtcNow(), UnitPricingSettingsRules.Today(time));
+            var settings = await db.FundUpdateSettings.Include(row => row.KeyPersonnel).SingleOrDefaultAsync(row => row.ManagedFundId == fund.Id, token);
+            if (settings is null)
+            {
+                if (request.RowVersion is not null)
+                {
+                    throw ManagedFundRules.Error(nameof(request.RowVersion), FirstWriteMessage);
+                }
+
+                db.FundUpdateSettings.Add(FundUpdateSettings.First(fund, terms, by, name, today, now));
+                return;
+            }
+
+            if (string.IsNullOrEmpty(request.RowVersion))
+            {
+                throw ManagedFundRules.Error(nameof(request.RowVersion), RowVersionMessage);
+            }
+
+            FundChargeWrites.EnsureCurrent(settings.RowVersion, request.RowVersion);
+            settings.Write(terms, by, name, today, now);
+        }, cancellationToken);
+    }
 }
