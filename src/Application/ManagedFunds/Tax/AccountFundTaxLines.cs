@@ -51,32 +51,54 @@ public class GetAccountFundTaxLinesQueryHandler(IApplicationDbContext db, ICurre
         var account = await AccountScope.Readable(db, currentUser).AsNoTracking()
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId);
-        var query =
-            from row in FundTaxLineReader.Of(db, account.TenantId)
-            join quarter in db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking() on row.Line.FundTaxQuarterId equals quarter.Id
-            join fund in db.ManagedFunds.IgnoreQueryFilters().AsNoTracking() on quarter.ManagedFundId equals fund.Id
-            join unit in db.Instruments.IgnoreQueryFilters().AsNoTracking() on (int?)fund.Id equals unit.ManagedFundId
-            where row.Line.AccountId == account.Id && quarter.Status == FundTaxQuarterStatus.Applied
-            select new { row, quarter, FundId = fund.PublicId, fund.Name, unit.Symbol };
+        var query = AccountFundTaxLineReader.Of(db, account.TenantId)
+            .Where(row => row.Line.Line.AccountId == account.Id && row.Quarter.Status == FundTaxQuarterStatus.Applied);
         var rows = await query
-            .OrderByDescending(item => item.quarter.To).ThenByDescending(item => item.row.Line.Id)
+            .OrderByDescending(row => row.Quarter.To).ThenByDescending(row => row.Line.Line.Id)
             .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
             .ToListAsync(cancellationToken);
         return new PagedList<AccountFundTaxLineDto>
         {
-            Items = rows.Select(item => new AccountFundTaxLineDto(FundTaxLineReader.Item(item.row))
-            {
-                ManagedFundId = item.FundId,
-                ManagedFundName = item.Name,
-                Symbol = item.Symbol,
-                TaxYear = item.quarter.TaxYear,
-                Quarter = item.quarter.Quarter,
-                From = item.quarter.From,
-                To = item.quarter.To
-            }).ToList(),
+            Items = [.. rows.Select(AccountFundTaxLineReader.Item)],
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = await query.CountAsync(cancellationToken)
         };
     }
+}
+
+/// <summary>A tax line with its quarter and its fund.</summary>
+internal sealed class AccountFundTaxLineRow
+{
+    public required FundTaxLineRow Line { get; init; }
+
+    public required FundTaxQuarter Quarter { get; init; }
+
+    public required Guid FundId { get; init; }
+
+    public required string FundName { get; init; }
+
+    public required string Symbol { get; init; }
+}
+
+/// <summary>The tax lines as an Account reads them: R41, and the lines of a tax summary (fund-tax-statements R49).</summary>
+internal static class AccountFundTaxLineReader
+{
+    public static IQueryable<AccountFundTaxLineRow> Of(IApplicationDbContext db, int tenantId) =>
+        from line in FundTaxLineReader.Of(db, tenantId)
+        join quarter in db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking() on line.Line.FundTaxQuarterId equals quarter.Id
+        join fund in db.ManagedFunds.IgnoreQueryFilters().AsNoTracking() on quarter.ManagedFundId equals fund.Id
+        join unit in db.Instruments.IgnoreQueryFilters().AsNoTracking() on (int?)fund.Id equals unit.ManagedFundId
+        select new AccountFundTaxLineRow { Line = line, Quarter = quarter, FundId = fund.PublicId, FundName = fund.Name, Symbol = unit.Symbol };
+
+    public static AccountFundTaxLineDto Item(AccountFundTaxLineRow row) => new(FundTaxLineReader.Item(row.Line))
+    {
+        ManagedFundId = row.FundId,
+        ManagedFundName = row.FundName,
+        Symbol = row.Symbol,
+        TaxYear = row.Quarter.TaxYear,
+        Quarter = row.Quarter.Quarter,
+        From = row.Quarter.From,
+        To = row.Quarter.To
+    };
 }
