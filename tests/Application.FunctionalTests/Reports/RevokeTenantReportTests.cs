@@ -89,7 +89,7 @@ public class RevokeTenantReportTests : TestBase
         {
             var items = json.RootElement.EnumerateArray().ToList();
             items.Select(item => item.GetProperty("code").GetString())
-                .ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "fund-tax-return-report", "pricing-error-report"]);
+                .ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "fund-tax-return-report", "fund-update", "pricing-error-report"]);
             var customer = items.Single(item => item.GetProperty("id").GetGuid() == CustomerTransactionsId);
             customer.GetProperty("granted").GetBoolean().ShouldBeFalse();
             customer.TryGetProperty("isGranted", out _).ShouldBeFalse();

@@ -1615,8 +1615,58 @@ public class TenantCompositeKeysSchemaTests
             OwnFundRow() + ManagedFundRow("{p}") + InlandRevenueFileRow(fund: "@{p}_fund")),
         ("FK_InlandRevenueFiles_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters",
             OwnFundRow() + OtherFundTaxLineRows() + InlandRevenueFileRow(quarter: "0, @tquarter")),
-        ("FK_InlandRevenueFiles_Users_TenantId_MadeByUserId", "Users", OwnFundRow() + InlandRevenueFileRow(madeBy: "@{p}_adviser"))
+        ("FK_InlandRevenueFiles_Users_TenantId_MadeByUserId", "Users", OwnFundRow() + InlandRevenueFileRow(madeBy: "@{p}_adviser")),
+        ("FK_FundUpdateSettings_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnFundRow() + ManagedFundRow("{p}") + FundUpdateSettingsRow(fund: "@{p}_fund")),
+        ("FK_FundUpdateSettings_Users_TenantId_UpdatedByUserId", "Users", OwnFundRow() + FundUpdateSettingsRow(by: "@{p}_adviser")),
+        ("FK_FundKeyPersonnel_FundUpdateSettings_TenantId_FundUpdateSettingsId", "FundUpdateSettings",
+            ManagedFundRow("{p}") + FundUpdateSettingsRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + """
+            INSERT INTO [FundKeyPersonnel] ([TenantId], [FundUpdateSettingsId], [Position], [Name], [Title], [PositionSince])
+            VALUES (@a_tenant, @fusettings, 1, N'Rua Example', N'Officer', '2026-10-01');
+            """),
+        ("FK_FundTargetInvestmentMixes_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnFundRow() + ManagedFundRow("{p}") + FundTargetInvestmentMixRow(fund: "@{p}_fund")),
+        ("FK_FundTargetInvestmentMixes_Users_TenantId_CreatedByUserId", "Users", OwnFundRow() + FundTargetInvestmentMixRow(by: "@{p}_adviser")),
+        ("FK_FundTargetInvestmentMixRows_FundTargetInvestmentMixes_TenantId_FundTargetInvestmentMixId", "FundTargetInvestmentMixes",
+            ManagedFundRow("{p}") + FundTargetInvestmentMixRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + """
+            INSERT INTO [FundTargetInvestmentMixRows] ([TenantId], [FundTargetInvestmentMixId], [Category], [PercentValue])
+            VALUES (@a_tenant, @tmix, 1, 100);
+            """),
+        ("FK_FundUpdateReleases_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnFundRow() + ManagedFundRow("{p}") + ReportExecutionRow() + FundUpdateReleaseRow(fund: "@{p}_fund")),
+        ("FK_FundUpdateReleases_ReportExecutions_TenantId_ReportExecutionId", "ReportExecutions",
+            OwnFundRow() + ReportExecutionRow("@{p}_tenant") + FundUpdateReleaseRow()),
+        ("FK_FundUpdateReleases_Users_TenantId_ReleasedByUserId", "Users",
+            OwnFundRow() + ReportExecutionRow() + FundUpdateReleaseRow(by: "@{p}_adviser")),
+        ("FK_FundUpdateReleases_Users_TenantId_WithdrawnByUserId", "Users",
+            OwnFundRow() + ReportExecutionRow() + FundUpdateReleaseRow(withdrawal: "N'Wrong', @{p}_adviser, N'Adviser', SYSDATETIMEOFFSET()"))
     ];
+
+    /// <summary>The settings of a fund update in <c>@fusettings</c> (script 0113).</summary>
+    private static string FundUpdateSettingsRow(string tenant = "@a_tenant", string fund = "@own_fund", string by = "@a_adviser") => $"""
+        INSERT INTO [FundUpdateSettings] ([TenantId], [ManagedFundId], [PreparedUnderActStated], [UpdatedByUserId], [UpdatedByName], [UpdatedAt])
+        VALUES ({tenant}, {fund}, 0, {by}, N'Adviser', SYSDATETIMEOFFSET());
+        DECLARE @fusettings int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A first target investment mix with no row in <c>@tmix</c> (script 0113).</summary>
+    private static string FundTargetInvestmentMixRow(string tenant = "@a_tenant", string fund = "@own_fund", string by = "@a_adviser") => $"""
+        INSERT INTO [FundTargetInvestmentMixes] ([PublicId], [TenantId], [ManagedFundId], [CreatedByUserId], [CreatedAt])
+        VALUES (NEWID(), {tenant}, {fund}, {by}, SYSDATETIMEOFFSET());
+        DECLARE @tmix int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A release of tenant <c>a</c> of <c>@rexecution</c> (script 0113).</summary>
+    private static string FundUpdateReleaseRow(
+        string fund = "@own_fund", string by = "@a_adviser", string withdrawal = "NULL, NULL, NULL, NULL") => $"""
+        INSERT INTO [FundUpdateReleases]
+            ([PublicId], [TenantId], [ManagedFundId], [QuarterEnd], [ReportExecutionId], [ReleasedByUserId], [ReleasedByName], [ReleasedAt],
+             [WithdrawnReason], [WithdrawnByUserId], [WithdrawnByName], [WithdrawnAt])
+        VALUES (NEWID(), @a_tenant, {fund}, '2028-03-31', @rexecution, {by}, N'Adviser', SYSDATETIMEOFFSET(), {withdrawal});
+
+        """;
 
     /// <summary>An investor rate notice in <c>@rnotice</c> (script 0111).</summary>
     private static string InvestorRateNoticeRow(string tenant = "@a_tenant", string customer = "@a_customer", string recordedBy = "@a_adviser") => $"""
@@ -3023,7 +3073,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines", "InlandRevenueFiles"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines", "InlandRevenueFiles", "FundUpdateSettings", "FundTargetInvestmentMixes"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

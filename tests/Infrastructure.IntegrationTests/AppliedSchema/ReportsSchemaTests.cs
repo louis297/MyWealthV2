@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsNineteenReportsAndNoTenantGrants()
+    public async Task Apply_SeedsTwentyReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -154,6 +154,14 @@ public class ReportsSchemaTests
                 "fund-tax-return-report",
                 "Fund Tax Return Report",
                 "The tax of one managed fund of the firm for one tax year: the figures of each quarter and of the year, as the firm returns them to Inland Revenue.",
+                "Tenant",
+                """["manual"]""",
+                true),
+            (
+                Guid.Parse("88c655a2-9dd1-4655-9a86-0b0bd8e8470c"),
+                "fund-update",
+                "Fund Update",
+                "One managed fund of the firm at the end of a quarter: its value, its returns before and after tax, its fund charges, what it invests in and its risk indicator.",
                 "Tenant",
                 """["manual"]""",
                 true),
