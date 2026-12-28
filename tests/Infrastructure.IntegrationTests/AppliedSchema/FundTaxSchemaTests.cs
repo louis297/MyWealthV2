@@ -61,6 +61,7 @@ public class FundTaxSchemaTests
             "FK_FundTaxQuarters_ValuationRuns_TenantId_AppliedRunId",
             "FK_FundTaxQuarters_ValuationRuns_TenantId_WorkedOutRunId",
             "FK_FundValuationLines_FundTaxQuarters_TenantId_FundTaxQuarterId",
+            "FK_InlandRevenueFiles_FundTaxQuarters_TenantId_FundTaxQuarterId",
             "FK_PricingErrorDeals_FundTaxLines_TenantId_FundTaxLineId",
             "FK_UnitRegisterLines_FundTaxLines_TenantId_FundTaxLineId"
         }));

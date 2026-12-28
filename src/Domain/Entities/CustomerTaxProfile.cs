@@ -1,11 +1,13 @@
 using MyWealthV2.Domain.Interest;
+using MyWealthV2.Domain.Tax;
 
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
 /// A Customer's tax profile (interest-run §4.2): tax residency, whether the firm holds the IRD number, and the RWT
 /// rate the Customer chose. One row per Customer, keyed by <see cref="UserId"/>; a Customer with no row reads as
-/// <see cref="NotProvided"/>. The IRD number itself is never stored. No history and no event (R7).
+/// <see cref="NotProvided"/>. No history and no event (R7). Beside the three attributes it may hold the IRD number itself
+/// (fund-tax-statements R4), which no rate and no withholding reads.
 /// </summary>
 public class CustomerTaxProfile : BaseAuditableEntity
 {
@@ -27,6 +29,14 @@ public class CustomerTaxProfile : BaseAuditableEntity
     public int UpdatedByUserId { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>Fund-tax-statements R4: the IRD number, when it is stored. For the documents and the files of a managed fund
+    /// only.</summary>
+    public IrdNumber? IrdNumber { get; private set; }
+
+    public int? IrdNumberStoredByUserId { get; private set; }
+
+    public DateTimeOffset? IrdNumberStoredAt { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 

@@ -57,6 +57,39 @@ public class InlandRevenueFile : BaseEntity
     /// <summary>R39: the only way to build one.</summary>
     public static InlandRevenueFile Record(
         int tenantId, int managedFundId, InlandRevenueFileKind kind, int taxYear, int? fundTaxQuarterId, DateOnly periodEnd, int lines,
-        int investorNumbersMissing, byte[] sha256, int madeByUserId, string madeByName, DateTimeOffset madeAt) =>
-        throw new NotImplementedException();
+        int investorNumbersMissing, byte[] sha256, int madeByUserId, string madeByName, DateTimeOffset madeAt)
+    {
+        ArgumentNullException.ThrowIfNull(sha256);
+        if (kind == InlandRevenueFileKind.PeriodicReturn != fundTaxQuarterId.HasValue)
+        {
+            throw new DomainException("A periodic return names its quarter, and a file of a tax year names none.");
+        }
+
+        if (lines < 1 || investorNumbersMissing < 0 || investorNumbersMissing > lines)
+        {
+            throw new DomainException("A file has a line, and at most as many missing numbers as lines.");
+        }
+
+        if (sha256.Length != 32)
+        {
+            throw new DomainException("The hash of a file is a SHA-256.");
+        }
+
+        return new InlandRevenueFile
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            ManagedFundId = managedFundId,
+            Kind = kind,
+            TaxYear = taxYear,
+            FundTaxQuarterId = fundTaxQuarterId,
+            PeriodEnd = periodEnd,
+            Lines = lines,
+            InvestorNumbersMissing = investorNumbersMissing,
+            Sha256 = sha256,
+            MadeByUserId = madeByUserId,
+            MadeByName = madeByName,
+            MadeAt = madeAt
+        };
+    }
 }

@@ -368,7 +368,7 @@ public class DemoTenantSeedTests
         await RunAsync(provider);
 
         var after = await GrantIdsAsync(provider);
-        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "fund-tax-return-report", "pricing-error-report"]);
+        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "fund-tax-return-report", "funds-under-management", "pricing-error-report"]);
         foreach (var (code, id) in before)
             after[code].ShouldBe(id);
         before.Keys.ShouldNotContain("customer-income-summary");

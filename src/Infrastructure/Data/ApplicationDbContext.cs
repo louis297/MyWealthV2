@@ -183,6 +183,9 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxLine> FundTaxLines =>
         Set<MyWealthV2.Domain.ManagedFunds.FundTaxLine>();
 
+    public DbSet<MyWealthV2.Domain.ManagedFunds.InlandRevenueFile> InlandRevenueFiles =>
+        Set<MyWealthV2.Domain.ManagedFunds.InlandRevenueFile>();
+
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes => Set<MyWealthV2.Domain.ManagedFunds.FundIncome>();
 
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines =>

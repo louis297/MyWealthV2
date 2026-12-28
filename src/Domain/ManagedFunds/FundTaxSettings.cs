@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Tax;
+
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
@@ -32,6 +34,10 @@ public class FundTaxSettings : BaseAuditableEntity
     public int StatedByUserId { get; private set; }
 
     public DateTimeOffset StatedAt { get; private set; }
+
+    /// <summary>Fund-tax-statements R7: the number Inland Revenue gave the fund, when a person stored it. It is no part of the
+    /// statement.</summary>
+    public IrdNumber? IrdNumber { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 

@@ -98,7 +98,7 @@ public class GetReportCatalogTests : TestBase
             fif.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual"]);
 
-            var income = items[5];
+            var income = items[7];
             income.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55"));
             income.GetProperty("name").GetString().ShouldBe("Tax Year Income Summary");
             income.GetProperty("function").GetString().ShouldBe(
@@ -109,7 +109,7 @@ public class GetReportCatalogTests : TestBase
                 .ShouldBe(["manual"]);
 
             // Performance-report R6; report-schedule-period R13: manual and scheduled.
-            var performance = items[6];
+            var performance = items[8];
             performance.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66"));
             performance.GetProperty("name").GetString().ShouldBe("Performance Report");
             performance.GetProperty("function").GetString().ShouldBe(
@@ -120,7 +120,7 @@ public class GetReportCatalogTests : TestBase
                 .ShouldBe(["manual", "scheduled"]);
 
             // Customer-statement R1: manual and scheduled.
-            var statement = items[8];
+            var statement = items[10];
             statement.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77"));
             statement.GetProperty("name").GetString().ShouldBe("Customer Statement");
             statement.GetProperty("function").GetString().ShouldBe(
@@ -130,7 +130,7 @@ public class GetReportCatalogTests : TestBase
             statement.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual", "scheduled"]);
 
-            var customer = items[10];
+            var customer = items[12];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
             customer.GetProperty("isActive").GetBoolean().ShouldBeFalse();
             customer.GetProperty("scope").GetString().ShouldBe("Customer");
