@@ -48,7 +48,21 @@ public sealed record FundAccountValue(string Currency, decimal Rate, decimal Cas
 /// <summary>What a fund held at the end of a day, from its fund valuation and the stored valuations it names (R23, R25). <c>Owed</c> has the
 /// value of each counted asset line that is no account: an amount that the fund is owed.</summary>
 public sealed record FundAssetsOfDay(
-    IReadOnlyList<FundAccountValue> Accounts, IReadOnlyList<decimal> Owed, IReadOnlyList<FundInstrument> Instruments, bool Complete, int MoneyDecimals);
+    IReadOnlyList<FundAccountValue> Accounts, IReadOnlyList<decimal> Owed, IReadOnlyList<FundInstrument> Instruments, bool Complete, int MoneyDecimals)
+{
+    private readonly Dictionary<int, FundInstrument> _instruments = Instruments.ToDictionary(instrument => instrument.Id);
+
+    /// <summary>R23: an amount of an account in the base currency.</summary>
+    internal decimal Fold(FundAccountValue account, decimal amount) => Round(amount * account.Rate);
+
+    internal decimal Round(decimal amount) => decimal.Round(amount, MoneyDecimals, MidpointRounding.AwayFromZero);
+
+    internal FundInstrument InstrumentOf(FundHoldingValue holding) => _instruments[holding.InstrumentId];
+
+    /// <summary>Each holding with its Instrument and its folded value.</summary>
+    internal IEnumerable<(FundInstrument Instrument, decimal Value)> Holdings() =>
+        Accounts.SelectMany(account => account.Holdings.Select(holding => (InstrumentOf(holding), Fold(account, holding.Value))));
+}
 
 /// <summary>The value of a fund in one asset category, and its share of the whole; <c>null</c> when the whole is 0 or below.</summary>
 public sealed record FundCategoryValue(FundAssetCategory Category, decimal Value, decimal? Percent);
@@ -63,7 +77,52 @@ public sealed record FundAssetMix(
     decimal Total, IReadOnlyList<FundCategoryValue> Categories, bool Complete, IReadOnlyList<string> Uncategorised, IReadOnlyList<string> OtherNotes,
     bool HasAmountOwed)
 {
-    public static FundAssetMix Of(FundAssetsOfDay assets) => new(0m, [], false, [], [], false);
+    public static FundAssetMix Of(FundAssetsOfDay assets)
+    {
+        ArgumentNullException.ThrowIfNull(assets);
+        var parts = assets.Accounts.Select(account => (Category: FundAssetCategory.CashAndCashEquivalents, Value: assets.Fold(account, account.Cash)))
+            .Concat(assets.Holdings().SelectMany(holding => Spread(assets, holding.Instrument, holding.Value)))
+            .Concat(assets.Owed.Select(owed => (Category: FundAssetCategory.Other, Value: owed)))
+            .GroupBy(part => part.Category, part => part.Value)
+            .Select(values => (Category: values.Key, Value: values.Sum()))
+            .Where(part => part.Value != 0m)
+            .OrderBy(part => part.Category)
+            .ToList();
+        var total = parts.Sum(part => part.Value);
+        var held = assets.Holdings().Where(holding => holding.Value != 0m).Select(holding => holding.Instrument).Distinct()
+            .OrderBy(instrument => instrument.Symbol, StringComparer.Ordinal).ToList();
+        return new FundAssetMix(
+            total,
+            [.. parts.Select(part => new FundCategoryValue(part.Category, part.Value, FundTopAssets.Percent(part.Value, total)))],
+            assets.Complete,
+            [.. held.Where(instrument => instrument.Categories.Count == 0).Select(instrument => instrument.Name)],
+            [
+                .. held.Where(instrument => instrument.Categories.Any(row => row.Category == AssetCategory.Other))
+                    .Select(instrument => instrument.CategoryNote).OfType<string>()
+            ],
+            assets.Owed.Any(owed => owed != 0m));
+    }
+
+    /// <summary>R23: the last row takes what the others leave, so that the parts of a holding add up to it.</summary>
+    private static IEnumerable<(FundAssetCategory Category, decimal Value)> Spread(FundAssetsOfDay assets, FundInstrument instrument, decimal value)
+    {
+        if (instrument.Categories.Count == 0)
+        {
+            yield return (FundAssetCategory.Unknown, value);
+            yield break;
+        }
+
+        var left = value;
+        var rows = instrument.Categories.OrderBy(row => row.Category).ToList();
+        foreach (var row in rows[..^1])
+        {
+            var part = assets.Round(value * row.Percent / 100m);
+            left -= part;
+            yield return ((FundAssetCategory)row.Category, part);
+        }
+
+        yield return ((FundAssetCategory)rows[^1].Category, left);
+    }
 }
 
 /// <summary>One of the largest assets of a fund: an Instrument over its fund accounts, or the cash of one currency, which has no
@@ -78,5 +137,34 @@ public sealed record FundTopAssets(decimal? TotalPercent, IReadOnlyList<FundTopA
 {
     public const int MaxItems = 10;
 
-    public static FundTopAssets Of(FundAssetsOfDay assets, decimal netAssetValue) => new(0m, []);
+    public static FundTopAssets Of(FundAssetsOfDay assets, decimal netAssetValue)
+    {
+        ArgumentNullException.ThrowIfNull(assets);
+        var cash = assets.Accounts
+            .GroupBy(account => account.Currency, account => assets.Fold(account, account.Cash))
+            .Select(values => Asset($"Cash ({values.Key})", null, FundAssetType.CashAndCashEquivalents, values.Sum()));
+        var holdings = assets.Holdings()
+            .GroupBy(holding => holding.Instrument, holding => holding.Value)
+            .Select(values => Asset(values.Key.Name, values.Key, TypeOf(values.Key), values.Sum()));
+        var items = cash.Concat(holdings)
+            .Where(asset => asset.Value > 0m)
+            .OrderByDescending(asset => asset.Value).ThenBy(asset => asset.Name, StringComparer.Ordinal)
+            .Take(MaxItems)
+            .ToList();
+        return new FundTopAssets(Percent(items.Sum(asset => asset.Value), netAssetValue), items);
+
+        FundTopAsset Asset(string name, FundInstrument? instrument, FundAssetType type, decimal value) =>
+            new(name, instrument, type, value, Percent(value, netAssetValue));
+    }
+
+    /// <summary>A share with 2 decimals, half away from zero; <c>null</c> of a whole that is 0 or below.</summary>
+    internal static decimal? Percent(decimal value, decimal whole) =>
+        whole <= 0m ? null : decimal.Round(value / whole * 100m, 2, MidpointRounding.AwayFromZero);
+
+    private static FundAssetType TypeOf(FundInstrument instrument) => instrument.Categories switch
+    {
+        [] => FundAssetType.Unknown,
+        [var only] => (FundAssetType)only.Category,
+        _ => FundAssetType.DiversifiedFund
+    };
 }
