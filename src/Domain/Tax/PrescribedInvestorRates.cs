@@ -15,15 +15,41 @@ public static class PrescribedInvestorRates
     /// <summary>R5: the rates a notice may have, lowest first.</summary>
     public static IReadOnlyList<decimal> All { get; } = [0m, 10.5m, 17.5m, 28m];
 
+    private static readonly IReadOnlyList<decimal> Individual = [10.5m, 17.5m, 28m];
+    private static readonly IReadOnlyList<decimal> Company = [0m];
+
     /// <summary>R5: the rates a Customer of <paramref name="holderKind"/> may notify, lowest first; none is a Customer with no due
     /// diligence record.</summary>
-    public static IReadOnlyList<decimal> For(HolderKind? holderKind) => [];
+    public static IReadOnlyList<decimal> For(HolderKind? holderKind) => holderKind switch
+    {
+        HolderKind.Company => Company,
+        HolderKind.Trust => All,
+        _ => Individual
+    };
 
     /// <summary>R4: the notice with the latest day on or before <paramref name="day"/>, and among several of one day the one that
     /// was recorded last.</summary>
-    public static InvestorRateNotice? LatestOn(IEnumerable<InvestorRateNotice> notices, DateOnly day) => null;
+    public static InvestorRateNotice? LatestOn(IEnumerable<InvestorRateNotice> notices, DateOnly day) =>
+        notices.Where(notice => notice.NotifiedOn <= day)
+            .OrderBy(notice => notice.NotifiedOn).ThenBy(notice => notice.RecordedAt).ThenBy(notice => notice.Id)
+            .LastOrDefault();
 
     /// <summary>R6: the rate of a Customer for every day of a quarter that ends on <paramref name="to"/>.</summary>
-    public static InvestorRate OfQuarter(CustomerTaxProfile profile, IEnumerable<InvestorRateNotice> notices, DateOnly to) =>
-        new(0m, InvestorRateBasis.Notified, null);
+    public static InvestorRate OfQuarter(CustomerTaxProfile profile, IEnumerable<InvestorRateNotice> notices, DateOnly to)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (profile.TaxResidency == TaxResidency.Overseas)
+        {
+            return new InvestorRate(Default, InvestorRateBasis.NonResident, null);
+        }
+
+        if (!profile.IrdNumberHeld)
+        {
+            return new InvestorRate(Default, InvestorRateBasis.NoIrdNumber, null);
+        }
+
+        return LatestOn(notices, to) is { } notice
+            ? new InvestorRate(notice.RatePercent, InvestorRateBasis.Notified, notice)
+            : new InvestorRate(Default, InvestorRateBasis.NotNotified, null);
+    }
 }
