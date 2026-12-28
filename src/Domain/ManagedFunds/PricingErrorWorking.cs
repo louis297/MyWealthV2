@@ -19,7 +19,12 @@ public sealed record WorkedDeal
     public WorkedDeal(FundTaxLine taxLine)
     {
         ArgumentNullException.ThrowIfNull(taxLine);
-        (TaxLine, HeldBefore) = (taxLine, taxLine.HeldBefore ?? 0m);
+        if (taxLine is not { Outcome: FundTaxLineOutcome.UnitsCancelled or FundTaxLineOutcome.UnitsIssued, HeldBefore: { } held })
+        {
+            throw new DomainException("A tax line is a deal of a pricing error when units were cancelled or issued for it.");
+        }
+
+        (TaxLine, HeldBefore) = (taxLine, held);
     }
 
     public DealingInstruction? Instruction { get; }
@@ -29,6 +34,45 @@ public sealed record WorkedDeal
     public decimal HeldBefore { get; }
 
     public int AccountId => Instruction?.AccountId ?? TaxLine!.AccountId;
+
+    internal int TenantId => Instruction?.TenantId ?? TaxLine!.TenantId;
+
+    /// <summary>The pricing day it was dealt on.</summary>
+    internal DateOnly? Day => Instruction?.PricingDay ?? TaxLine!.FundTaxQuarter.AppliedDay;
+
+    internal PricingErrorDealKind Kind => TaxLine?.Outcome switch
+    {
+        null => PricingErrorDealKind.Instruction,
+        FundTaxLineOutcome.UnitsIssued => PricingErrorDealKind.TaxIssue,
+        _ => PricingErrorDealKind.TaxCancellation
+    };
+
+    /// <summary>R16: which way the units went. A credit gives units, as an application does, and tax takes them, as a redemption
+    /// does.</summary>
+    internal DealingInstructionKind AsInstruction => Instruction?.Kind
+        ?? (Kind == PricingErrorDealKind.TaxIssue ? DealingInstructionKind.Application : DealingInstructionKind.Redemption);
+
+    /// <summary>What it moved. The money of a tax line is the size of its net tax, which no price changes.</summary>
+    internal DealFigures Dealt => Instruction is { } instruction
+        ? new DealFigures(instruction.Units!.Value, instruction.Amount!.Value)
+        : new DealFigures(TaxLine!.Units!.Value, Math.Abs(TaxLine.NetTax));
+
+    /// <summary>R15, fund-tax R33: what it would have moved at <paramref name="price"/>; nothing for an application that would have been
+    /// rejected.</summary>
+    internal DealFigures At(decimal price, UnitPricingSettings settings, int moneyDecimals)
+    {
+        if (Instruction is { } instruction)
+        {
+            return instruction.WorkOutAgain(price, settings, HeldBefore, moneyDecimals) is { } again
+                ? new DealFigures(again.Units, again.Amount)
+                : default;
+        }
+
+        var units = Kind == PricingErrorDealKind.TaxIssue
+            ? FundTaxRules.UnitsToIssue(TaxLine!.NetTax, price, settings.UnitDecimals)
+            : FundTaxRules.UnitsToCancel(TaxLine!.NetTax, price, settings.UnitDecimals, HeldBefore);
+        return new DealFigures(units, Math.Abs(TaxLine.NetTax));
+    }
 }
 
 /// <summary>

@@ -1,8 +1,9 @@
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
-/// One instruction that was dealt at the price of a day of a pricing error (docs/features/fund-pricing-errors.md R14 to R16):
-/// what it moved, what it would have moved at the correct price, and the difference.
+/// One deal at the price of a day of a pricing error (docs/features/fund-pricing-errors.md R14 to R16): an instruction, or the units that
+/// tax cancelled or issued (docs/features/fund-tax.md R33). What it moved, what it would have moved at the correct price, and the
+/// difference.
 /// </summary>
 public class PricingErrorDeal
 {
@@ -57,14 +58,9 @@ public class PricingErrorDeal
 
     internal static PricingErrorDeal From(PricingErrorDay day, WorkedDeal worked, UnitPricingSettings settings, int moneyDecimals)
     {
-        if (worked.Instruction is not { } instruction)
+        if (worked.TenantId != day.TenantId || worked.Day != day.Date)
         {
-            return new PricingErrorDeal { TenantId = day.TenantId, Day = day };
-        }
-
-        if (instruction.TenantId != day.TenantId || instruction.PricingDay != day.Date)
-        {
-            throw new DomainException("A deal of a pricing error is an instruction that was dealt at the price of its day.");
+            throw new DomainException("A deal of a pricing error was dealt, or applied, at the price of its day.");
         }
 
         var (correct, difference) = Compare(worked, day.CorrectPrice, settings, moneyDecimals);
@@ -72,10 +68,12 @@ public class PricingErrorDeal
         {
             TenantId = day.TenantId,
             Day = day,
-            DealingInstructionId = instruction.Id,
+            Kind = worked.Kind,
+            DealingInstructionId = worked.Instruction?.Id,
+            FundTaxLineId = worked.TaxLine?.Id,
             HeldBefore = worked.HeldBefore,
-            Units = instruction.Units!.Value,
-            Amount = instruction.Amount!.Value,
+            Units = worked.Dealt.Units,
+            Amount = worked.Dealt.Money,
             CorrectUnits = correct.Units,
             CorrectAmount = correct.Money,
             UnitsShort = difference.UnitsShort,
@@ -89,15 +87,8 @@ public class PricingErrorDeal
     internal static (DealFigures Correct, DealDifference Difference) Compare(
         WorkedDeal worked, decimal correctPrice, UnitPricingSettings settings, int moneyDecimals)
     {
-        if (worked.Instruction is not { } instruction)
-        {
-            return default;
-        }
-
-        var again = instruction.WorkOutAgain(correctPrice, settings, worked.HeldBefore, moneyDecimals);
-        var correct = again is null ? default : new DealFigures(again.Units, again.Amount);
-        var dealt = new DealFigures(instruction.Units!.Value, instruction.Amount!.Value);
-        return (correct, PricingErrorRules.Difference(instruction.Kind, dealt, correct, correctPrice, moneyDecimals));
+        var correct = worked.At(correctPrice, settings, moneyDecimals);
+        return (correct, PricingErrorRules.Difference(worked.AsInstruction, worked.Dealt, correct, correctPrice, moneyDecimals));
     }
 
     internal void Attach(PricingErrorCompensationLine line) => CompensationLine = line;

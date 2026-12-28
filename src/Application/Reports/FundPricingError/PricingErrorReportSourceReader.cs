@@ -36,8 +36,9 @@ public sealed class PricingErrorReportSourceReader(IApplicationDbContext db, ICu
                     db.Holdings.IgnoreQueryFilters().Any(row => row.AccountId == account.Id && row.InstrumentId == unit.Id && row.Quantity > 0m),
                     line.Position, line.Loss, line.Units, line.Amount, line.BelowMinimum, line.Remedy))
             .ToListAsync(cancellationToken);
-        var deals = await db.PricingErrorDeals.IgnoreQueryFilters()
-            .CountAsync(row => row.TenantId == tenantId && row.PricingErrorId == error.Id, cancellationToken);
+        var deals = db.PricingErrorDeals.IgnoreQueryFilters().Where(row => row.TenantId == tenantId && row.PricingErrorId == error.Id);
+        var instructions = await deals.CountAsync(row => row.Kind == PricingErrorDealKind.Instruction, cancellationToken);
+        var taxEntries = await deals.CountAsync(row => row.Kind != PricingErrorDealKind.Instruction, cancellationToken);
         var people = await PricingErrorReader.PeopleAsync(
             db, fund, new[] { error.ProposedByUserId, error.ApprovedByUserId }.OfType<int>().ToList(), cancellationToken);
         var open = await PricingErrorReader.OpenAsync(db, [error.Id], cancellationToken);
@@ -50,10 +51,10 @@ public sealed class PricingErrorReportSourceReader(IApplicationDbContext db, ICu
             error.Days.Select(day => new PricingErrorReportDay(
                 day.Date, day.PriceDecimals, day.PublishedPrice, day.CorrectPrice, day.ErrorPercent, day.PricedNetAssetValue,
                 day.CorrectNetAssetValue, day.ThresholdPercent, day.ReachesThreshold, day.ManagementFeeExcess)).ToList(),
-            deals, lines, error.MinimumCompensationAmount, error.FundLoss, error.ManagementFeeExcess, error.FirmPaymentAmount,
+            instructions, lines, error.MinimumCompensationAmount, error.FundLoss, error.ManagementFeeExcess, error.FirmPaymentAmount,
             error.FirmPaymentReference, error.FirmPaymentStatus, error.FirmPaymentReceivedAt, outcome, error.OutcomeReason!,
             new PricingErrorReportDecision(people[error.ProposedByUserId!.Value].Name, error.ProposedAt!.Value),
             error.ApprovedByUserId is { } approver ? new PricingErrorReportDecision(people[approver].Name, error.ApprovedAt!.Value) : null,
-            error.AppliedAt, error.CorrectedOn, error.PreventionSteps);
+            error.AppliedAt, error.CorrectedOn, error.PreventionSteps, taxEntries);
     }
 }

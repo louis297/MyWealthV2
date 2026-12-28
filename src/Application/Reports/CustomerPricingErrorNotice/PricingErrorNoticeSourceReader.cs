@@ -45,13 +45,14 @@ public sealed class PricingErrorNoticeSourceReader(IApplicationDbContext db, ICu
         var deals = await (
                 from deal in db.PricingErrorDeals.IgnoreQueryFilters().AsNoTracking()
                 join day in db.PricingErrorDays.IgnoreQueryFilters() on deal.PricingErrorDayId equals day.Id
-                join instruction in db.DealingInstructions.IgnoreQueryFilters() on deal.DealingInstructionId equals instruction.Id
+                join dealt in db.DealingInstructions.IgnoreQueryFilters() on deal.DealingInstructionId equals dealt.Id into instructions
+                from instruction in instructions.DefaultIfEmpty()
                 where deal.TenantId == tenantId && deal.CompensationLineId == found.line.Id
-                orderby day.Date, instruction.Id
+                orderby day.Date, deal.Kind == PricingErrorDealKind.Instruction ? 0 : 1, deal.DealingInstructionId, deal.FundTaxLineId
                 select new PricingErrorNoticeDeal(
-                    day.Date, day.PriceDecimals, day.PublishedPrice, day.CorrectPrice, instruction.Kind, instruction.Form,
+                    day.Date, day.PriceDecimals, day.PublishedPrice, day.CorrectPrice, (DealingInstructionKind?)instruction!.Kind, instruction.Form,
                     instruction.RequestedUnits, instruction.RequestedAmount, deal.Units, deal.Amount, deal.CorrectUnits, deal.CorrectAmount,
-                    deal.Loss))
+                    deal.Loss, deal.Kind))
             .ToListAsync(cancellationToken);
         var (owed, stated) = (found.line, found.error);
         var currency = stated.Currency.Trim();

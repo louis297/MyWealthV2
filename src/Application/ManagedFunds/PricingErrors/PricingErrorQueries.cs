@@ -86,8 +86,8 @@ public class GetPricingErrorByIdQueryHandler(IApplicationDbContext db, ICurrentU
     }
 }
 
-/// <summary>Fund-pricing-errors R43: the instructions dealt at a price of the error, by pricing day, then in the order they were
-/// entered.</summary>
+/// <summary>Fund-pricing-errors R43: the deals at a price of the error, by pricing day, then the instructions in the order they were
+/// entered, then the tax lines (fund-tax R33).</summary>
 [Authorize(Policy = Policies.ManagedFundsRead)]
 public record GetPricingErrorDealsQuery(Guid FundId, Guid ErrorId, int Page = 1, int PageSize = 20, Guid? TenantId = null)
     : IRequest<PagedList<PricingErrorDealDto>>;
@@ -113,21 +113,35 @@ public class GetPricingErrorDealsQueryHandler(IApplicationDbContext db, ICurrent
             from deal in db.PricingErrorDeals.IgnoreQueryFilters().AsNoTracking()
             join day in db.PricingErrorDays.IgnoreQueryFilters() on deal.PricingErrorDayId equals day.Id
             join line in db.PricingErrorCompensationLines.IgnoreQueryFilters() on deal.CompensationLineId equals line.Id
-            join instruction in db.DealingInstructions.IgnoreQueryFilters() on deal.DealingInstructionId equals instruction.Id
-            join account in db.Accounts.IgnoreQueryFilters() on instruction.AccountId equals account.Id
+            join account in db.Accounts.IgnoreQueryFilters() on line.AccountId equals account.Id
             join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
+            join dealt in db.DealingInstructions.IgnoreQueryFilters() on deal.DealingInstructionId equals dealt.Id into instructions
+            from instruction in instructions.DefaultIfEmpty()
+            join taxed in db.FundTaxLines.IgnoreQueryFilters() on deal.FundTaxLineId equals taxed.Id into taxLines
+            from taxLine in taxLines.DefaultIfEmpty()
             where deal.PricingErrorId == errorId
-            orderby day.Date, instruction.Id
-            select new { deal, day, LineId = line.PublicId, instruction, account, customer };
+            orderby day.Date, deal.Kind == PricingErrorDealKind.Instruction ? 0 : 1, deal.DealingInstructionId, deal.FundTaxLineId
+            select new
+            {
+                deal,
+                day,
+                LineId = line.PublicId,
+                InstructionId = (Guid?)instruction!.PublicId,
+                Kind = (DealingInstructionKind?)instruction.Kind,
+                instruction.Form,
+                TaxLineId = (Guid?)taxLine!.PublicId,
+                account,
+                customer
+            };
         var totalCount = await query.CountAsync(cancellationToken);
         var rows = await query.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToListAsync(cancellationToken);
         return new PagedList<PricingErrorDealDto>
         {
             Items = rows.Select(row => new PricingErrorDealDto(
-                row.instruction.PublicId, row.day.Date, row.instruction.Kind.ToString(), row.instruction.Form?.ToString(), row.account.PublicId,
+                row.InstructionId, row.day.Date, row.Kind?.ToString() ?? row.deal.Kind.ToString(), row.Form?.ToString(), row.account.PublicId,
                 row.account.Name, row.customer.PublicId, row.customer.Name, row.day.PublishedPrice, row.day.CorrectPrice, row.deal.Units,
                 row.deal.Amount, row.deal.CorrectUnits, row.deal.CorrectAmount, row.deal.UnitsShort, row.deal.CashShort, row.deal.Loss,
-                row.LineId)).ToList(),
+                row.LineId, row.TaxLineId)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

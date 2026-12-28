@@ -112,20 +112,27 @@ public static class PricingErrorNoticeReport
         deal.Loss < 0m ? $"{Money(sources, -deal.Loss)} in your favour" : Money(sources, deal.Loss)
     ];
 
-    private static string Instruction(PricingErrorNoticeSources sources, PricingErrorNoticeDeal deal) => (deal.Kind, deal.Form) switch
+    private static string Instruction(PricingErrorNoticeSources sources, PricingErrorNoticeDeal deal) => deal.DealKind switch
     {
-        (null, _) => string.Empty,
+        PricingErrorDealKind.TaxCancellation => $"Units cancelled for tax of {Money(sources, deal.Amount)}",
+        PricingErrorDealKind.TaxIssue => $"Units issued for a tax credit of {Money(sources, deal.Amount)}",
+        _ => Entered(sources, deal)
+    };
+
+    private static string Entered(PricingErrorNoticeSources sources, PricingErrorNoticeDeal deal) => (deal.Kind, deal.Form) switch
+    {
         (DealingInstructionKind.Application, _) => $"Application of {Money(sources, deal.RequestedAmount!.Value)}",
         (_, RedemptionForm.All) => "Redemption of all units",
         (_, RedemptionForm.Amount) => $"Redemption of {Money(sources, deal.RequestedAmount!.Value)}",
         _ => $"Redemption of {Units(sources, deal.RequestedUnits!.Value)}"
     };
 
-    /// <summary>What the price decided: the units of an application, the money of a redemption, and both for a redemption by amount,
-    /// which may have taken every unit.</summary>
+    /// <summary>What the price decided: the units of an application and of tax, the money of a redemption, and both for a redemption by
+    /// amount, which may have taken every unit.</summary>
     private static string Dealt(PricingErrorNoticeSources sources, PricingErrorNoticeDeal deal, decimal units, decimal amount) =>
         (deal.Kind, deal.Form) switch
         {
+            (null, _) => Units(sources, units),
             (DealingInstructionKind.Application, _) => Units(sources, units),
             (_, RedemptionForm.Amount) => $"{Units(sources, units)}, {Money(sources, amount)}",
             _ => Money(sources, amount)

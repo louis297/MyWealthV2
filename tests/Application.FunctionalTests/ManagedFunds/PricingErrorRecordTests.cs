@@ -103,7 +103,8 @@ public class PricingErrorRecordTests : TestBase
         var deals = list.GetProperty("items").EnumerateArray().ToList();
         Fields(deals[0]).ShouldBe([
             "dealingInstructionId", "pricingDay", "kind", "form", "accountId", "accountName", "customerId", "customerName", "publishedPrice",
-            "correctPrice", "units", "amount", "correctUnits", "correctAmount", "unitsShort", "cashShort", "loss", "compensationLineId"
+            "correctPrice", "units", "amount", "correctUnits", "correctAmount", "unitsShort", "cashShort", "loss", "compensationLineId",
+            "fundTaxLineId"
         ]);
         deals.Select(deal => (
                 FundHttp.Text(deal, "pricingDay"), FundHttp.Text(deal, "customerName"), FundHttp.Text(deal, "kind"), FundHttp.Text(deal, "form"),

@@ -72,7 +72,8 @@ internal static class WorkOutPricingError
         }
     }
 
-    /// <summary>R14, R15: the dealt instructions of each day, with what the account held just before the Transaction of each.</summary>
+    /// <summary>R14, R15: the dealt instructions of each day, with what the account held just before the Transaction of each, and then the
+    /// tax lines whose units were cancelled or issued on it (fund-tax R33).</summary>
     private static async Task<ILookup<DateOnly, WorkedDeal>> DealsAsync(
         IApplicationDbContext db, ManagedFund fund, IReadOnlyList<DateOnly> dates, CancellationToken cancellationToken)
     {
@@ -88,9 +89,18 @@ internal static class WorkOutPricingError
                     select new { leg.AccountId, leg.TransactionId, leg.Quantity })
                 .ToListAsync(cancellationToken))
             .ToLookup(leg => leg.AccountId);
-        return instructions.ToLookup(
-            row => row.PricingDay,
-            row => new WorkedDeal(row, legs[row.AccountId].Where(leg => leg.TransactionId < row.TransactionId).Sum(leg => leg.Quantity)));
+        var taxLines = await db.FundTaxLines.AsNoTracking().Include(row => row.FundTaxQuarter)
+            .Where(row => row.FundTaxQuarter.ManagedFundId == fund.Id && row.FundTaxQuarter.AppliedDay != null
+                          && dates.Contains(row.FundTaxQuarter.AppliedDay.Value)
+                          && (row.Outcome == FundTaxLineOutcome.UnitsCancelled || row.Outcome == FundTaxLineOutcome.UnitsIssued))
+            .OrderBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        return instructions
+            .Select(row => (
+                Day: row.PricingDay,
+                Deal: new WorkedDeal(row, legs[row.AccountId].Where(leg => leg.TransactionId < row.TransactionId).Sum(leg => leg.Quantity))))
+            .Concat(taxLines.Select(row => (Day: row.FundTaxQuarter.AppliedDay!.Value, Deal: new WorkedDeal(row))))
+            .ToLookup(row => row.Day, row => row.Deal);
     }
 
     /// <summary>R19: the management fee of each day that carries the value of one of <paramref name="dates"/>.</summary>

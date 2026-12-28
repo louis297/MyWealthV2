@@ -23,7 +23,7 @@ public sealed record PricingErrorReportSources(
     string Cause,
     DateOnly FoundOn,
     IReadOnlyList<PricingErrorReportDay> Days,
-    int DealCount,
+    int InstructionCount,
     IReadOnlyList<PricingErrorReportLine> Lines,
     decimal MinimumCompensationAmount,
     decimal FundLoss,
