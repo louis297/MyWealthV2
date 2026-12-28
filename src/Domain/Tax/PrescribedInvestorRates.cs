@@ -12,10 +12,15 @@ public static class PrescribedInvestorRates
     /// <summary>R6: the rate of a Customer who notified none.</summary>
     public const decimal Default = 28m;
 
-    /// <summary>R5: the rates a notice may have, lowest first.</summary>
-    public static IReadOnlyList<decimal> All { get; } = [0m, 10.5m, 17.5m, 28m];
+    /// <summary>The low and the mid rate of Inland Revenue's file layout, whose top rate is <see cref="Default"/>
+    /// (docs/features/fund-tax-statements.md R3).</summary>
+    public const decimal Low = 10.5m;
+    public const decimal Mid = 17.5m;
 
-    private static readonly IReadOnlyList<decimal> Individual = [10.5m, 17.5m, 28m];
+    /// <summary>R5: the rates a notice may have, lowest first.</summary>
+    public static IReadOnlyList<decimal> All { get; } = [0m, Low, Mid, Default];
+
+    private static readonly IReadOnlyList<decimal> Individual = [Low, Mid, Default];
     private static readonly IReadOnlyList<decimal> Company = [0m];
 
     /// <summary>R5: the rates a Customer of <paramref name="holderKind"/> may notify, lowest first; none is a Customer with no due
