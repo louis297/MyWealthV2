@@ -2,6 +2,7 @@ using System.Globalization;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Tax;
 using MyWealthV2.Domain.Valuations;
@@ -55,8 +56,18 @@ public class GetCustomerTaxYearQueryHandler(
             Threshold(year.Threshold, read),
             Income(year.FifIncome, read),
             year.Interest.Select(item => InterestItem(item, read)).ToList(),
-            IncomeSummary(year.Income, read));
+            IncomeSummary(year.Income, read),
+            ManagedFundTax(read.ManagedFundTax));
     }
+
+    /// <summary>Fund-tax-statements R42: the summaries as an Account reads them, without their lines, and a notice for each fund whose tax
+    /// year is not final.</summary>
+    private static ManagedFundTaxDto ManagedFundTax(IReadOnlyList<UnitHolderTaxSummaryRow> rows) => new(
+        [.. rows.Select(UnitHolderTaxSummaries.Item)],
+        [
+            .. rows.Where(row => !row.Summary.Final).Select(row => row.Fund.PublicId).Distinct()
+                .Select(fundId => new ManagedFundTaxNoticeDto("FundTaxYearNotFinal", fundId))
+        ]);
 
     /// <summary>Income-summary R3, R13: an interest item with PublicIds.</summary>
     private static TaxInterestItemDto InterestItem(TaxYearInterest item, CustomerTaxLedgerRead read)

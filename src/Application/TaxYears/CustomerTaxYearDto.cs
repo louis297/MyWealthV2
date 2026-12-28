@@ -1,3 +1,4 @@
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.Valuations;
 
 namespace MyWealthV2.Application.TaxYears;
@@ -18,7 +19,16 @@ public sealed record CustomerTaxYearDto(
     ThresholdDto Threshold,
     FifIncomeDto FifIncome,
     IReadOnlyList<TaxInterestItemDto> Interest,
-    IncomeSummaryDto Income);
+    IncomeSummaryDto Income,
+    ManagedFundTaxDto ManagedFundTax);
+
+/// <summary>Fund-tax-statements R42: the tax summaries of the Customer in the managed funds of the firm. In no total of
+/// <c>income</c>.</summary>
+public sealed record ManagedFundTaxDto(IReadOnlyList<UnitHolderTaxSummaryDto> Summaries, IReadOnlyList<ManagedFundTaxNoticeDto> Notices);
+
+/// <summary>Fund-tax-statements R42: <c>FundTaxYearNotFinal</c>: the last quarter of the tax year of the fund is not applied
+/// yet.</summary>
+public sealed record ManagedFundTaxNoticeDto(string Notice, Guid ManagedFundId);
 
 /// <summary>Income-summary R3, R13: an interest item of the tax year. <c>amount</c> is the gross in NZD, signed; the
 /// figures in NZD are <c>null</c> when they could not be worked out; <c>ledger</c> holds them in the Account's

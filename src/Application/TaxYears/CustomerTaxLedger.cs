@@ -109,13 +109,18 @@ public class CustomerTaxLedger(
 
         var year = CustomerTaxYear.Compute(
             taxYear, events, treatments, rates, values, Places(CustomerTaxYear.Nzd), earlierTreatments, interest, closedThrough);
+        // Fund-tax-statements R42: read in the same snapshot, and in no figure of the year.
+        var managedFundTax = await UnitHolderTaxSummaries.OfAccountsAsync(db, tenantId, [.. byId.Keys], taxYear, cancellationToken);
         return new CustomerTaxLedgerRead(
             year,
             accounts.ToDictionary(account => account.Id, account => account.PublicId),
             instruments.ToDictionary(
                 instrument => instrument.Id,
                 instrument => new ValuedInstrument(
-                    instrument.Id, instrument.PublicId, instrument.Symbol, instrument.Name, Code(instrument.QuoteCurrency))));
+                    instrument.Id, instrument.PublicId, instrument.Symbol, instrument.Name, Code(instrument.QuoteCurrency))))
+        {
+            ManagedFundTax = managedFundTax
+        };
     }
 
     /// <summary>
