@@ -22,6 +22,9 @@ public abstract record TradeConfirmationBlock;
 
 public sealed record TradeConfirmationHeading(string Text) : TradeConfirmationBlock;
 
+/// <summary>Fund-tax-statements R20: a heading of a part of a section.</summary>
+public sealed record TradeConfirmationSubheading(string Text) : TradeConfirmationBlock;
+
 public sealed record TradeConfirmationText(string Text) : TradeConfirmationBlock;
 
 public sealed record TradeConfirmationLines(IReadOnlyList<TradeConfirmationLine> Lines) : TradeConfirmationBlock;

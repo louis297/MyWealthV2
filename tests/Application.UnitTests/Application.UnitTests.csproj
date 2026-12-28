@@ -34,6 +34,8 @@
         <Compile Include="..\Domain.UnitTests\Tax\TaxWorkedExample.cs" Link="Reports\TaxWorkedExample.cs" />
         <Compile Include="..\Domain.UnitTests\Tax\IncomeWorkedExample.cs" Link="Reports\IncomeWorkedExample.cs" />
         <!-- The worked example of customer-performance §1.1, shared with the performance report tests (performance-report §1.1). -->
+        <Compile Include="..\Domain.UnitTests\ManagedFunds\DealingFixtures.cs" Link="Reports\DealingFixtures.cs" />
+        <Compile Include="..\Domain.UnitTests\ManagedFunds\FundTaxFixtures.cs" Link="Reports\FundTaxFixtures.cs" />
         <Compile Include="..\Domain.UnitTests\Performance\CustomerExample.cs" Link="Reports\CustomerExample.cs" />
     </ItemGroup>
 
