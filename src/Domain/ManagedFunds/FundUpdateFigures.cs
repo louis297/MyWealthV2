@@ -97,10 +97,147 @@ public sealed record FundUpdateFigures(
     IReadOnlyList<FundUpdateNote> Notes,
     IReadOnlyList<FundUpdateMissing> Missing)
 {
+    public const decimal ExampleAmount = 10_000m;
+
+    /// <summary>R20: the years of the graph.</summary>
+    public const int MaxYears = 10;
+
     /// <summary>R17: the figures of a quarter end that is ready (<see cref="FundUpdateQuarter.Readiness"/>).</summary>
-    public static FundUpdateFigures Of(FundUpdateInputs inputs) => new(
-        default, 0m, 0m, false, default, default, null, default, null, null, null, [], null, null,
-        new FundChargesOfYear(default, default, 0, false, false, 0m, 0m, 0m, null, null, null, null, null),
-        new FundReturnExample(0m, default, default, 0m, 0m, 0m, null), new FundAssetMix(0m, [], false, [], [], false), null, new FundTopAssets(null, []),
-        new RiskIndicator(null, null, 0, default, default, default, []), null, 0, [], [], []);
+    public static FundUpdateFigures Of(FundUpdateInputs inputs)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        var (end, first) = (inputs.QuarterEnd, inputs.Returns.Prices.FirstPriceDay
+                                               ?? throw new DomainException("A managed fund has no fund update before its first price day."));
+        var returns = new List<FundReturn>();
+
+        // R13: whether the fund is a multi-rate PIE is asked for the quarter end, for each return.
+        FundReturn Return(DateOnly? opening, DateOnly to)
+        {
+            var result = FundReturn.Of(inputs.Returns, opening?.AddDays(1), to, statedOn: end);
+            returns.Add(result);
+            return result;
+        }
+
+        FundReturn? Years(int years) => end.AddYears(-years) >= first ? Return(end.AddYears(-years), end) : null;
+
+        var (pastYear, fiveYears) = (Years(1), Years(5));
+        var years = YearEnds(first, end).Select(year => Return(year.AddYears(-1), year)).ToList();
+        var lastTen = years.Count == MaxYears ? Years(MaxYears) : null;
+        var sinceStart = lastTen is null ? Return(null, end) : null;
+        var ofExample = pastYear ?? sinceStart!;
+        var latest = lastTen ?? sinceStart!;
+
+        var risk = RiskIndicator.Of(inputs.Returns.Prices, end);
+        var stated = inputs.Settings is { StatedRiskCategory: { } category, StatedRiskBasis: { } basis } ? new StatedRisk(category, basis) : null;
+        var figures = new FundUpdateFigures(
+            end,
+            inputs.NetAssetValue,
+            decimal.Round(inputs.NetAssetValue, 0, MidpointRounding.AwayFromZero),
+            inputs.ValuationComplete,
+            inputs.StartDate,
+            first,
+            inputs.Returns.Tax?.MultiRatePieFrom,
+            latest.AfterTax.Status,
+            ofExample.AfterTax.TaxFrom,
+            Period(pastYear, 1),
+            Period(fiveYears, 5),
+            [.. years.Select(year => new FundYearReturn(year.To, year.AfterTax.Figure?.PlainPercent, year.BeforeTax.PlainPercent))],
+            sinceStart is null ? null : SinceStartOf(first, sinceStart),
+            Period(lastTen, MaxYears),
+            FundChargesOfYear.Of(inputs.StartDate, end, inputs.Valuations, inputs.Charges, inputs.Assets.MoneyDecimals),
+            ExampleOf(ofExample),
+            FundAssetMix.Of(inputs.Assets),
+            inputs.TargetMix,
+            FundTopAssets.Of(inputs.Assets, inputs.NetAssetValue),
+            risk,
+            stated,
+            IncompleteDays(inputs.Returns.Tax, returns),
+            inputs.Returns.ErrorsOf([.. returns.SelectMany(result => result.PricingErrors).Select(error => error.Date), .. risk.PriceDays]),
+            [],
+            MissingOf(inputs));
+        return figures with { Notes = NotesOf(figures, returns) };
+    }
+
+    /// <summary>R20: each 31 March on or before <paramref name="quarterEnd"/> whose whole year the fund had a price for, at most the last
+    /// ten, the oldest first.</summary>
+    private static IEnumerable<DateOnly> YearEnds(DateOnly firstPriceDay, DateOnly quarterEnd)
+    {
+        var last = FundChargesOfYear.LastMarch(quarterEnd);
+        return Enumerable.Range(0, MaxYears).Select(back => last.AddYears(-back)).Where(year => year.AddYears(-1) >= firstPriceDay).Reverse();
+    }
+
+    private static FundPeriodReturn? Period(FundReturn? result, int years) => result is null
+        ? null
+        : new FundPeriodReturn(result.From, result.To, result.AfterTax.Figure?.AverageAnnualPercent(years), result.BeforeTax.AverageAnnualPercent(years));
+
+    private static FundReturnSinceStart SinceStartOf(DateOnly firstPriceDay, FundReturn result)
+    {
+        var annualised = result.DayCount > FundReturnFigure.LongestPlainPeriod;
+        return new FundReturnSinceStart(
+            firstPriceDay, result.DayCount, annualised, result.AfterTax.Figure is { } afterTax ? Percent(afterTax) : null, Percent(result.BeforeTax));
+
+        decimal Percent(FundReturnFigure figure) => annualised ? figure.PercentAYear(result.DayCount) : figure.PlainPercent;
+    }
+
+    /// <summary>R22: no fund charges a unit holder anything by the head, so the other charges are 0.</summary>
+    private static FundReturnExample ExampleOf(FundReturn result)
+    {
+        return new FundReturnExample(
+            ExampleAmount, result.From, result.To, Of(result.BeforeTax), result.BeforeTax.PlainPercent, 0m,
+            result.AfterTax.Figure is { } afterTax ? Of(afterTax) : null);
+
+        static decimal Of(FundReturnFigure figure) => decimal.Round(ExampleAmount * (figure.Factor - 1m), 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>R29: the different days of the returns whose income left something out.</summary>
+    private static int IncompleteDays(FundTaxHistory? tax, List<FundReturn> returns) =>
+        tax?.Days.Count(day => !day.Complete && returns.Exists(result =>
+            result.AfterTax.Status == FundReturnTaxStatus.Ok && day.Date >= result.From && day.Date <= result.To)) ?? 0;
+
+    private static List<FundUpdateNote> NotesOf(FundUpdateFigures figures, List<FundReturn> returns)
+    {
+        var notes = new List<FundUpdateNote>();
+        Add(FundUpdateNote.ReturnsFromUnitPrices, true);
+        Add(FundUpdateNote.NoMarketIndex, true);
+        Add(FundUpdateNote.TaxFrom, returns.Exists(result => result.AfterTax.TaxFrom > result.From));
+        Add(FundUpdateNote.NoTax, figures.AfterTaxStatus == FundReturnTaxStatus.NoTaxSettings);
+        Add(FundUpdateNote.TaxIncomplete, figures.IncompleteTaxDays > 0);
+        notes.AddRange(figures.PricingErrors.Select(_ => FundUpdateNote.PricingError));
+        Add(FundUpdateNote.ValueIncomplete, !figures.ValuationComplete || !figures.ActualMix.Complete);
+        Add(FundUpdateNote.ChargesEstimated, figures.FundCharges.Estimate);
+        Add(FundUpdateNote.ChargesIncomplete, !figures.FundCharges.Complete);
+        Add(FundUpdateNote.ChargesOfUnderlyingFunds, true);
+        Add(FundUpdateNote.RiskShortHistory, figures is { StatedRisk: null, RiskIndicator.Basis: RiskIndicatorBasis.FundReturnsShort });
+        Add(FundUpdateNote.RiskNotAvailable, figures is { StatedRisk: null, RiskIndicator.Basis: RiskIndicatorBasis.NotAvailable });
+        Add(FundUpdateNote.RiskStated, figures.StatedRisk is not null);
+        Add(FundUpdateNote.MixUnknown, figures.ActualMix.Categories.Any(row => row.Category == FundAssetCategory.Unknown));
+        Add(FundUpdateNote.MixOther, figures.ActualMix.Categories.Any(row => row.Category == FundAssetCategory.Other));
+        Add(FundUpdateNote.Country, figures.TopAssets.Items.Any(item => item.Instrument is not null));
+        return notes;
+
+        void Add(FundUpdateNote note, bool applies)
+        {
+            if (applies)
+            {
+                notes.Add(note);
+            }
+        }
+    }
+
+    private static List<FundUpdateMissing> MissingOf(FundUpdateInputs inputs)
+    {
+        var settings = inputs.Settings;
+        return
+        [
+            .. new (FundUpdateMissing What, bool Missing)[]
+            {
+                (FundUpdateMissing.SchemeName, settings?.SchemeName is null),
+                (FundUpdateMissing.Description, settings?.Description is null),
+                (FundUpdateMissing.RiskProfileUrl, settings?.RiskProfileUrl is null),
+                (FundUpdateMissing.OfferRegisterUrl, settings?.OfferRegisterUrl is null),
+                (FundUpdateMissing.KeyPersonnel, settings?.KeyPersonnel.Any(person => person.MonthsInPosition(inputs.QuarterEnd) is not null) != true),
+                (FundUpdateMissing.TargetMix, inputs.TargetMix is null)
+            }.Where(row => row.Missing).Select(row => row.What)
+        ];
+    }
 }

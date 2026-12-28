@@ -52,21 +52,8 @@ public class GetFundUpdateSettingsQueryHandler(IApplicationDbContext db, ICurren
     public async Task<FundUpdateSettingsDto> Handle(GetFundUpdateSettingsQuery request, CancellationToken cancellationToken)
     {
         var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
-        if (await FundUpdateSettingsReader.FindAsync(db, fund.TenantId, fund.Id, cancellationToken) is not { } settings)
-        {
-            return new FundUpdateSettingsDto(null, null, null, null, null, null, [], null, false, null, null, null);
-        }
-
-        var updatedBy = await db.Users.IgnoreQueryFilters().AsNoTracking()
-            .Where(user => user.TenantId == fund.TenantId && user.Id == settings.UpdatedByUserId)
-            .Select(user => user.PublicId)
-            .SingleAsync(cancellationToken);
-        return new FundUpdateSettingsDto(
-            settings.SchemeName, settings.Description, settings.RiskProfileUrl, settings.OfferRegisterUrl, settings.CurrencyHedging, settings.Notes,
-            [.. settings.KeyPersonnel.Select(FundKeyPersonDto.Of)],
-            settings.StatedRiskCategory is { } category ? new StatedRiskCategoryDto(category, settings.StatedRiskBasis!) : null,
-            settings.PreparedUnderActStated, new UnitPricePersonDto(updatedBy, settings.UpdatedByName), settings.UpdatedAt,
-            Convert.ToBase64String(settings.RowVersion ?? []));
+        return await FundUpdateSettingsReader.ItemAsync(
+            db, await FundUpdateSettingsReader.FindAsync(db, fund.TenantId, fund.Id, cancellationToken), cancellationToken);
     }
 }
 
@@ -77,4 +64,25 @@ internal static class FundUpdateSettingsReader
         db.FundUpdateSettings.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.KeyPersonnel.OrderBy(person => person.Position))
             .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.ManagedFundId == fundId, cancellationToken);
+
+    /// <summary>R46: the <paramref name="settings"/> as they are read, or the empty record of a fund that has none.</summary>
+    public static async Task<FundUpdateSettingsDto> ItemAsync(
+        IApplicationDbContext db, FundUpdateSettings? settings, CancellationToken cancellationToken)
+    {
+        if (settings is null)
+        {
+            return new FundUpdateSettingsDto(null, null, null, null, null, null, [], null, false, null, null, null);
+        }
+
+        var updatedBy = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(user => user.TenantId == settings.TenantId && user.Id == settings.UpdatedByUserId)
+            .Select(user => user.PublicId)
+            .SingleAsync(cancellationToken);
+        return new FundUpdateSettingsDto(
+            settings.SchemeName, settings.Description, settings.RiskProfileUrl, settings.OfferRegisterUrl, settings.CurrencyHedging, settings.Notes,
+            [.. settings.KeyPersonnel.Select(FundKeyPersonDto.Of)],
+            settings.StatedRiskCategory is { } category ? new StatedRiskCategoryDto(category, settings.StatedRiskBasis!) : null,
+            settings.PreparedUnderActStated, new UnitPricePersonDto(updatedBy, settings.UpdatedByName), settings.UpdatedAt,
+            Convert.ToBase64String(settings.RowVersion ?? []));
+    }
 }

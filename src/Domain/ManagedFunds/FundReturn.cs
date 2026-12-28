@@ -63,6 +63,15 @@ public sealed record FundReturnFigure(decimal Factor, decimal ReturnPercent, dec
             factor, Percent(factor, 4), dayCount > LongestPlainPeriod ? PercentOf(Math.Pow((double)factor, (double)DaysInAYear / dayCount), 4) : null);
     }
 
+    /// <summary>R19: the plain return with the 2 decimals of a document, rounded once from the factor.</summary>
+    public decimal PlainPercent => Percent(Factor, 2);
+
+    /// <summary>R19, R20: the average annual compound return of a period of <paramref name="years"/> whole years, with 2 decimals.</summary>
+    public decimal AverageAnnualPercent(int years) => PercentOf(Math.Pow((double)Factor, 1d / years), 2);
+
+    /// <summary>R11, R20: the return as a return a year, with 2 decimals.</summary>
+    public decimal PercentAYear(int dayCount) => PercentOf(Math.Pow((double)Factor, (double)DaysInAYear / dayCount), 2);
+
     /// <summary>A factor as a percentage, half away from zero.</summary>
     private static decimal Percent(decimal factor, int decimals) => decimal.Round((factor - 1m) * 100m, decimals, MidpointRounding.AwayFromZero);
 

@@ -1,7 +1,12 @@
+using System.Data;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Valuations;
+using MyWealthV2.Application.MarketData;
+using MyWealthV2.Domain.ManagedFunds;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.ManagedFunds.Updates;
 
@@ -19,10 +24,27 @@ public class GetFundUpdateQuartersQueryValidator : AbstractValidator<GetFundUpda
     }
 }
 
-public class GetFundUpdateQuartersQueryHandler : IRequestHandler<GetFundUpdateQuartersQuery, PagedList<FundUpdateQuarterDto>>
+public class GetFundUpdateQuartersQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<GetFundUpdateQuartersQuery, PagedList<FundUpdateQuarterDto>>
 {
-    public Task<PagedList<FundUpdateQuarterDto>> Handle(GetFundUpdateQuartersQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<PagedList<FundUpdateQuarterDto>> Handle(GetFundUpdateQuartersQuery request, CancellationToken cancellationToken)
+    {
+        var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
+        var state = await FundUpdateState.ReadAsync(db, fund, cancellationToken);
+        var ends = state.QuarterEnds(UnitPricingSettingsRules.Today(time));
+        return new PagedList<FundUpdateQuarterDto>
+        {
+            Items =
+            [
+                .. ends.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
+                    .Select(end => (End: end, NotReady: state.NotReady(end)))
+                    .Select(row => new FundUpdateQuarterDto(row.End, row.NotReady is null, row.NotReady?.ToString(), Release: null))
+            ],
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = ends.Count
+        };
+    }
 }
 
 /// <summary>Fund-update R17, R45: the figures of a quarter end of a fund, as they are worked out now.</summary>
@@ -33,11 +55,39 @@ public class GetFundUpdateFiguresQueryValidator : AbstractValidator<GetFundUpdat
 {
     public GetFundUpdateFiguresQueryValidator(ICurrentUser currentUser)
     {
+        RuleFor(query => query.QuarterEnd).Must(day => MarketDataDates.Parse(day) is not null).WithMessage($"QuarterEnd {MarketDataDates.FormatMessage}");
         this.RefuseTenant(query => query.TenantId, currentUser);
     }
 }
 
-public class GetFundUpdateFiguresQueryHandler : IRequestHandler<GetFundUpdateFiguresQuery, FundUpdateDto>
+public class GetFundUpdateFiguresQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, ICurrencyCatalog currencies, TimeProvider time)
+    : IRequestHandler<GetFundUpdateFiguresQuery, FundUpdateDto>
 {
-    public Task<FundUpdateDto> Handle(GetFundUpdateFiguresQuery request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public async Task<FundUpdateDto> Handle(GetFundUpdateFiguresQuery request, CancellationToken cancellationToken)
+    {
+        FundUpdateDto? item = null;
+        await db.ExecuteInTransactionAsync(IsolationLevel.Snapshot, async token => item = await ReadAsync(request, token), cancellationToken);
+        return item!;
+    }
+
+    private async Task<FundUpdateDto> ReadAsync(GetFundUpdateFiguresQuery request, CancellationToken cancellationToken)
+    {
+        var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
+        var state = await FundUpdateState.ReadAsync(db, fund, cancellationToken);
+        var quarterEnd = MarketDataDates.Parse(request.QuarterEnd)!.Value;
+        if (!state.QuarterEnds(UnitPricingSettingsRules.Today(time)).Contains(quarterEnd))
+        {
+            throw new NotFoundException("Fund update", request.QuarterEnd);
+        }
+
+        var symbol = await db.Instruments.IgnoreQueryFilters().Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id)
+            .Select(row => row.Symbol).SingleAsync(cancellationToken);
+        var settings = await FundUpdateSettingsReader.FindAsync(db, fund.TenantId, fund.Id, cancellationToken);
+        var notReady = state.NotReady(quarterEnd);
+        var figures = notReady is null
+            ? await FundUpdateFiguresReader.ReadAsync(db, currencies, fund, quarterEnd, settings, cancellationToken)
+            : null;
+        return FundUpdateDto.Of(
+            fund, symbol, quarterEnd, notReady, figures, await FundUpdateSettingsReader.ItemAsync(db, settings, cancellationToken), releases: []);
+    }
 }
