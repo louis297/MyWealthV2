@@ -5,6 +5,7 @@ using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.ManagedFunds.Valuations;
+using MyWealthV2.Application.Reports.FundExitNotice;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Tax;
 
@@ -130,9 +131,10 @@ public class GetFundTaxLinesQueryHandler(IApplicationDbContext db, ICurrentUser 
             .OrderBy(row => row.Customer.Name).ThenBy(row => row.Account.Name).ThenBy(row => row.Account.Id)
             .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
             .ToListAsync(cancellationToken);
+        var documents = await FundExitNotices.ForLinesAsync(db, [.. rows.Select(row => row.Line.PublicId)], cancellationToken);
         return new PagedList<FundTaxLineDto>
         {
-            Items = [.. rows.Select(row => FundTaxLineReader.Item(row))],
+            Items = [.. rows.Select(row => FundTaxLineReader.Item(row, documents[row.Line.PublicId]))],
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = await query.CountAsync(cancellationToken)

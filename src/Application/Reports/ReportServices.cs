@@ -11,6 +11,7 @@ using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Application.Reports.CustomerTransactions;
 using MyWealthV2.Application.Reports.FeeIncome;
+using MyWealthV2.Application.Reports.FundExitNotice;
 using MyWealthV2.Application.Reports.FundPricingError;
 using MyWealthV2.Application.Reports.FundsUnderManagement;
 using MyWealthV2.Application.Reports.FundTaxStatement;
@@ -57,6 +58,10 @@ public static class ReportServices
         services.AddScoped<IReportRequests, CustomerStatementReportRequests>();
         services.AddScoped<IReportGenerator, CustomerStatementReportGenerator>();
         services.AddScoped<CustomerStatementSourceReader>();
+
+        services.AddScoped<IReportRequests, FundExitNoticeReportRequests>();
+        services.AddScoped<IReportGenerator, FundExitNoticeReportGenerator>();
+        services.AddScoped<FundExitNoticeSourceReader>();
 
         services.AddScoped<IReportRequests, FundTaxStatementReportRequests>();
         services.AddScoped<IReportGenerator, FundTaxStatementReportGenerator>();

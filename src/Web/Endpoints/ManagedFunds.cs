@@ -99,6 +99,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(RecordFundTaxPayment, "{id}/tax-quarters/{quarterId}/record-payment").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(MakeFundExitNotices, "{id}/tax-quarters/{quarterId}/exit-notices").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrorById, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsRead);
@@ -719,6 +720,14 @@ public class ManagedFunds : IEndpointGroup
         command.FundId = id;
         command.QuarterId = quarterId;
         await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Make the exit notices of a tax quarter")]
+    [EndpointDescription("Has a Fund Exit Notice made for each unit holder who had left when the tax of the quarter was applied and who has none: for a quarter that was applied before the notices existed or while the report was not granted. TenantAdmin only (fund-tax-statements R26).")]
+    public static async Task<NoContent> MakeFundExitNotices(ISender sender, Guid id, Guid quarterId)
+    {
+        await sender.Send(new MakeFundExitNoticesOfQuarterCommand(id, quarterId));
         return TypedResults.NoContent();
     }
 

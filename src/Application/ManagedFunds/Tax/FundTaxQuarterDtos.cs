@@ -1,4 +1,5 @@
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 
 namespace MyWealthV2.Application.ManagedFunds.Tax;
 
@@ -103,4 +104,9 @@ public record FundTaxLineDto(
     decimal? Units,
     decimal? Amount,
     Guid? TransactionId,
-    DateTimeOffset? AppliedAt);
+    DateTimeOffset? AppliedAt,
+    FundTaxLineDocumentsDto Documents);
+
+/// <summary>Fund-tax-statements R25: the notice of a unit holder who left; <c>null</c> when there is none, and for every other
+/// outcome.</summary>
+public sealed record FundTaxLineDocumentsDto(TradeDocumentDto? ExitNotice);

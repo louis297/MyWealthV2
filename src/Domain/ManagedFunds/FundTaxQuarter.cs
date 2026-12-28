@@ -89,7 +89,8 @@ public class FundTaxQuarter : BaseAuditableEntity
     public IReadOnlyList<FundTaxQuarterStep> Allowed => this switch
     {
         { Status: FundTaxQuarterStatus.Held } => [FundTaxQuarterStep.Release],
-        { PaymentStatus: FundTaxPaymentStatus.Due } => [FundTaxQuarterStep.RecordPayment],
+        { PaymentStatus: FundTaxPaymentStatus.Due } => [FundTaxQuarterStep.RecordPayment, FundTaxQuarterStep.MakeExitNotices],
+        { Status: FundTaxQuarterStatus.Applied } => [FundTaxQuarterStep.MakeExitNotices],
         _ => []
     };
 
@@ -168,11 +169,16 @@ public class FundTaxQuarter : BaseAuditableEntity
         UnitsCancelled = _lines.Sum(line => line.Units!.Value) - UnitsIssued;
         TaxPayable = _lines.Sum(line => line.Amount!.Value);
         PaymentStatus = TaxPayable == 0m ? FundTaxPaymentStatus.None : FundTaxPaymentStatus.Due;
+        AddDomainEvent(new FundTaxQuarterApplied(TenantId, PublicId, at));
     }
 
     /// <summary>Fund-tax-statements R26, R33: refuses a quarter that is not applied yet.</summary>
     public void EnsureApplied()
     {
+        if (Status != FundTaxQuarterStatus.Applied)
+        {
+            throw new FundTaxQuarterStatusException(NotAppliedMessage);
+        }
     }
 
     /// <summary>R29: refuses a quarter that has nothing to pay, or whose payment is recorded.</summary>

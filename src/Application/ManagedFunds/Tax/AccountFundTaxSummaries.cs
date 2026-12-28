@@ -36,16 +36,17 @@ public class GetAccountFundTaxSummariesQueryHandler(IApplicationDbContext db, IC
         var rows = await UnitHolderTaxSummaries.OfAccountsAsync(db, account.TenantId, [account.Id], taxYear, cancellationToken);
         var page = rows.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToList();
         var lineIds = page.SelectMany(row => row.Summary.Lines).Select(line => line.Id).ToList();
-        var lines = await AccountFundTaxLineReader.Of(db, account.TenantId)
+        var rowsOfLines = await AccountFundTaxLineReader.Of(db, account.TenantId)
             .Where(row => lineIds.Contains(row.Line.Line.Id))
-            .ToDictionaryAsync(row => row.Line.Line.Id, cancellationToken);
+            .ToListAsync(cancellationToken);
+        var lines = (await AccountFundTaxLineReader.ItemsAsync(db, rowsOfLines, cancellationToken)).ToDictionary(line => line.Id);
         return new PagedList<AccountFundTaxSummaryDto>
         {
             Items =
             [
                 .. page.Select(row => new AccountFundTaxSummaryDto(UnitHolderTaxSummaries.Item(row))
                 {
-                    Lines = [.. row.Summary.Lines.Select(line => AccountFundTaxLineReader.Item(lines[line.Id]))]
+                    Lines = [.. row.Summary.Lines.Select(line => lines[line.PublicId])]
                 })
             ],
             Page = request.Page,

@@ -2,6 +2,7 @@ using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Reports.FundExitNotice;
 using MyWealthV2.Domain.ManagedFunds;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -59,7 +60,7 @@ public class GetAccountFundTaxLinesQueryHandler(IApplicationDbContext db, ICurre
             .ToListAsync(cancellationToken);
         return new PagedList<AccountFundTaxLineDto>
         {
-            Items = [.. rows.Select(AccountFundTaxLineReader.Item)],
+            Items = await AccountFundTaxLineReader.ItemsAsync(db, rows, cancellationToken),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = await query.CountAsync(cancellationToken)
@@ -91,7 +92,15 @@ internal static class AccountFundTaxLineReader
         join unit in db.Instruments.IgnoreQueryFilters().AsNoTracking() on (int?)fund.Id equals unit.ManagedFundId
         select new AccountFundTaxLineRow { Line = line, Quarter = quarter, FundId = fund.PublicId, FundName = fund.Name, Symbol = unit.Symbol };
 
-    public static AccountFundTaxLineDto Item(AccountFundTaxLineRow row) => new(FundTaxLineReader.Item(row.Line))
+    /// <summary>The lines in the order of <paramref name="rows"/>, each with its documents (fund-tax-statements R25).</summary>
+    public static async Task<IReadOnlyList<AccountFundTaxLineDto>> ItemsAsync(
+        IApplicationDbContext db, IReadOnlyCollection<AccountFundTaxLineRow> rows, CancellationToken cancellationToken)
+    {
+        var documents = await FundExitNotices.ForLinesAsync(db, [.. rows.Select(row => row.Line.Line.PublicId)], cancellationToken);
+        return [.. rows.Select(row => Item(row, documents[row.Line.Line.PublicId]))];
+    }
+
+    private static AccountFundTaxLineDto Item(AccountFundTaxLineRow row, FundTaxLineDocumentsDto documents) => new(FundTaxLineReader.Item(row.Line, documents))
     {
         ManagedFundId = row.FundId,
         ManagedFundName = row.FundName,
