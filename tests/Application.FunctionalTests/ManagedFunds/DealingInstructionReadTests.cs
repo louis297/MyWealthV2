@@ -199,7 +199,7 @@ public class DealingInstructionReadTests : TestBase
             fund.EnumerateObject().Select(field => field.Name).ShouldBe(
             [
                 "managedFundId", "name", "baseCurrency", "instrumentId", "symbol", "lastPrice", "heldDate", "nextPricingDay", "nextCutOffAt",
-                "cutOffTime", "minimumApplicationAmount", "minimumHoldingUnits", "priceDecimals", "unitDecimals"
+                "cutOffTime", "minimumApplicationAmount", "minimumHoldingUnits", "priceDecimals", "unitDecimals", "latestFundUpdate"
             ]);
             (fund.GetProperty("managedFundId").GetGuid(), Text(fund, "baseCurrency"), Text(fund, "symbol")).ShouldBe((world.FundId, "NZD", "NBF"));
             (Text(fund.GetProperty("lastPrice"), "date"), fund.GetProperty("lastPrice").GetProperty("price").GetDecimal(), Text(fund, "heldDate"))

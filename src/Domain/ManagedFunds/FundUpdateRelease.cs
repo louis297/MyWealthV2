@@ -42,4 +42,16 @@ public class FundUpdateRelease : BaseEntity
     public DateTimeOffset? WithdrawnAt { get; private set; }
 
     public bool IsCurrent => ReplacedAt is null && WithdrawnAt is null;
+
+    /// <summary>R40: <paramref name="reportExecutionId"/> is the fund update of the quarter from now.</summary>
+    public static FundUpdateRelease Of(
+        ManagedFund fund, DateOnly quarterEnd, int reportExecutionId, int releasedByUserId, string releasedByName, DateTimeOffset now) => new();
+
+    /// <summary>R40: another execution is released for the quarter. This one is kept.</summary>
+    public void Replace(DateTimeOffset now) => throw new NotImplementedException();
+
+    /// <summary>R41: the quarter has no released update from now. This one is kept, with the reason.</summary>
+    public void Withdraw(string? reason, int withdrawnByUserId, string withdrawnByName, DateTimeOffset now) => throw new NotImplementedException();
+
+    public static bool IsReason(string? reason) => throw new NotImplementedException();
 }

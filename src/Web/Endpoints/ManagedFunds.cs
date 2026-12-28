@@ -108,6 +108,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundReturn, "{id}/returns").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundUpdateQuarters, "{id}/fund-updates").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundUpdateFigures, "{id}/fund-updates/{quarterEnd}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(ReleaseFundUpdate, "{id}/fund-updates/{quarterEnd}/release").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(WithdrawFundUpdate, "{id}/fund-updates/{quarterEnd}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -939,4 +941,24 @@ public class ManagedFunds : IEndpointGroup
     [EndpointDescription("Returns what a fund update prints: the value of the fund, its returns before and after tax, its fund charges, what it invests in, its largest assets and its risk indicator, with the notes that apply and what is not stated yet. Worked out on the read. A quarter end that is not ready has its reason and no figure (fund-update R17 to R29, R45).")]
     public static async Task<Ok<FundUpdateDto>> GetFundUpdateFigures(ISender sender, Guid id, string quarterEnd, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundUpdateFiguresQuery(id, quarterEnd, tenantId)));
+
+    [EndpointSummary("Release the fund update of a quarter")]
+    [EndpointDescription("Makes a finished execution of the Fund Update the fund update of the quarter, which an Adviser and a Customer read under /dealing-funds. It replaces the one released before; the same execution again changes nothing. TenantAdmin only (fund-update R40).")]
+    public static async Task<NoContent> ReleaseFundUpdate(ISender sender, Guid id, string quarterEnd, ReleaseFundUpdateCommand command)
+    {
+        command.FundId = id;
+        command.QuarterEnd = quarterEnd;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw the released fund update of a quarter")]
+    [EndpointDescription("Ends the current release, with a reason. It is kept, and nobody reads the document under /dealing-funds until the next release. TenantAdmin only (fund-update R41).")]
+    public static async Task<NoContent> WithdrawFundUpdate(ISender sender, Guid id, string quarterEnd, WithdrawFundUpdateCommand command)
+    {
+        command.FundId = id;
+        command.QuarterEnd = quarterEnd;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 }
