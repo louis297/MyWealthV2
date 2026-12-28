@@ -103,6 +103,68 @@ internal sealed record FundTaxWorld(FundWorld Fund, Guid CashAccountId, TaxHolde
         return world;
     }
 
+    /// <summary>The last day of quarter 4 that no run values: the days between it and the Monday are left out
+    /// (<see cref="FundTaxDb.SkipToAsync"/>).</summary>
+    private static readonly DateOnly SkippedTo = new(2022, 3, 28);
+
+    /// <summary>The day of quarter 4 on which the fund has the income of the quarter (docs/features/fund-tax-statements.md §1.1, six years
+    /// early).</summary>
+    public static readonly DateOnly DayOfIncome = SkippedTo.AddDays(1);
+
+    public static readonly DateOnly EndOfMarch = new(2022, 3, 31);
+
+    /// <summary>The pricing day of April on which quarter 4 is applied, a Monday.</summary>
+    public static readonly DateOnly MondayOfApril = new(2022, 4, 4);
+
+    /// <summary>The assets of the fund on 31 December and on 31 March: those of the example, and the 200,000.00 that the fund still owes E,
+    /// whose redemption no line of the bank has settled here.</summary>
+    public const decimal AssetsOfDecember = 1_000_000.00m;
+    public const decimal AssetsOfMarch = 1_040_102.36m;
+
+    /// <summary>The world with quarter 3 applied and quarter 4 worked out by the run of the Sunday before the pricing day, with the figures
+    /// of docs/features/fund-tax-statements.md §1.1: B told the firm a rate of 28% on 10 February, the income of the quarter is on one
+    /// day, and real runs attribute it and work the quarter out.</summary>
+    public static async Task<FundTaxWorld> FourthQuarterAsync(string name = "North Advisory", string code = "north-advisory", bool complete = true)
+    {
+        var world = await AppliedAsync(name, code);
+        await FundTaxDb.SetDeductionsAsync(world.FundId, (Wednesday, 27.62m), (Thursday, 854.79m), (Friday, 27.62m));
+        await FundTaxDb.NotifyAsync(world.B.Customer, 28m, new DateOnly(2022, 2, 10));
+        await FundTaxDb.SkipToAsync(world.FundId, Monday, SkippedTo);
+        var assets = (await FundValuationDb.StoredAsync(world.FundId)).Single(row => row.Date == SkippedTo).Assets;
+        await world.ChangeAsync(DayOfIncome, AssetsOfMarch - assets);
+        await FundTaxDb.RunFailingAsync(world.Fund.Tenant.Id, DayOfIncome, entity => entity is FundIncome);
+        await FundTaxDb.AddIncomesAsync(world.FundId, (DayOfIncome, 8_000.00m, 600.00m, 1_000.00m, complete));
+        await FundTaxDb.SetDeductionsAsync(world.FundId, (DayOfIncome, 2_513.42m));
+        await world.RunAsync(MondayOfApril.AddDays(-1));
+        return world;
+    }
+
+    /// <summary>The world with both quarters of tax year 2022 applied, the second at the price of 1.0500.</summary>
+    public static async Task<FundTaxWorld> YearAsync(string name = "North Advisory", string code = "north-advisory")
+    {
+        var world = await FourthQuarterAsync(name, code);
+        // 839,881.83 of net asset value, after the 120.53 that the fund owes for quarter 3, over 799,884.3281 units.
+        await world.ChangeAsync(MondayOfApril, -100m);
+        await world.RunAsync(MondayOfApril);
+        return world;
+    }
+
+    /// <summary>The names, the dates of birth and the addresses of the example on the approved records, D as a company, and the IRD numbers
+    /// of A, B, C and of the fund. D and E have <c>irdNumberHeld</c> and no number stored.</summary>
+    public async Task<FundTaxWorld> NameAsync()
+    {
+        await FundTaxDb.NameAsync(A.Customer, "Ada", new DateOnly(1979, 4, 30), "8 Sample Lane", "Auckland 1010");
+        await FundTaxDb.NameAsync(B.Customer, "Bo", new DateOnly(1987, 7, 22), "12 Sample Road", "Tauranga 3110");
+        await FundTaxDb.NameAsync(C.Customer, "Cy", new DateOnly(1991, 11, 2), "3 Sample Way", "Hamilton 3204");
+        await FundTaxDb.NameCompanyAsync(D.Customer, "Delta Example Limited", "4 Sample Quay", "Wellington 6011");
+        await FundTaxDb.NameAsync(E.Customer, "Eli", new DateOnly(1968, 1, 21), "15 Sample Street", "Nelson 7010");
+        await FundTaxDb.StoreIrdNumberAsync(A.Customer, "35901981");
+        await FundTaxDb.StoreIrdNumberAsync(B.Customer, "49098576");
+        await FundTaxDb.StoreIrdNumberAsync(C.Customer, "136410132");
+        await FundTaxDb.SetFundIrdNumberAsync(FundId, "49091850");
+        return this;
+    }
+
     /// <summary>The cash that makes the unit of the Monday worth 1.0420: 833,600.00 over 800,000 units.</summary>
     public Task RiseAsync(decimal amount = 33_600m) => ChangeAsync(Monday, amount);
 
@@ -151,6 +213,56 @@ internal static class FundTaxDb
             return await db.SaveChangesAsync();
         });
 
+    /// <summary>The name, the date of birth and the address of a Customer on their approved record.</summary>
+    public static Task NameAsync(User customer, string firstName, DateOnly born, params string[] address) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE particulars SET [FirstName] = {firstName}, [MiddleNames] = NULL, [FamilyName] = N'Example', [DateOfBirth] = {born},
+                [AddressLine1] = {address[0]}, [AddressLine2] = {address[1]}, [AddressCountry] = 'NZ'
+            FROM [DueDiligencePersonParticulars] particulars JOIN [DueDiligenceParties] party ON party.[Id] = particulars.[PartyId]
+                JOIN [DueDiligenceRecords] record ON record.[Id] = party.[RecordId]
+            WHERE record.[CustomerId] = {customer.Id};
+            """);
+        changed.ShouldBe(1);
+        return changed;
+    });
+
+    /// <summary>Makes the approved record of a Customer that of a company.</summary>
+    public static Task NameCompanyAsync(User customer, string legalName, params string[] address) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @record int = (SELECT [Id] FROM [DueDiligenceRecords] WHERE [CustomerId] = {customer.Id});
+            UPDATE [DueDiligenceRecords] SET [HolderKind] = {(int)HolderKind.Company} WHERE [Id] = @record;
+            UPDATE [DueDiligenceParties] SET [Kind] = {(int)PartyKind.Entity} WHERE [RecordId] = @record;
+            INSERT INTO [DueDiligenceEntityParticulars] ([SubmissionId], [PartyId], [TenantId], [LegalName], [AddressLine1], [AddressLine2], [AddressCountry])
+            SELECT particulars.[SubmissionId], particulars.[PartyId], particulars.[TenantId], {legalName}, {address[0]}, {address[1]}, 'NZ'
+            FROM [DueDiligencePersonParticulars] particulars JOIN [DueDiligenceParties] party ON party.[Id] = particulars.[PartyId]
+            WHERE party.[RecordId] = @record;
+            DELETE particulars FROM [DueDiligencePersonParticulars] particulars JOIN [DueDiligenceParties] party ON party.[Id] = particulars.[PartyId]
+            WHERE party.[RecordId] = @record;
+            """);
+        changed.ShouldBe(4);
+        return changed;
+    });
+
+    public static Task StoreIrdNumberAsync(User customer, string number) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var profile = await db.CustomerTaxProfiles.IgnoreQueryFilters().SingleAsync(row => row.UserId == customer.Id);
+        profile.StoreIrdNumber(IrdNumber.TryParse(number)!, customer.Id, DateTimeOffset.UtcNow).ShouldBeTrue();
+        return await db.SaveChangesAsync();
+    });
+
+    public static Task SetFundIrdNumberAsync(Guid fundId, string? number) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var id = await FundIdAsync(db, fundId);
+        (await db.FundTaxSettings.IgnoreQueryFilters().SingleAsync(row => row.ManagedFundId == id)).SetIrdNumber(IrdNumber.TryParse(number));
+        return await db.SaveChangesAsync();
+    });
+
+    /// <summary>The certificate reference of an Account for a tax year (fund-tax-statements R11).</summary>
+    public static Task<string> ReferenceAsync(Guid accountId, int taxYear = 2022) => FundIncomeDb.InDbAsync(async db =>
+        $"{(await db.Accounts.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == accountId)).DepositReference!.Value}-{taxYear}");
+
     /// <summary>An investor rate notice that the Customer gave on <paramref name="day"/>.</summary>
     public static Task<Guid> NotifyAsync(User customer, decimal ratePercent, DateOnly day, HolderKind? kind = null) =>
         FundIncomeDb.InDbAsync(async db =>
@@ -187,6 +299,43 @@ internal static class FundTaxDb
             }
 
             return await db.SaveChangesAsync();
+        });
+
+    /// <summary>Moves what the runs stored for <paramref name="from"/>, the last day they valued, to <paramref name="to"/>, so that the next
+    /// run starts there: a run of every day of a quarter takes minutes. The days between have no row. Nothing that happened on the day
+    /// moves: a register line, a Transaction and an applied quarter keep it.</summary>
+    public static Task SkipToAsync(Guid fundId, DateOnly from, DateOnly to) =>
+        FundIncomeDb.InDbAsync(async db =>
+        {
+            var fund = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == fundId);
+            (fund.ValuedThrough, fund.PricedThrough, fund.IncomeThrough, fund.AttributedThrough).ShouldBe((from, from, from, from));
+            return await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE [StoredValuations] SET [ValuationDate] = {to} WHERE [TenantId] = {fund.TenantId} AND [ValuationDate] = {from};
+                UPDATE [FundValuations] SET [ValuationDate] = {to} WHERE [ManagedFundId] = {fund.Id} AND [ValuationDate] = {from};
+                UPDATE [UnitPrices] SET [PriceDate] = {to} WHERE [ManagedFundId] = {fund.Id} AND [PriceDate] = {from};
+                UPDATE price SET [AsOfDate] = {to} FROM [InstrumentPrices] price JOIN [Instruments] unit ON unit.[Id] = price.[InstrumentId]
+                    WHERE unit.[ManagedFundId] = {fund.Id} AND price.[AsOfDate] = {from};
+                UPDATE [FundIncomes] SET [IncomeDate] = {to} WHERE [ManagedFundId] = {fund.Id} AND [IncomeDate] = {from};
+                UPDATE [FundAttributions] SET [AttributionDate] = {to} WHERE [ManagedFundId] = {fund.Id} AND [AttributionDate] = {from};
+                UPDATE [Accounts] SET [ValuedThrough] = {to} WHERE [TenantId] = {fund.TenantId} AND [ValuedThrough] = {from};
+                UPDATE [ManagedFunds] SET [ValuedThrough] = {to}, [PricedThrough] = {to}, [IncomeThrough] = {to}, [AttributedThrough] = {to}
+                    WHERE [Id] = {fund.Id};
+                """);
+        });
+
+    /// <summary>Gives a day of income its deductions, and the assessable income that leaves its taxable amount as it is.</summary>
+    public static Task SetDeductionsAsync(Guid fundId, params (DateOnly Day, decimal Deductions)[] days) =>
+        FundIncomeDb.InDbAsync(async db =>
+        {
+            var id = await FundIdAsync(db, fundId);
+            foreach (var (day, deductions) in days)
+            {
+                (await db.FundIncomes.IgnoreQueryFilters().Where(row => row.ManagedFundId == id && row.Date == day)
+                    .ExecuteUpdateAsync(row => row.SetProperty(income => income.Deductions, deductions)
+                        .SetProperty(income => income.AssessableIncome, income => income.TaxableAmount + deductions))).ShouldBe(1);
+            }
+
+            return days.Length;
         });
 
     private static void Set(FundIncome income, string property, object value) => typeof(FundIncome).GetProperty(property)!.SetValue(income, value);
