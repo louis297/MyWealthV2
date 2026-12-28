@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-27
+updated: 2026-12-28
 related:
   - README.md
   - glossary.md
@@ -22,6 +22,7 @@ related:
   - features/fund-charges.md
   - features/fund-pricing-errors.md
   - features/fund-income.md
+  - features/fund-tax.md
 ---
 
 # Database design
@@ -450,6 +451,7 @@ Beyond PK / unique constraints already listed:
 0108_fund_charges.sql                       -- ManagementFeeRates, FundExpenses, FundChargeAccruals, FundChargePayments, FirmBankAccounts; columns on five tables; the function text of a Reports row
 0109_fund_pricing_errors.sql                -- PricingErrors, PricingErrorDays, PricingErrorDeals, PricingErrorCompensationLines; columns on five tables; two Reports rows
 0110_fund_income.sql                       -- FundTaxSettings, FundIncomes, FundIncomeLines; a column on ManagedFunds, three on ValuationRuns, a key on StoredValuationLines
+0111_fund_tax.sql                          -- CustomerInvestorRateNotices, FundAttributions, FundAttributionLines, FundTaxQuarters, FundTaxLines; columns on six tables; the source kinds of Transactions
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1222,6 +1224,21 @@ Feature spec: [features/fund-income.md](features/fund-income.md) §6, which has 
 
 All FKs RESTRICT. No back-fill: no fund has tax settings before the script. Size: about 365 rows per fund a year, with a line per holding under the periodic method and per charge on each.
 
+### 11.53 Fund tax (accepted 2026-12-28, not landed)
+
+Feature spec: [features/fund-tax.md](features/fund-tax.md) §6, which has every column of the new tables. Script `0111_fund_tax.sql`; it runs after the script of §11.52. It adds five tables and changes seven:
+
+- `CustomerInvestorRateNotices` — one row per notice, never updated. `RatePercent decimal(4,1)` (CHECK in 0, 10.5, 17.5, 28), `NotifiedOn date`, who recorded it and when. Unique `PublicId`, `(TenantId, Id)`. Index `(UserId, NotifiedOn, Id)`.
+- `FundAttributions` — one row per fund and day, `bigint` id, never updated. The units on issue, the three figures shared, `AttributedAmount` and `UnattributedAmount` (CHECK they add up to `TaxableAmount`), `Complete`, `LineCount`. Unique `(TenantId, Id)`, `(ManagedFundId, AttributionDate)` and `(FundIncomeId)`. Index `(ManagedFundId, TaxYear, AttributionDate)`.
+- `FundAttributionLines` — one row per attribution and Account, `bigint` id, never updated. `Units decimal(18,8)` (CHECK `> 0`), the three shares `decimal(28,8)`. Unique `(FundAttributionId, AccountId)`. Index `(AccountId, FundAttributionId)`.
+- `FundTaxQuarters` — one row per fund, tax year and quarter (unique). The release, what was applied and the payment are each all null or all set, by `Status` and `PaymentStatus`. `RowVersion`, audit.
+- `FundTaxLines` — one row per quarter and Account (unique). The figures of the tax and its credits `decimal(19,2)`, and the outcome, set once: all null or all set, with a Transaction if and only if units moved. Index `(AccountId, FundTaxQuarterId)`.
+- `ManagedFunds` — `AttributedThrough date NULL`, CHECK never after `IncomeThrough` (§11.46). `ValuationRuns` — `FundAttributionDays`, `FundTaxQuartersWorkedOut`, `FundTaxQuartersHeld`, `FundTaxLinesApplied`, each `int NOT NULL DEFAULT 0`, CHECK each `≥ 0` (§11.22).
+- `UnitRegisterLines` — `FundTaxLineId int NULL`, the reasons 3 and 4 in its CHECKs, and a unique filtered index for one line per tax line (§11.48). `FundValuationLines` — `FundTaxQuarterId int NULL` and the line kinds 8 and 9 (§11.47). `BankStatementLines` — `FundTaxQuarterId int NULL` and the `MatchMethod` 12 (§11.9). `Transactions` — the source kinds 18 and 19 (§11.4).
+- `PricingErrorDeals` — `Kind int` (0 for the rows that exist), `FundTaxLineId int NULL`, and `DealingInstructionId` may be `NULL`: exactly one of the two by `Kind`. The unique constraint on the instruction becomes a filtered unique index, with one more on the tax line (§11.51).
+
+All FKs RESTRICT and with `TenantId`. No back-fill beyond the defaults. Size: a row per fund and day with a line per unit holder, about 365 lines a year for each Account that holds units.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1432,6 +1449,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-26 | `0108` | Fund charges (§11.50): tables `ManagementFeeRates`, `FundExpenses`, `FundChargeAccruals`, `FundChargePayments` and `FirmBankAccounts`; columns on `FundValuationLines` (whose `AccountId` may be null), `TransactionFeeDetails`, `OutgoingPayments`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions`; the function text of the `Reports` row `fee-income`. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
 | 2026-12-27 | `0109` | Fund pricing errors (§11.51): tables `PricingErrors`, `PricingErrorDays`, `PricingErrorDeals` and `PricingErrorCompensationLines`; columns on `UnitPricingSettings`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions` and `DealingSettlements`; two `Reports` rows. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
 | 2026-12-27 | `0110` | Fund income (§11.52): tables `FundTaxSettings`, `FundIncomes` and `FundIncomeLines`; `ManagedFunds.IncomeThrough` (§11.46); three counts on `ValuationRuns` (§11.22); unique `(TenantId, Id)` on `StoredValuationLines` (§11.22). No back-fill. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
+| 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, not landed ([features/fund-tax.md](features/fund-tax.md)) |
 
 ---
 

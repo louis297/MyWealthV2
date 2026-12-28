@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-09
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -42,6 +42,7 @@ related:
   - managed-funds.md
   - fund-dealing.md
   - fund-pricing-errors.md
+  - fund-tax.md
 ---
 
 # Funds under management report
@@ -196,7 +197,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R6 | **The legs.** Every cash leg and every security leg on an account of R2 whose day is from `from` to `to`, with the effect of account-performance R7–R11, the day of account-performance R6 and an amount in the Account's currency: the signed amount of a cash leg, and for a security flow the value of account-performance R9. A leg is read whether or not its account is expected on its day. |
-| R7 | **What a leg is to a scope.** The effect of a leg to the scope is its effect to its account, except R8. So money in and money out are the external flows of account-performance R7: a deposit, a withdrawal, a migrated balance, a transfer in kind, an adjustment that is not for a corporate action, and RWT or NRWT paid for a Customer. An advisory fee is no flow: it is a line of its own (R10). A deal of units is no money in and no money out ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26). Nor is a compensation for a pricing error ([fund-pricing-errors.md](fund-pricing-errors.md) R30; accepted 2026-12-27, landed 2026-12-27). |
+| R7 | **What a leg is to a scope.** The effect of a leg to the scope is its effect to its account, except R8. So money in and money out are the external flows of account-performance R7: a deposit, a withdrawal, a migrated balance, a transfer in kind, an adjustment that is not for a corporate action, and RWT or NRWT paid for a Customer. An advisory fee is no flow: it is a line of its own (R10). A deal of units is no money in and no money out ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26). Nor is a compensation for a pricing error ([fund-pricing-errors.md](fund-pricing-errors.md) R30; accepted 2026-12-27, landed 2026-12-27). Units cancelled for the tax of a managed fund are money out, as tax withheld is, and units issued for a tax credit money in ([fund-tax.md](fund-tax.md) R31; accepted 2026-12-28, not landed). |
 | R8 | **An internal movement.** The rule of customer-performance R11, read with the accounts of the scope in place of the accounts of one Customer: a cash leg with the effect `Flow`, of a Transaction of type `InternalTransfer` or `FxConversion` (for a Reversal, the type of its original), whose other cash leg is on another account of the scope, has the effect `Internal`. It is in no amount of R10. On the platform's own rules every transfer and every conversion on a Custodial account is between two Custodial accounts of one Customer (internal-transfers R8; fx-conversions R7, R8), and a Customer has one Adviser, so a leg that is internal to its Customer is internal to the Adviser's Customers and to the firm, and the reverse. The rule is written by the legs, so that a row with its other leg outside the scope stays a `Flow`. Every other `Flow` leg is an external flow, whoever is on the other side: money between a Custodial and an External account of one Customer is a withdrawal or a deposit (internal-transfers R8), and securities that leave one account and arrive in another are a flow out and a flow in. |
 | R9 | **The value of a leg.** As customer-performance R12 and R13: the amount in the reporting currency, at the rate of the row the fold of the leg's day uses for the Account's currency, rounded to the decimal places of the reporting currency; the amount itself when the Account's currency is the reporting currency. A leg has no value when its currency is not `Folded` on its day or its amount is none. The row of a currency on a day does not depend on the scope, so a leg has the same value in the firm's figures, in its Adviser's and in the performance of its Customer. The reporting currency is the Tenant's as it is when the read is made (valuation-history R9); the answer names it. |
 
@@ -695,3 +696,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R2: a fund account is never counted in the series, the movement or the report. Accepted and landed |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R7: a deal of units is no money in and no money out. Accepted, landed 2026-12-26 |
 | 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | R7: a compensation is no money in and no money out. Accepted, landed 2026-12-27 |
+| 2026-12-28 | [fund-tax.md](fund-tax.md) | R7: units cancelled or issued for the tax of a managed fund are money out or money in. Accepted 2026-12-28, not landed |

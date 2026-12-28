@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-27
+updated: 2026-12-28
 related:
   - README.md
   - glossary.md
@@ -21,6 +21,7 @@ related:
   - features/fund-charges.md
   - features/fund-pricing-errors.md
   - features/fund-income.md
+  - features/fund-tax.md
 ---
 
 # Domain model
@@ -491,6 +492,8 @@ Sources. A person's entry has source `Manual`. Every other kind is written by th
 | `FundChargePayment` (15) | The fund charge payment | `PostFundCharge` | A `Fee` on the fund account in the base currency: one `Fee` cash leg of minus the amount, with a fee detail of kind `Management` or `FundExpense` and a payment detail; undone by a returned payment ([features/fund-charges.md](features/fund-charges.md); accepted 2026-12-26, landed 2026-12-26) |
 | `PricingErrorCompensation` (16) | The compensation line | `PostUnitIssue` / `PostUnitCompensation` | A `UnitIssue` with one security leg at a cost of 0 and no cash leg, with a unit dealing detail; or a `UnitCompensation`. Memo `Pricing error compensation` ([features/fund-pricing-errors.md](features/fund-pricing-errors.md) R27, R28, R30; accepted 2026-12-27, landed 2026-12-27) |
 | `PricingErrorPayment` (17) | The pricing error | `PostPricingErrorPayment` | The `TransferIn` of the firm's payment on the fund account, with a bank receipt detail ([features/fund-pricing-errors.md](features/fund-pricing-errors.md) R33; accepted 2026-12-27, landed 2026-12-27) |
+| `FundTax` (18) | The unit holder tax line | `PostUnitIssue` / `PostUnitCancellation` | A `UnitIssue` at a cost of 0 or a `UnitCancellation`, each with one security leg and no cash leg, with a unit dealing detail ([features/fund-tax.md](features/fund-tax.md) R23; accepted 2026-12-28, not landed) |
+| `FundTaxPayment` (19) | The fund tax quarter | `PostFundTaxPayment` | The entry of the fund account for a payment to Inland Revenue, a `TransferOut` with a payment detail, or for a refund by it, a `TransferIn` with a bank receipt detail ([features/fund-tax.md](features/fund-tax.md) R29; accepted 2026-12-28, not landed) |
 
 Every factory other than `PostInterest`, `PostDividend`, `PostEnteredInterest`, `PostEnteredDividend` and `Reverse` refuses a `Tax` leg.
 
@@ -525,7 +528,7 @@ Custody pool (accepted and landed 2026-12-25; [features/managed-funds.md](featur
 | `BankStatementLine` | Aggregate | One line of a client money account's statement, stored once per (connection, outside id). Tenant, client money account, kind, value date, direction, amount, currency, payer, masked payer account, reference text, end-to-end id, the outside id it returns (all immutable, from the port); status, unmatched reason, the current match, the last action. No event. |
 | `BankStatementLineStatus` | Enum | `Received`, `Matched`, `Unmatched`, `Ignored`, `ReturnRequested`, `ReturnSent`, `Returned` |
 | `StatementLineKind` | Enum | `Transfer` (0), `Interest` (1) |
-| `StatementLineMatchMethod` | Enum | `Reference` (0), `Manual` (1), `Payment` (2), `PaymentReturn` (3), `Recall` (4), `Settlement` (5), `Migration` (6), `Dividend` (7); `Interest` (8; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) `DealingSettlement` (9) ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, landed 2026-12-26) `FundCharge` (10) ([features/fund-charges.md](features/fund-charges.md); accepted 2026-12-26, landed 2026-12-26) `PricingErrorPayment` (11) ([features/fund-pricing-errors.md](features/fund-pricing-errors.md) R33; accepted 2026-12-27, landed 2026-12-27) |
+| `StatementLineMatchMethod` | Enum | `Reference` (0), `Manual` (1), `Payment` (2), `PaymentReturn` (3), `Recall` (4), `Settlement` (5), `Migration` (6), `Dividend` (7); `Interest` (8; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) `DealingSettlement` (9) ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, landed 2026-12-26) `FundCharge` (10) ([features/fund-charges.md](features/fund-charges.md); accepted 2026-12-26, landed 2026-12-26) `PricingErrorPayment` (11) ([features/fund-pricing-errors.md](features/fund-pricing-errors.md) R33; accepted 2026-12-27, landed 2026-12-27) `FundTaxPayment` (12) ([features/fund-tax.md](features/fund-tax.md) R29; accepted 2026-12-28, not landed) |
 | `UnmatchedReason` | Enum | `NoReference` (0), `UnknownReference` (1), `SeveralReferences` (2), `CurrencyMismatch` (3), `AccountClosed` (4), `CustomerDisabled` (5), `AmountPrecision` (6), `PaymentMismatch` (7), `UnknownPayment` (8), `UnknownReturn` (9), `RecallNotCovered` (10), `ReturnRejected` (11), `AccountClosing` (12), `SettlementMismatch` (13), `DividendMismatch` (14), `CustomerRestricted` (15); `NoFundAccount` (16; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) `FundHasUnit` (17) ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, landed 2026-12-26) |
 | `BankFeedCursor` | Entity | Per client money account: the opaque cursor and the feed status (last success, last failure and its kind); the statement balance the bank sent with the last stored page, its time, and the opening balance, set once by the first page with a balance (`StorePage`). A page without a balance clears the balance and keeps the opening ([features/bank-reconciliation.md](features/bank-reconciliation.md)). |
 | `DepositReferenceScanner` | Domain service | Deposit reference candidates in a free-text reference (tokens and the whole text, Crockford mapping, check symbol). |
@@ -544,6 +547,7 @@ What a `Matched` line is matched to, and the methods that do it:
 | `DealingSettlement` | A dealing settlement; its returned payment has the method `PaymentReturn` | `MarkDealingSettlement`; `MarkDealingSettlementReturn` | — | [features/fund-dealing.md](features/fund-dealing.md) (accepted 2026-12-26, landed 2026-12-26) |
 | `FundCharge` | A fund charge payment, with the fund account and its `Fee` Transaction; its returned payment has the method `PaymentReturn` | `MarkFundCharge`; `MarkFundChargeReturn` | — | [features/fund-charges.md](features/fund-charges.md) (accepted 2026-12-26, landed 2026-12-26) |
 | `PricingErrorPayment` | A pricing error, whose `TransferIn` is on the error | `MarkPricingErrorPayment` | — | [features/fund-pricing-errors.md](features/fund-pricing-errors.md) (accepted 2026-12-27, landed 2026-12-27) |
+| `FundTaxPayment` | An Account and a Transaction, and the fund tax quarter | `MarkFundTaxPayment` | — | [features/fund-tax.md](features/fund-tax.md) (accepted 2026-12-28, not landed) |
 
 Other methods: `MarkUnmatched`, `MarkPaymentMismatch`, `MarkDividendMismatch` and `MarkUnknown` leave a line `Unmatched` with its reason. `Ignore`, `Reopen` and `RequestReturn` are the TenantAdmin's. `MarkReturnSent`, `MarkReturnRejected` and `MarkReturned` follow a receipt return. `SetAsideAsBankInterest(at)` moves a `Received` credit line of kind `Interest` to `Ignored` with the note `Bank interest` and no person; `Reopen` works on it as on any ignored line ([features/interest-run.md](features/interest-run.md)).
 
@@ -615,7 +619,7 @@ Before the payout is worked out, the request posts the interest accrued through 
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `CustomerTaxProfile` | Entity, one per Customer | Tax residency, IRD number held, chosen RWT rate (or none), who changed it and when. `Set(residency, irdNumberHeld, rwtRatePercent, by, at)` refuses a rate outside the five, a rate without a held IRD number, and a rate with `Overseas`. `NotProvided` is the profile of a Customer with no row. `Withholding` returns the kind, rate and basis. No history; no event. |
+| `CustomerTaxProfile` | Entity, one per Customer | Tax residency, IRD number held, chosen RWT rate (or none), who changed it and when. `Set(residency, irdNumberHeld, rwtRatePercent, by, at)` refuses a rate outside the five, a rate without a held IRD number, and a rate with `Overseas`. `NotProvided` is the profile of a Customer with no row. `Withholding` returns the kind, rate and basis. No history; no event. `RefusalOfInvestorRate` says why no investor rate notice can be recorded (§8.56; accepted 2026-12-28, not landed). |
 | `TaxResidency` | Enum | `NewZealand`, `Overseas` |
 | `WithholdingRates` | Static | The five RWT rates (10.5, 17.5, 30, 33, 39), `Default` 33, `NonDeclaration` 45, `NonResident` 15; `For(profile)` → `Withholding(kind, ratePercent, basis)` |
 | `WithholdingBasis` | Enum | `Elected`, `Default`, `NonDeclaration`, `NonResident`. Shown, not stored |
@@ -1296,7 +1300,7 @@ Feature spec: [features/fund-valuation.md](features/fund-valuation.md) §5. The 
 | --- | --- | --- |
 | `FundValuation` | Entity | `TenantId`, `ManagedFundId`, `Date`, `BaseCurrency`, `Assets`, `Liabilities`, `NetAssetValue`, `Complete`, `IncompleteLines`, the run that stored it, `ValuedAt` and its lines. `From(fund, day, lines, runId, at)` works out the totals; there is no other way to build one and no method changes one. `long` id, no audit columns, as `StoredValuation` `AssetsOf(lines)`: the sum of the asset side, the base of the management fee (§8.53; accepted 2026-12-26, landed 2026-12-26) |
 | `FundValuationLine` | Entity | `Kind`, `AccountId`, the stored valuation it read (`StoredValuationId?`) or the entitlement it read (`CorporateActionEntitlementId?`), `Currency`, `Amount`, `Status`, the rate row (rate, date, source), `Value?`. `ForAccount(storedValuation, fold)` and `ForDividend(entitlement, currency, fold)`. Its side is derived from its kind `AccountId` may be `null` and `FundExpenseId?` is set for an expense: `ForManagementFee(payable)`, `ForExpense(expense, payable)` (§8.53; accepted 2026-12-26, landed 2026-12-26) `PricingErrorId?`: `ForFirmPayment(error, accountId)` (§8.54; accepted 2026-12-27, landed 2026-12-27) |
-| `FundValuationLineKind` | Enum | `Account` (0), `DividendReceivable` (1) `ApplicationsReceivable` (2, asset) and `RedemptionsPayable` (3, liability) (§8.52; accepted 2026-12-26, landed 2026-12-26) `ManagementFeePayable` (4) and `ExpensePayable` (5), both liabilities (§8.53; accepted 2026-12-26, landed 2026-12-26) `CompensationReceivable` (6, asset) and `CompensationPayable` (7, liability) (§8.54; accepted 2026-12-27, landed 2026-12-27) |
+| `FundValuationLineKind` | Enum | `Account` (0), `DividendReceivable` (1) `ApplicationsReceivable` (2, asset) and `RedemptionsPayable` (3, liability) (§8.52; accepted 2026-12-26, landed 2026-12-26) `ManagementFeePayable` (4) and `ExpensePayable` (5), both liabilities (§8.53; accepted 2026-12-26, landed 2026-12-26) `CompensationReceivable` (6, asset) and `CompensationPayable` (7, liability) (§8.54; accepted 2026-12-27, landed 2026-12-27) `TaxPayable` (8, liability) and `TaxReceivable` (9, asset) (§8.56; accepted 2026-12-28, not landed) |
 | `FundValuationLineSide` | Enum | `Asset` (0), `Liability` (1). Not stored. No kind of liability exists yet |
 | `FundValuationLineStatus` | Enum | `Counted` (0), `NoRate` (1), `StaleRate` (2) |
 | `FundValuationRules` | Static | `Fold(amount, currency, baseCurrency, decimalPlaces, rateRow?, day)`: the same currency or an amount of 0 is counted with no rate; no row is `NoRate`; a row more than `ValuationRules.MaxAgeDays` older than the day is `StaleRate`; else the value is the amount times the rate, rounded to the decimal places of the base currency, away from zero. `ExDay(corporateAction)`: the `exDate` of a `Manual` dividend, the UTC date of `effectiveAt` of a `Feed` dividend. `CountsOn(entitlement, exDay, bookedAt?, day)`: the ex day is on or before the day, the entitlement was not posted by the end of the day, and it is not `NotApplied`. `DividendAmount(entitlement)`: the gross amount less the foreign tax. No I/O |
@@ -1462,6 +1466,34 @@ Invariants:
 - A line has an `Amount` unless it is `NotWorkedOut`, and a fund income is `Complete` if and only if no line of it is.
 
 Field rules: [features/fund-income.md](features/fund-income.md).
+
+### 8.56 Fund tax: the income of each unit holder and the tax of a quarter (accepted 2026-12-28, not landed — fund-tax slice)
+
+Feature spec: [features/fund-tax.md](features/fund-tax.md) §5. An **investor rate notice** is the rate a Customer told the firm for the income of a multi-rate PIE. A **fund attribution** shares one fund income (§8.55) among the Accounts that held units at the end of the day before. A **fund tax quarter** is the tax of one fund for one quarter, with a **unit holder tax line** per Account; the valuation run applies it in the dealing step of a pricing day by cancelling or issuing units, and the fund owes Inland Revenue the sum until a TenantAdmin records the payment. Types in `src/Domain/ManagedFunds`, except where a row says otherwise.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `InvestorRateNotice` | Entity (`src/Domain/Entities`) | `TenantId`, `UserId`, `RatePercent`, `NotifiedOn`, `RecordedByUserId`, `RecordedAt`. `Record(...)` refuses a rate the kind of holder cannot notify, an overseas profile, an IRD number not held and a day after today. Never changed |
+| `PrescribedInvestorRates` | Static (`src/Domain/Tax`) | The rates 0, 10.5, 17.5 and 28, the default of 28, the rates of a kind of holder, and the rate of a quarter with its `InvestorRateBasis`: `Notified` (0), `NotNotified` (1), `NoIrdNumber` (2), `NonResident` (3). No I/O |
+| `FundAttribution`, `FundAttributionLine` | Entity | One per fund and day: the units on issue, the three figures shared, the attributed and the unattributed amount, and a line per Account with its units and its shares to 8 decimals. `From(...)` works them out. No method changes one. `long` ids, no audit columns |
+| `FundTaxQuarter` | Aggregate | `TaxYear`, `Quarter`, `From`, `To`, `Status` (`Held` (0), `Ready` (1), `Applied` (2)), `Complete`, the release, `AppliedDay?`, `Price?`, the totals, `TaxPayable?`, `PaymentStatus` (`None` (0), `Due` (1), `Recorded` (2)) with the line and the Transaction, `RowVersion`, `Lines`. `WorkOut(...)`, `Release(...)`, `MarkApplied(...)`, `RecordPayment(...)` |
+| `FundTaxLine` | Entity | `AccountId`, `CustomerUserId`, the attributed amount, the rate with its basis and notice, the tax, the credits, `NetTax`, and once applied `Outcome` (`UnitsCancelled` (0), `UnitsIssued` (1), `NothingToAdjust` (2), `ZeroRated` (3), `Exited` (4)), the rate applied, the price, the units before and moved, `Amount` and the Transaction. `Apply(...)`, once |
+| `FundTaxRules` | Static | The quarter of a day, the share of a day, the tax and the credits of a line, the exit test, the units to cancel and to issue. No I/O |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `AttributedThrough` (`DateOnly?`). `MarkAttributed(...)`: the next day only, and never past `IncomeThrough` |
+| `UnitRegisterLine` (§8.51) | Entity (changed) | The reasons `Tax` (3) and `TaxCredit` (4), each naming a tax line. A cancellation of every unit of an Account takes any decimals |
+| `PricingErrorDeal` (§8.54) | Entity (changed) | `Kind`: `Instruction` (0), `TaxCancellation` (1), `TaxIssue` (2). It names a dealing instruction or a tax line |
+| `Transaction` (§8.6) | Aggregate (changed) | `PostUnitIssue` and `PostUnitCancellation` for a tax line, with no cash leg and the source `FundTax` (18); `PostFundTaxPayment`, a `TransferOut` or a `TransferIn` with the source `FundTaxPayment` (19). Neither source is reversed by hand |
+| `ValuationRun` (§8.23) | Aggregate (changed) | `FundAttributionDays`, `FundTaxQuartersWorkedOut`, `FundTaxQuartersHeld`, `FundTaxLinesApplied` |
+
+Invariants:
+
+- A notice is never changed, and has a rate that its Customer's kind of holder could notify when it was recorded.
+- The fund attributions of a fund are one per day, in order, without a gap, from `MultiRatePieFrom` to `AttributedThrough`, which is never after `IncomeThrough`; the amounts of the lines and the unattributed amount add up to the taxable amount.
+- A fund has at most one fund tax quarter per quarter, worked out only when the one before is `Applied`, and a quarter at most one line per Account.
+- A line has an outcome if and only if the tax was applied to it, and `TaxPayable` is the sum of the amounts of the lines. Neither changes afterwards.
+- A tax line is named by at most one register line, and a register line with a tax reason names one.
+
+Field rules: [features/fund-tax.md](features/fund-tax.md).
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1638,3 +1670,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-26 | Fund charges (§8.53, with §8.6, §8.9, §8.11, §8.23 and §8.50): `ManagementFeeRate`, `FundExpense`, `FundChargeAccrual`, `FundChargePayment` and `FirmBankAccount` with their enums, and `FundChargeRules`; two fee kinds, one source kind, one payment kind, one match method and two kinds of a fund valuation line, which name no fund account; `AssetsOf`; `PostFundCharge`; one count more on `ValuationRun`. No domain event. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
 | 2026-12-27 | Pricing errors (§8.54, with §6, §8.6, §8.9, §8.23, §8.50 to §8.52): `PricingError` with its days, deals and compensation lines, their enums and `PricingErrorRules`; the Transaction type `UnitCompensation`, two source kinds, one match method, one direction of a dealing settlement, one reason of a register line and two kinds of a fund valuation line; two fields on the pricing settings; one count on `ValuationRun`; the domain event `PricingErrorApplied`. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
 | 2026-12-27 | The income of a managed fund (§8.55, with §8.23 and §8.49): `FundTaxSettings`, `FundIncome` and `FundIncomeLine` with their enums, and `FundIncomeRules`; `IncomeThrough` on `ManagedFund`; `TaxYear.OfDay` and `DaysIn`; three counts on `ValuationRun`. No domain event. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
+| 2026-12-28 | The tax of the unit holders of a managed fund (§8.56, with §8.6, §8.9, §8.23, §8.49 to §8.51 and §8.54): `InvestorRateNotice` and `PrescribedInvestorRates`; `FundAttribution`, `FundTaxQuarter` and `FundTaxLine` with their enums, and `FundTaxRules`; `AttributedThrough` on `ManagedFund`; two reasons of a register line, two source kinds, one match method, two kinds of a fund valuation line and the kind of a pricing error deal; four counts on `ValuationRun`. No domain event. Accepted 2026-12-28, not landed ([features/fund-tax.md](features/fund-tax.md)) |
