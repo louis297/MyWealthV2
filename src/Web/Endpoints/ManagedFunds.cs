@@ -106,6 +106,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPut(ChangeFundTargetInvestmentMix, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapDelete(DeleteFundTargetInvestmentMix, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundReturn, "{id}/returns").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundUpdateQuarters, "{id}/fund-updates").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundUpdateFigures, "{id}/fund-updates/{quarterEnd}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -926,4 +928,15 @@ public class ManagedFunds : IEndpointGroup
         await sender.Send(new DeleteFundTargetInvestmentMixCommand(id, mixId, tenantId));
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("List the quarter ends of a managed fund")]
+    [EndpointDescription("Returns a paged list of the quarter ends that have come since the fund had its first price, the latest first: whether the figures of each can be read, and what it waits for: NoPrice, NotDealt or NotAttributed (fund-update R16, R45).")]
+    public static async Task<Ok<PagedList<FundUpdateQuarterDto>>> GetFundUpdateQuarters(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundUpdateQuartersQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("Read the figures of a managed fund at a quarter end")]
+    [EndpointDescription("Returns what a fund update prints: the value of the fund, its returns before and after tax, its fund charges, what it invests in, its largest assets and its risk indicator, with the notes that apply and what is not stated yet. Worked out on the read. A quarter end that is not ready has its reason and no figure (fund-update R17 to R29, R45).")]
+    public static async Task<Ok<FundUpdateDto>> GetFundUpdateFigures(ISender sender, Guid id, string quarterEnd, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundUpdateFiguresQuery(id, quarterEnd, tenantId)));
 }

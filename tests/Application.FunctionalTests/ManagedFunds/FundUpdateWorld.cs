@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.Tenants;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Instruments;
 
 namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
 
@@ -113,6 +116,104 @@ internal sealed record FundUpdateWorld(FundWorld Fund)
                 SYSDATETIMEOFFSET(), @run, 0, 0, 0, 0, @run, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
             """);
 
+    /// <summary>The world with what the figures of the quarter end rest on besides the prices: the two fund accounts with their holdings and
+    /// cash, the dividend of <c>KORU</c> that is not paid, the management fee that is owed, and the accrual rows of the year.</summary>
+    public static async Task<FundUpdateWorld> WithFiguresAsync(string name = "North Advisory", string code = "north-advisory")
+    {
+        var world = await CreateAsync(name, code);
+        var nzd = await FundValuationDb.AddAccountAsync(world.FundId, "NZD", Launch);
+        var usd = await FundValuationDb.AddAccountAsync(world.FundId, "USD", Launch);
+        var koru = await world.AddInstrumentAsync("KORU", "NZD", "Koru Holdings", "NZ", (AssetCategory.AustralasianEquities, 100));
+        await world.AddInstrumentAsync("HAVEN", "NZD", "Haven Property", "NZ", (AssetCategory.ListedProperty, 100));
+        await world.AddInstrumentAsync("ACME.SIM", "USD", "Acme Corporation", "US", (AssetCategory.InternationalEquities, 100));
+        await world.AddInstrumentAsync(
+            "WORLD.SIM", "USD", "World Fund", "US", (AssetCategory.InternationalEquities, 60), (AssetCategory.InternationalFixedInterest, 40));
+        await world.AddInstrumentAsync("NEWCO.SIM", "USD", "Newco", null);
+        var dividend = await FundIncomeDb.AddKoruDividendAsync(nzd, koru, new DateOnly(2000, 3, 29), FundValuationDb.At(new DateOnly(2000, 3, 29)));
+        await world.AddAccountLineAsync(nzd, 1m, 109_800.00m, ("KORU", 396_000.00m), ("HAVEN", 84_000.00m));
+        await world.AddAccountLineAsync(usd, 1.6600m, 4_000.00m, ("ACME.SIM", 96_000.00m), ("WORLD.SIM", 40_000.00m), ("NEWCO.SIM", 10_000.00m));
+        await world.InFundAsync($"""
+            {QuarterEndValuation}
+            DECLARE @nzd int = (SELECT [Id] FROM [Accounts] WHERE [PublicId] = '{nzd}');
+            INSERT INTO [FundValuationLines] ([TenantId], [FundValuationId], [Kind], [AccountId], [CorporateActionEntitlementId], [Currency], [Amount], [Status], [Value])
+            VALUES (@tenant, @valuation, 1, @nzd, {dividend}, 'NZD', 1302.36, 0, 1302.36), (@tenant, @valuation, 4, NULL, NULL, 'NZD', 1415.32, 0, 1415.32);
+            """);
+        await world.AddChargesAsync();
+        return world;
+    }
+
+    private static readonly string QuarterEndValuation =
+        $"DECLARE @valuation bigint = (SELECT [Id] FROM [FundValuations] WHERE [ManagedFundId] = @fund AND [ValuationDate] = '{Text(QuarterEnd)}');";
+
+    private async Task<Guid> AddInstrumentAsync(
+        string symbol, string currency, string name, string? country, params (AssetCategory Category, int Percent)[] categories)
+    {
+        var id = await CustodialHttp.CreateInstrumentAsync(Admin, symbol, currency, price: null);
+        await InFundAsync($"UPDATE [Instruments] SET [Name] = N'{name}', [IssuerCountry] = {(country is null ? "NULL" : $"'{country}'")} WHERE [PublicId] = '{id}';");
+        await CategoriseAsync(id, categories);
+        return id;
+    }
+
+    /// <summary>States the asset categories of an Instrument anew.</summary>
+    public static Task CategoriseAsync(Guid instrumentId, params (AssetCategory Category, int Percent)[] categories) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var instrument = await db.Instruments.IgnoreQueryFilters().Include(row => row.AssetCategories).SingleAsync(row => row.PublicId == instrumentId);
+        instrument.SetAssetCategories(
+            [.. categories.Select(row => new AssetCategoryInput(row.Category, row.Percent))],
+            categories.Any(row => row.Category == AssetCategory.Other) ? "A gold bar in a vault" : null);
+        foreach (var row in instrument.AssetCategories)
+        {
+            row.CreatedBy ??= "test";
+        }
+
+        return await db.SaveChangesAsync();
+    });
+
+    /// <summary>The stored valuation of an account on the quarter end, and its line in the fund valuation. Values in the currency of the
+    /// account.</summary>
+    private Task AddAccountLineAsync(Guid accountId, decimal rate, decimal cash, params (string Symbol, decimal Value)[] holdings)
+    {
+        var (value, isBase) = (holdings.Sum(row => row.Value), rate == 1m);
+        return InFundAsync($"""
+            {QuarterEndValuation}
+            DECLARE @account int, @currency char(3), @run int = (SELECT MIN([Id]) FROM [ValuationRuns] WHERE [TenantId] = @tenant);
+            SELECT @account = [Id], @currency = [Currency] FROM [Accounts] WHERE [PublicId] = '{accountId}';
+            INSERT INTO [StoredValuations] ([TenantId], [AccountId], [ValuationDate], [Currency], [Cash], [HoldingsValue], [Total], [Complete], [UnvaluedCount],
+                [ValuationRunId], [ValuedAt])
+            VALUES (@tenant, @account, '{Text(QuarterEnd)}', @currency, {Number(cash)}, {Number(value)}, {Number(cash + value)}, 1, 0, @run, SYSDATETIMEOFFSET());
+            DECLARE @stored bigint = SCOPE_IDENTITY();
+            INSERT INTO [StoredValuationLines] ([TenantId], [StoredValuationId], [InstrumentId], [Quantity], [LedgerQuantity], [Status], [Value])
+            SELECT @tenant, @stored, instrument.[Id], 1000, 1000, 0, holding.[Value]
+            FROM (VALUES {string.Join(", ", holdings.Select(row => $"('{row.Symbol}', {Number(row.Value)})"))}) holding ([Symbol], [Value])
+            JOIN [Instruments] instrument ON instrument.[TenantId] = @tenant AND instrument.[Symbol] = holding.[Symbol];
+            INSERT INTO [FundValuationLines] ([TenantId], [FundValuationId], [Kind], [AccountId], [StoredValuationId], [Currency], [Amount], [Status], [FxRate],
+                [FxDate], [FxSource], [Value])
+            VALUES (@tenant, @valuation, 0, @account, @stored, @currency, {Number(cash + value)}, 0,
+                {(isBase ? "NULL, NULL, NULL" : $"{Number(rate)}, '{Text(QuarterEnd)}', N'test'")}, {Number((cash + value) * rate)});
+            """);
+    }
+
+    /// <summary>9,842.17260274 of management fee and 7,351.00 of expenses in the past year, and some before it.</summary>
+    private Task AddChargesAsync() =>
+        InFundAsync("""
+            DECLARE @one int = (SELECT MIN([Id]) FROM [Users] WHERE [TenantId] = @tenant), @two int = (SELECT MAX([Id]) FROM [Users] WHERE [TenantId] = @tenant);
+            INSERT INTO [ManagementFeeRates] ([PublicId], [TenantId], [ManagedFundId], [EffectiveFrom], [RatePercent], [Created], [CreatedBy], [LastModified])
+            VALUES (NEWID(), @tenant, @fund, '1999-03-01', 1, SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
+            DECLARE @rate int = SCOPE_IDENTITY();
+            INSERT INTO [FundExpenses] ([PublicId], [TenantId], [ManagedFundId], [Name], [Currency], [Amount], [FromDate], [ToDate], [LastDay], [DailyAmount], [Status],
+                [EnteredByUserId], [EnteredAt], [ApprovedByUserId], [ApprovedAt], [Created], [CreatedBy], [LastModified])
+            VALUES (NEWID(), @tenant, @fund, N'Supervisor fee', 'NZD', 7320, '1999-03-01', '2000-02-29', '2000-02-29', 20, 1, @one, SYSDATETIMEOFFSET(), @two,
+                SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
+            DECLARE @expense int = SCOPE_IDENTITY();
+            INSERT INTO [FundChargeAccruals] ([TenantId], [ManagedFundId], [AccrualDate], [Kind], [FundExpenseId], [ManagementFeeRateId], [FundValuationId], [Base],
+                [RatePercent], [Amount], [Complete], [AccruedAt])
+            SELECT @tenant, @fund, accrual.[Day], accrual.[Kind], IIF(accrual.[Kind] = 1, @expense, NULL), IIF(accrual.[Kind] = 0, @rate, NULL), valuation.[Id],
+                IIF(accrual.[Kind] = 0, 980000, NULL), IIF(accrual.[Kind] = 0, 1, NULL), accrual.[Amount], 1, valuation.[ValuedAt]
+            FROM (VALUES ('1999-03-31', 0, 30), ('1999-04-01', 0, 9800), ('2000-03-31', 0, 42.17260274), ('1999-03-31', 1, 20), ('1999-04-01', 1, 6700),
+                ('2000-03-31', 1, 651)) accrual ([Day], [Kind], [Amount])
+            JOIN [FundValuations] valuation ON valuation.[ManagedFundId] = @fund AND valuation.[ValuationDate] = accrual.[Day];
+            """);
+
     /// <summary>The fund is valued, priced, dealt and attributed through <paramref name="day"/>, unless told otherwise.</summary>
     public Task SetThroughAsync(DateOnly day, DateOnly? dealt = null, DateOnly? attributed = null) =>
         InFundAsync($"""
@@ -138,6 +239,8 @@ internal sealed record FundUpdateWorld(FundWorld Fund)
 internal static class FundUpdateHttp
 {
     public static string ReturnsPath(Guid fundId, string query = "") => $"{FundHttp.Path}/{fundId}/returns{query}";
+
+    public static string UpdatesPath(Guid fundId, string rest = "") => $"{FundHttp.Path}/{fundId}/fund-updates{rest}";
 
     public static string SettingsPath(Guid fundId) => $"{FundHttp.Path}/{fundId}/fund-update-settings";
 

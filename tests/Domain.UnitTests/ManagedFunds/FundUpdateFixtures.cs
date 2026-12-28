@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Instruments;
 using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Domain.UnitTests.ManagedFunds;
@@ -38,4 +40,41 @@ internal static class FundUpdateFixtures
 
     public static FundPriceSeries Series(params (DateOnly Day, decimal Price)[] prices) =>
         FundPriceSeries.Of(prices.Select(price => new FundPriceOfDay(price.Day, price.Price)));
+
+    /// <summary>The prices of the example with one on each Friday, so that the 60 weekly returns have the standard deviation that §1.1 takes as
+    /// given, 6.84% a year: a line from 1.0000 to 1.0485 with every second Friday about 0.0097 above it.</summary>
+    public static FundPriceSeries WeeklyPrices() => Series(
+    [
+        (FirstPriceDay, 1.0000m), (OpeningDay, 1.0150m), (AppliedDay, 1.0420m),
+        .. Enumerable.Range(0, 61).Select(week => (new DateOnly(2027, 2, 5).AddDays(7 * week), decimal.Round(
+            1m + (0.0485m * week / 60m) + (week % 2 == 0 ? 0m : week < 12 ? 0.0096m : 0.0097m), 4, MidpointRounding.AwayFromZero)))
+    ]);
+
+    /// <summary>Everything the figures of §1.1 rest on.</summary>
+    public static FundUpdateInputs Example() => new(
+        QuarterEnd, FirstPriceDay, new FundReturnInputs(WeeklyPrices(), TaxHistory()), FundAssetFixtures.NetAssetValue, true, FundAssetFixtures.Example(),
+        [
+            new FundValueOfDay(OpeningDay.AddDays(1), 1_121_312.96m, true),
+            .. Enumerable.Range(2, 364).Select(day => new FundValueOfDay(OpeningDay.AddDays(day), 980_000m, true)),
+            new FundValueOfDay(QuarterEnd, FundAssetFixtures.NetAssetValue, true)
+        ],
+        [new FundChargeOfDay(QuarterEnd, FundChargeKind.ManagementFee, 9_842.17260274m, true), new FundChargeOfDay(QuarterEnd, FundChargeKind.Expense, 7_351m, true)],
+        TargetMix(), Settings());
+
+    public static FundTargetInvestmentMix TargetMix() => FundTargetInvestmentMix.First(
+        DealingFixtures.Fund(),
+        [
+            new(AssetCategory.CashAndCashEquivalents, 10), new(AssetCategory.InternationalFixedInterest, 5), new(AssetCategory.AustralasianEquities, 45),
+            new(AssetCategory.InternationalEquities, 30), new(AssetCategory.ListedProperty, 10)
+        ],
+        41, new DateTimeOffset(2028, 3, 20, 1, 0, 0, TimeSpan.Zero));
+
+    /// <summary>The settings of §8.1, or of <paramref name="terms"/>.</summary>
+    public static FundUpdateSettings Settings(FundUpdateTerms? terms = null) => FundUpdateSettings.First(
+        DealingFixtures.Fund(),
+        terms ?? new FundUpdateTerms(
+            "Demo Wealth Investment Funds", "The North Balanced Fund invests in a mix of shares, listed property and cash.",
+            "https://demowealth.example.test/risk-profile", "https://disclose-register.example.test/offers/NBF",
+            KeyPersonnel: [new KeyPersonTerms("Rua Example", "Chief investment officer", new DateOnly(2026, 10, 1))]),
+        41, "Alex Admin", new DateOnly(2028, 4, 1), new DateTimeOffset(2028, 4, 1, 1, 0, 0, TimeSpan.Zero));
 }
