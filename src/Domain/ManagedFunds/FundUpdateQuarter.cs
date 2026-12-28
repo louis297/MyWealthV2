@@ -17,13 +17,36 @@ public enum FundUpdateNotReady
 public static class FundUpdateQuarter
 {
     /// <summary>R3: 31 March, 30 June, 30 September or 31 December.</summary>
-    public static bool IsQuarterEnd(DateOnly day) => false;
+    public static bool IsQuarterEnd(DateOnly day) => FundTaxRules.QuarterOf(day).To == day;
 
     /// <summary>R16: every quarter end from <paramref name="firstDay"/> to <paramref name="today"/>, the latest first.
     /// <paramref name="firstDay"/> is the first price day of the fund, or its start day while it has none.</summary>
-    public static IReadOnlyList<DateOnly> QuarterEndsOf(DateOnly firstDay, DateOnly today) => [];
+    public static IReadOnlyList<DateOnly> QuarterEndsOf(DateOnly firstDay, DateOnly today)
+    {
+        var ends = new List<DateOnly>();
+        for (var end = FundTaxRules.QuarterOf(firstDay).To; end <= today; end = FundTaxRules.QuarterOf(end.AddDays(1)).To)
+        {
+            ends.Add(end);
+        }
+
+        ends.Reverse();
+        return ends;
+    }
 
     /// <summary>R16: what <paramref name="quarterEnd"/> waits for; <c>null</c> when it is ready.</summary>
     public static FundUpdateNotReady? Readiness(
-        DateOnly? firstPriceDay, DateOnly? dealtThrough, DateOnly? multiRatePieFrom, DateOnly? attributedThrough, DateOnly quarterEnd) => null;
+        DateOnly? firstPriceDay, DateOnly? dealtThrough, DateOnly? multiRatePieFrom, DateOnly? attributedThrough, DateOnly quarterEnd)
+    {
+        if (firstPriceDay is null)
+        {
+            return FundUpdateNotReady.NoPrice;
+        }
+
+        if (!(dealtThrough >= quarterEnd))
+        {
+            return FundUpdateNotReady.NotDealt;
+        }
+
+        return multiRatePieFrom <= quarterEnd && !(attributedThrough >= quarterEnd) ? FundUpdateNotReady.NotAttributed : null;
+    }
 }
