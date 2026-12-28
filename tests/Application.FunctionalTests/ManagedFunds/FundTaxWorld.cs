@@ -229,6 +229,13 @@ internal static class FundTaxDb
             .RunAsync(tenantId, throughDate, ValuationRunTrigger.Scheduled, null, CancellationToken.None);
     }
 
+    /// <summary>A Transaction with its legs and the details a tax of a fund gives it.</summary>
+    public static Task<Transaction> TransactionAsync(int id) => FundIncomeDb.InDbAsync(db =>
+        db.Transactions.IgnoreQueryFilters().AsNoTracking()
+            .Include(row => row.CashLegs).Include(row => row.SecurityLegs).Include(row => row.UnitDealingDetail)
+            .Include(row => row.PaymentDetail).Include(row => row.BankReceiptDetail)
+            .SingleAsync(row => row.Id == id));
+
     private static Task<int> FundIdAsync(MyWealthV2.Infrastructure.Data.ApplicationDbContext db, Guid fundId) =>
         db.ManagedFunds.IgnoreQueryFilters().Where(row => row.PublicId == fundId).Select(row => row.Id).SingleAsync();
 }

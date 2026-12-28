@@ -68,5 +68,9 @@ public enum TransactionSourceKind
 
     /// <summary>What the firm paid into a managed fund for a pricing error; the source id is the error's PublicId
     /// (fund-pricing-errors R33).</summary>
-    PricingErrorPayment = 17
+    PricingErrorPayment = 17,
+
+    /// <summary>Units cancelled for the tax of a managed fund, or issued for a tax credit; the source id is the tax line's
+    /// PublicId (fund-tax R23).</summary>
+    FundTax = 18
 }

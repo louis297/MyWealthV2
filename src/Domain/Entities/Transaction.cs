@@ -1751,6 +1751,34 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>The memo of units cancelled for the tax of a managed fund (fund-tax R23).</summary>
+    public const string FundTaxMemo = "PIE tax";
+
+    /// <summary>The memo of units issued for a tax credit (fund-tax R23).</summary>
+    public const string FundTaxCreditMemo = "PIE tax credit";
+
+    /// <summary>Fund-tax R23: the refusal of a reverse of either.</summary>
+    public const string FundTaxReverseMessage = "A cancellation or an issue of units for tax is corrected by its fund.";
+
+    /// <summary>
+    /// The units that the credit of <paramref name="line"/> gives its Account (fund-tax R22, R23): one security leg of
+    /// <c>+units</c> at a cost of 0, and no cash leg. Its unit dealing detail has the pricing day the tax is applied on and the price
+    /// of that day. The flow builds it without the manual entry matrix (custody-modes R7).
+    /// </summary>
+    public static Transaction PostUnitIssue(
+        Account account, FundTaxLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units, DateTimeOffset bookedAt) =>
+        new() { UnitDealingDetail = null };
+
+    /// <summary>
+    /// The units that are cancelled for the tax of <paramref name="line"/> (fund-tax R22, R23): one security leg of <c>−units</c> that
+    /// releases cost as a redemption does, and no cash leg. Otherwise as
+    /// <see cref="PostUnitIssue(Account, FundTaxLine, int, DateOnly, decimal, decimal, DateTimeOffset)"/>.
+    /// </summary>
+    public static Transaction PostUnitCancellation(
+        Account account, FundTaxLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units, DateTimeOffset bookedAt,
+        decimal currentQuantity, decimal currentCost) =>
+        new() { UnitDealingDetail = null };
+
     /// <summary>
     /// What the firm paid into the fund of <paramref name="error"/> (fund-pricing-errors R33), on an account of the fund in the
     /// base currency: a <c>TransferIn</c> with one <c>Principal</c> cash leg and the bank receipt detail.
