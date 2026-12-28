@@ -2,12 +2,6 @@ using MyWealthV2.Domain.Tax;
 
 namespace MyWealthV2.Domain.Entities;
 
-/// <summary>A notice that cannot be recorded, with the field that is wrong (docs/features/fund-tax.md R5).</summary>
-public sealed class InvestorRateNoticeException(string field, string message) : DomainException(message)
-{
-    public string Field { get; } = field;
-}
-
 /// <summary>
 /// The record that a Customer told the firm a rate for the income of a multi-rate PIE, with the day they told it
 /// (docs/features/fund-tax.md R4, R5). It hangs on the tax profile of the Customer and is no attribute of it. Never changed: a new

@@ -1,5 +1,6 @@
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.Tax;
 using NUnit.Framework;
 using Shouldly;
