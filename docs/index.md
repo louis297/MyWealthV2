@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Docs index
@@ -14,6 +14,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-29 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | review | features |
+| 2026-12-29 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-29 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-29 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-29 | [Documentation](README.md) | draft | . |
+| 2026-12-29 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-28 | [API design](api-design.md) | accepted | . |
 | 2026-12-28 | [Database design](database-design.md) | draft | . |
 | 2026-12-28 | [Domain model](domain-model.md) | accepted | . |
@@ -47,16 +53,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2026-12-28 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-28 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-28 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-28 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-28 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-28 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-28 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-28 | [Valuation run](features/valuation-run.md) | accepted | features |
-| 2026-12-28 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-28 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-28 | [Documentation](README.md) | draft | . |
-| 2026-12-28 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-27 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
