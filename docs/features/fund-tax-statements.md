@@ -55,7 +55,7 @@ The platform still files nothing and pays nothing. A person of the firm takes a 
 
 New: three columns on `CustomerTaxProfiles`, one on `FundTaxSettings`, the table `InlandRevenueFiles` and three catalog rows (one script); one domain event; the routes of §8; six glossary terms. No permission, Transaction type, posting, line of a fund valuation, port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list, a seed or the simulator.
 
-**Status is `accepted`** (2026-12-28), not landed. The thirty-three points of §11 were confirmed as recommended, and with them the rest of the roadmap's answer Q16, the IRD number. The docs listed in §12 were changed in the same commit. What the check against the code corrected is in §11, "Found at acceptance".
+**Status is `accepted`** (2026-12-28), landed 2026-12-28. It is a build contract. Where the code and its tests are: §13. The thirty-three points of §11 were confirmed as recommended, and with them the rest of the roadmap's answer Q16, the IRD number. The docs listed in §12 were changed in the same commit. What the check against the code corrected is in §11, "Found at acceptance", and what building it found in §11, "Found while building".
 
 Nothing in this spec says that a fund is a portfolio investment entity, that a statement is the notice the Tax Administration Act 1994 asks of a fund, that a figure is the one a return of Inland Revenue asks for, or that Inland Revenue takes a file the platform makes (roadmap P9). The platform sums what it stored and lays the sums out as Inland Revenue's published layout names them. §11 names what was read and what was not.
 
@@ -734,31 +734,9 @@ Pages that exist show what they already show. The "Tax details" of a Customer in
 
 ## 10. Tests
 
-The feature partition is `ManagedFunds`. The change touches the tax profile, the report pipeline with its batches, the tax year read and the Tax Year Income Summary, so the partitions `Interest`, `Reports`, `TaxYears` and `Outbox` run with it. The simulator and the portals do not change.
+What is tested, and where, is in §13. The feature partition is `ManagedFunds`. The change touches the tax profile, the report pipeline with its batches, the tax year read and the Tax Year Income Summary, so the partitions `Interest`, `Reports`, `TaxYears` and `Outbox` run with it. The simulator and the portals do not change.
 
-The example of §1.1 is in the future. The Domain tests hold its figures as they stand. The functional tests replay it on the `FundTaxWorld` of MF9 (December 2021), with a quarter 4 from 2022-01-01 to 2022-03-31 whose fund incomes, attributions and tax lines are stored through the Domain with the figures of §1.1: no route writes them for a past day, and they are given, not worked out again.
-
-| Layer | Fixture | Proves |
-| --- | --- | --- |
-| Domain.UnitTests | `Tax/IrdNumberTests` | R5, R8: the six examples of Inland Revenue; spaces and hyphens; 8 digits stored as 9; 7 and 10 digits; the mask |
-| Domain.UnitTests | `Tax/CustomerTaxProfileIrdNumberTests` | R4, R5: a number only while `IrdNumberHeld`; `Set` refuses `false` while one is stored; remove |
-| Domain.UnitTests | `ManagedFunds/UnitHolderTaxSummaryTests` | R3, R10, R11: the five summaries of §1.1 to the cent; an `Exited` line adds no tax and no credit used; the rounding line by line; `rateChanged`; `lowerRates` with two and with three rates; `foreignTaxCreditsNotUsed`; a residual with an `exitPayment`; a year that is not final |
-| Domain.UnitTests | `ManagedFunds/QuarterReturnFiguresTests` | R27 to R29: the two quarters of §1.1; a loss in each rate; a line of the rate 0 by notice and by exit; position 33 is the `taxPayable`; an unattributed day; a difference of a cent between 11 and `16 − 17 + 18` is left |
-| Domain.UnitTests | `ManagedFunds/FundTaxYearTests` | R30 to R32: the sums of §1.1; `taxPaid` is the sum of the quarters; `final` and `through`; `complete`; the three days |
-| Domain.UnitTests | `ManagedFunds/InlandRevenueFileLayoutTests` | R34 to R38: the four lines of §1.1 character for character; a number below 0; an empty date of birth; a name with a comma, a macron, a bracket and a quote; a text cut to its size; `000000000` and `Not held` |
-| Application.UnitTests | `Reports/FundTaxStatement/`, `Reports/FundExitNotice/`, `Reports/FundTaxReturn/` | R19 to R22, R24, R41: the text of each PDF for the cases of §1.1; each line of the IRD number; each sentence of section 3; nothing attributed; a refusal when a fund is not final; a fault when a check fails |
-| Application.FunctionalTests | `Interest/CustomerIrdNumberRouteTests` | R1, R4 to R6: store, repeat, remove; each 400; the masked read for staff and for the Customer; no read returns the number in full; a Customer → 403; another Tenant → 404; the refusal on the write of the profile |
-| Application.FunctionalTests | `ManagedFunds/FundIrdNumberTests` | R7: store and remove, pending and in effect and on a Closed fund; a stale `rowVersion`; an Adviser → 403 |
-| Application.FunctionalTests | `ManagedFunds/FundTaxSummaryRouteTests` | R9, R13, R47, R49: the reads of §1.1 by each role; a `Held` and a `Ready` quarter are not read; the holder and `missing`; the filters; cross-tenant 404 |
-| Application.FunctionalTests | `ManagedFunds/FundTaxReturnRouteTests` | R27 to R31, R46: the figures of both quarters; 404 before a quarter is applied; a released quarter; the fund tax year before and after it is final |
-| Application.FunctionalTests | `ManagedFunds/InlandRevenueFileTests` | R33 to R39: the three files of §1.1; each refusal; the record with its hash, and that it is written when the file is made; a ComplianceOfficer and a SystemAdmin → 403; the list |
-| Application.FunctionalTests | `ManagedFunds/FundExitNoticeTests` | R23 to R26: the event in the outbox when a quarter is applied; one execution for E and none for A to D; an event delivered twice makes one; not granted → none; the route for a quarter applied earlier; `documents` on the line |
-| Application.FunctionalTests | `Reports/FundTaxStatementTests` | R15 to R18: a request by a TenantAdmin, an Adviser and the Customer; each 400; a schedule → 404; the batch with its five Customers, whatever their choice for automatic reports; the refusal while a fund is not final; `everyCustomer` `false`; the report is not in the list of automatic reports; a batch of the Customer Statement is as it was |
-| Application.FunctionalTests | `Reports/FundTaxReturnReportTests` | R40: the request and its refusals; an Adviser → 403 |
-| Application.FunctionalTests | `TaxYears/ManagedFundTaxTests` | R42 to R44: the part of the read; a fund that is not final gives the notice and leaves `income.complete`; a Customer with no unit; the section and the sentences of the PDF |
-| Application.FunctionalTests | `ManagedFunds/UnitHolderTaxDetailsTests` (existing) | R45: the three fields and the three filters |
-| Infrastructure.IntegrationTests | `AppliedSchema/FundTaxStatementsSchemaTests`, `TenantCompositeKeysSchemaTests` | §6: the columns, the checks, the table and the three catalog rows |
-| Application.FunctionalTests | `ManagedFunds/CountedOnceTests` (existing) | R52: nothing MF9 gives has changed |
+The example of §1.1 is in the future, and no run works out a day that is not final. The Domain tests hold its figures as they stand, and so do the unit tests of the four PDFs. The functional tests replay it on the `FundTaxWorld` of [fund-tax.md](fund-tax.md) §10, in tax year 2022: quarter 3 ends on 2021-12-31 and its tax is applied at the price of 2022-01-03; quarter 4 runs from 2022-01-01 to 2022-03-31 and its tax is applied at the price of 2022-04-04. The fund incomes are given, those of quarter 4 on one day with the figures of the whole quarter, and the days with nothing in them are skipped. The attributions, the tax lines and what is applied come from the valuation run. The `assets` of the two last days differ from §1.1, because this fund still owes E the money of the redemption and has priced fewer days.
 
 ---
 
@@ -882,11 +860,24 @@ Checked against the code on 2026-12-28 and written into the rules. The figures o
 - **The script grants no report** (§6). The demo firm is granted the reports of a list in the code, and so were the Unit Confirmation and the Pricing Error Notice.
 - **A host logs each command with its text** (R6). A command with an IRD number must not print it.
 
+### Found while building
+
+- **The invented deposit references of §1.1 fail the check symbol of a deposit reference.** They are texts of the example only. The references of the tests are generated.
+- **The route of a fund's IRD number refuses a body without the field** (R7): `IrdNumber is required; send null to remove it.` A missing field and a `null` would otherwise be the same, and a form that left it out would remove the number.
+- **A Customer with no approved due diligence record counts as a person** (R12), so `missing` names `DateOfBirth` for them too.
+- **An email address that the layout does not take is left out of a certificate, not cleaned** (R37): one with a space, with a character outside the layout's list, or longer than 255. A cleaned address would be another person's or nobody's.
+- **An IRD number is plain text in the database** (R4, R7). No rule here asks for encryption of the column. What is masked is every read.
+- **`documents` is always an object** (R25). Its `exitNotice` is `null` on a line with another outcome, and on an `Exited` line with no notice yet.
+- **The exit notice does not read the Transaction of the line** (R24). Nothing that it prints needs it.
+- **A notice asked for by the route of R26 names the person who asked**, as any execution with a requester does. One made by the event names nobody.
+- **A heading could stand alone at the end of a page.** Found with the statement, which can run to a second page. A heading now moves to the next page with the start of what it heads, in the Trade Confirmation, the Trade Cancellation Notice, the Unit Confirmation, the Pricing Error Notice and the two documents of this slice, which share the layout.
+- **A loss is printed as "Tax loss" with a figure above 0** (R20), and the three tax columns of a line that is not taxed are empty.
+
 ---
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-28). The part marked "With the code" changes when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-28). The part marked "With the code" changed when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -916,26 +907,27 @@ Each doc was changed in place when this spec was accepted (2026-12-28). The part
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Each behaviour is a red commit and a green commit. The tree compiles after every commit.
+Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless a path is given, on the shared `FundTaxWorld` with `FundTaxDb` and `FundTaxHttp`. The Application code is in `src/Application/ManagedFunds/Tax/` and the Domain code in `src/Domain/ManagedFunds/` unless a path is given. The unit tests of a document are in `tests/Application.UnitTests/Reports/`.
 
-1. The script and the mapping: the columns, the table and the catalog rows (§6).
-2. The IRD number: the check, the mask, and the number on a tax profile (R4, R5, R8).
-3. The routes of a Customer's IRD number, the refusal on the write of the profile and the masked field (R1, R5, R6).
-4. The IRD number of a fund (R7).
-5. The unit holder tax summary (R3, R9 to R11, R13, R14).
-6. The holder, the reads of an Account and of a fund tax year (R12, R30, R47, R49).
-7. The return figures of a quarter and their read (R27 to R29, R31, R32, R46).
-8. The Fund Tax Statement: the request, the generator and the PDF (R15 to R17, R19 to R22).
-9. The batch of the Fund Tax Statement (R18).
-10. The event of an applied quarter, the Fund Exit Notice and the route for an earlier quarter (R23 to R26).
-11. The layout of the three files (R34 to R38).
-12. The making of a file, its record and its list (R33, R39).
-13. The Fund Tax Return Report (R40, R41).
-14. The part of the tax year read and section 8 of the Tax Year Income Summary (R42 to R44).
-15. The fields and the filters of the list of unit holders (R45).
-16. Land: the docs of §12, [function-plan.md](../function-plan.md) §3, and this spec without its test plan and its commits.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script and the mapping (§6) | `database/schema/0112_fund_tax_statements.sql`; `src/Infrastructure/Data/Configurations/InlandRevenueFileConfiguration.cs`, `CustomerTaxProfileConfiguration.cs`, `FundIncomeConfiguration.cs`; `src/Infrastructure/Data/DemoCatalog.cs` | integration `AppliedSchema/FundTaxStatementsSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs`, `ReportsSchemaTests.cs` |
+| The IRD number and its mask (R4, R5, R8) | `src/Domain/Tax/IrdNumber.cs`; `src/Domain/Entities/CustomerTaxProfile.cs` | unit `Tax/IrdNumberTests.cs`, `Tax/CustomerTaxProfileIrdNumberTests.cs` |
+| The routes of a Customer's number (R1, R5, R6) | `src/Application/Interest/TaxProfiles/StoreCustomerIrdNumber.cs`, `TaxProfileDto.cs` | unit `Interest/StoreCustomerIrdNumberCommandTests.cs`; functional `Interest/CustomerIrdNumberRouteTests.cs` |
+| The number of a fund (R7) | `FundTaxSettings.cs`; `src/Application/ManagedFunds/Income/SetFundIrdNumber.cs` | unit `ManagedFunds/FundTaxSettingsTests.cs`; functional `FundIrdNumberTests.cs` |
+| The tax summary (R3, R9 to R11, R14) | `UnitHolderTaxSummary.cs`; `UnitHolderTaxSummaries.cs` | unit `ManagedFunds/UnitHolderTaxSummaryTests.cs`; functional `FundTaxSummaryRouteTests.cs` |
+| The holder, the fund tax year and their reads (R12, R13, R30 to R32, R47, R49) | `UnitHolderParticulars.cs`, `FundTaxYear.cs`; `UnitHolderParticularsReader.cs`, `FundTaxYearQueries.cs`, `AccountFundTaxSummaries.cs` | unit `ManagedFunds/UnitHolderParticularsTests.cs`, `FundTaxYearTests.cs`; functional `FundTaxSummaryRouteTests.cs` |
+| The return figures of a quarter (R27 to R29, R46) | `QuarterReturnFigures.cs`; `GetFundTaxQuarterReturn.cs` | unit `ManagedFunds/QuarterReturnFiguresTests.cs`; functional `FundTaxReturnRouteTests.cs` |
+| The Fund Tax Statement (R15 to R17, R19 to R22) | `src/Application/Reports/FundTaxStatement/`, `FundTaxText.cs`, `CustomerTradeConfirmation/TradeConfirmationPdf.cs` | unit `FundTaxStatement/`, `CustomerTradeConfirmation/TradeConfirmationPdfPagesTests.cs`; functional `Reports/FundTaxStatementTests.cs` |
+| Its batch, and a batch side that stands alone (R18) | `src/Application/Reports/IReportRequests.cs`, `PeriodBatches.cs`, `ReportBatchRunner.cs`, `Commands/RequestReportBatch/RequestReportBatch.cs` | functional `Reports/FundTaxStatementBatchTests.cs`, `Reports/Batches/` |
+| The event, the Fund Exit Notice and its route (R23 to R26) | `src/Domain/Events/FundTaxQuarterApplied.cs`; `src/Application/Reports/FundExitNotice/`; `MakeFundExitNoticesOfQuarter.cs`, `FundTaxQuarterReader.cs` | unit `FundExitNotice/`, `ManagedFunds/FundTaxQuarterTests.cs`; functional `FundExitNoticeTests.cs`; integration `Data/WorkerOutboxHandlersTests.cs` |
+| The three files, their record and their list (R33 to R39) | `InlandRevenueFileLayout.cs`, `InlandRevenueFile.cs`; `MakeInlandRevenueFile.cs`, `GetInlandRevenueFiles.cs` | unit `ManagedFunds/InlandRevenueFileLayoutTests.cs`; functional `InlandRevenueFileTests.cs` |
+| The Fund Tax Return Report (R40, R41) | `src/Application/Reports/FundTaxReturn/` | unit `FundTaxReturn/`; functional `Reports/FundTaxReturnReportTests.cs` |
+| The tax year read and section 8 of the income summary (R42 to R44) | `src/Application/TaxYears/CustomerTaxLedger.cs`, `Queries/GetCustomerTaxYear/`; `src/Application/Reports/Tax/CustomerIncomeSummary/` | unit `Tax/CustomerIncomeSummary/ManagedFundIncomeSectionTests.cs`; functional `TaxYears/ManagedFundTaxTests.cs` |
+| The list of unit holders (R45) | `UnitHolderTaxDetails.cs` | functional `UnitHolderTaxDetailsTests.cs`, `FundTaxRouteTests.cs` |
+| What stays as it was (R52) | — | functional `CountedOnceTests.cs`, `FundTaxPaymentTests.cs` |
 
 ---
 
@@ -945,3 +937,4 @@ Each behaviour is a red commit and a green commit. The tree compiles after every
 | --- | --- |
 | 2026-12-28 | Written for review (managed fund roadmap MF10) |
 | 2026-12-28 | Accepted. The thirty-three points of §11 confirmed as recommended, the rest of Q16 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11: R5, R6, R16, R18, R43, R48, R52, §6, §7 and §9 |
+| 2026-12-28 | Landed. "Found while building" added to §11. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |
