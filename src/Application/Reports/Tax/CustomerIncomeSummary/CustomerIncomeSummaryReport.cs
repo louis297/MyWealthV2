@@ -54,6 +54,9 @@ public static partial class CustomerIncomeSummaryReport
         /// <summary>R22: complete when the income summary is.</summary>
         public bool Complete => Income.Complete;
 
+        /// <summary>Fund-tax-statements R43.</summary>
+        private bool HasFunds => read.ManagedFundTax.Count > 0;
+
         private bool NothingPaid => Income.Dividends.Total.Count == 0 && Income.Interest.Total.Count == 0;
 
         private bool Has(IncomeNotice notice) => Income.Notices.Any(line => line.Notice == notice);
@@ -85,11 +88,12 @@ public static partial class CustomerIncomeSummaryReport
                 return
                 [
                     new IncomeSummarySection("1. Summary", [Text("No dividends and no interest in this tax year.")]),
-                    About()
+                    About(),
+                    .. ManagedFunds()
                 ];
             }
 
-            return [Summary(), About(), Dividends(), Interest(), .. Details()];
+            return [Summary(), About(), Dividends(), Interest(), .. Details(), .. ManagedFunds()];
         }
 
         /// <summary>R26.</summary>
@@ -131,7 +135,8 @@ public static partial class CustomerIncomeSummaryReport
         {
             var statements = new List<string>
             {
-                "This report is not tax advice. It lists the dividends and interest recorded for you on this platform and the tax taken from them. It does not say what income you return or what tax you owe.",
+                "This report is not tax advice. It lists the dividends and interest recorded for you on this platform and the tax taken from them. It does not say what income you return or what tax you owe."
+                + (HasFunds ? $" Section 8 lists income that managed funds of {names.TenantName} attributed to you." : ""),
                 residency == TaxResidency.NewZealand
                     ? "Your tax residency on file is New Zealand, as recorded when this report was made. The platform does not record whether you are a transitional resident, or what your residency was during the tax year."
                     : "Your tax residency on file is Overseas, as recorded when this report was made. What this report says about the return is written for a New Zealand tax resident. A person who is not a New Zealand tax resident files a different return.",

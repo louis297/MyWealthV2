@@ -20,26 +20,36 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-28 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-28 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
+| 2026-12-28 | [Closed tax year](features/closed-tax-year.md) | accepted | features |
 | 2026-12-28 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2026-12-28 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-28 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-28 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-28 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-28 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
+| 2026-12-28 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
+| 2026-12-28 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
+| 2026-12-28 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-28 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
+| 2026-12-28 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-28 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-28 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2026-12-28 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
 | 2026-12-28 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
+| 2026-12-28 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2026-12-28 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2026-12-28 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-28 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-28 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
+| 2026-12-28 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-28 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-28 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-28 | [Managed funds](features/managed-funds.md) | accepted | features |
+| 2026-12-28 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-28 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-28 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-28 | [Report batches](features/report-batches.md) | accepted | features |
+| 2026-12-28 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-28 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-28 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-28 | [Valuation run](features/valuation-run.md) | accepted | features |
@@ -82,11 +92,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Ledger replay - rebuild and repair](features/ledger-replay.md) | accepted | features |
 | 2026-12-27 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-27 | [Orders and settlement](features/orders.md) | accepted | features |
-| 2026-12-27 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-27 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
 | 2026-12-27 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-27 | [Posting](features/posting.md) | accepted | features |
-| 2026-12-27 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-27 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-27 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-27 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
@@ -165,7 +173,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
 | 2026-12-23 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
-| 2026-12-23 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-23 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-22 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-18 | [Adviser Portal — Account monitoring pages](adviser-portal/adviser-portal-account-monitoring.md) | accepted | adviser-portal |
@@ -178,14 +185,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-18 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
 | 2026-12-18 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
 | 2026-12-18 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
-| 2026-12-18 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
 | 2026-12-18 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
 | 2026-12-18 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-18 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
 | 2026-12-17 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
-| 2026-12-17 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
-| 2026-12-17 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-17 | [Due diligence done by someone else](features/due-diligence-reliance.md) | accepted | features |
 | 2026-12-17 | [Identity & Auth](features/identity-auth.md) | accepted | features |
 | 2026-12-17 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
@@ -194,8 +198,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-16 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-15 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | accepted | customer-portal |
-| 2026-12-15 | [The FIF report](features/fif-report.md) | accepted | features |
-| 2026-12-15 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-15 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
@@ -240,7 +242,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-02 | [Advisory fee at account closure](features/advisory-fee-at-closure.md) | accepted | features |
 | 2026-12-01 | [Adviser Portal — Closed tax year](adviser-portal/adviser-portal-closed-tax-year.md) | accepted | adviser-portal |
 | 2026-12-01 | [Stored valuations of closed days](features/closed-day-valuations.md) | accepted | features |
-| 2026-12-01 | [Closed tax year](features/closed-tax-year.md) | accepted | features |
 | 2026-12-01 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2026-12-01 | [Ledger replay roadmap](roadmaps/ledger-replay-roadmap.md) | note | roadmaps |
 | 2026-11-30 | [Adviser Portal — Outside date booking](adviser-portal/adviser-portal-outside-date.md) | accepted | adviser-portal |

@@ -46,7 +46,7 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
             Function = row.Function,
             Scope = row.Scope,
             AllowedTriggers = TenantReportGrantDto.ParseTriggers(row.AllowedTriggers),
-            EveryCustomer = registry.FindBatch(row.Code) is not null
+            EveryCustomer = registry.FindPeriodBatch(row.Code) is not null
         }).ToList();
     }
 

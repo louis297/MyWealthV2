@@ -6,7 +6,7 @@ using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
-/// <summary>Fund income §6: the tax settings of a managed fund (script 0110).</summary>
+/// <summary>Fund income §6: the tax settings of a managed fund (script 0110), with the IRD number of the fund (script 0112).</summary>
 public class FundTaxSettingsConfiguration : IEntityTypeConfiguration<FundTaxSettings>
 {
     public void Configure(EntityTypeBuilder<FundTaxSettings> builder)
@@ -14,6 +14,7 @@ public class FundTaxSettingsConfiguration : IEntityTypeConfiguration<FundTaxSett
         builder.ToTable("FundTaxSettings");
         builder.Property(settings => settings.PublicId).IsRequired();
         builder.Property(settings => settings.MultiRatePieFrom).HasColumnType("date").IsRequired();
+        builder.Property(settings => settings.IrdNumber).HasIrdNumberColumn();
         builder.Property(settings => settings.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(settings => settings.RowVersion).IsRowVersion();
         builder.HasIndex(settings => settings.PublicId).IsUnique();

@@ -7,10 +7,12 @@ namespace MyWealthV2.Application.Interest.TaxProfiles;
 
 /// <summary>Interest-run R8: the tax profile item. Due-diligence-entities R38: with the rates the Customer may
 /// choose, lowest first. Fund-tax R37: with the latest investor rate notice, the rates a notice may have, and what a quarter of a
-/// managed fund that ended today would use.</summary>
+/// managed fund that ended today would use. Fund-tax-statements R6, R48: with the stored IRD number, masked; no read gives it in
+/// full.</summary>
 public sealed record TaxProfileDto(
     string TaxResidency,
     bool IrdNumberHeld,
+    StoredIrdNumberDto? IrdNumber,
     decimal? RwtRatePercent,
     IReadOnlyList<decimal> RwtRates,
     WithholdingDto Withholding,
@@ -22,9 +24,10 @@ public sealed record TaxProfileDto(
     string? RowVersion)
 {
     /// <summary>The item of a stored profile, or of <see cref="CustomerTaxProfile.NotProvided"/> when
-    /// <paramref name="profile"/> is null. <paramref name="updatedBy"/> is null for a Customer (R8).</summary>
+    /// <paramref name="profile"/> is null. <paramref name="updatedBy"/> is null for a Customer (R8), and so is
+    /// <paramref name="storedBy"/>, who stored the IRD number.</summary>
     public static TaxProfileDto From(
-        CustomerTaxProfile? profile, TaxProfileUpdatedByDto? updatedBy, HolderKind? holderKind,
+        CustomerTaxProfile? profile, TaxProfileUpdatedByDto? updatedBy, TaxProfileUpdatedByDto? storedBy, HolderKind? holderKind,
         IReadOnlyCollection<InvestorRateNotice> notices, DateOnly today)
     {
         var shown = profile ?? CustomerTaxProfile.NotProvided;
@@ -34,6 +37,7 @@ public sealed record TaxProfileDto(
         return new TaxProfileDto(
             shown.TaxResidency.ToString(),
             shown.IrdNumberHeld,
+            shown.IrdNumber is { } number ? new StoredIrdNumberDto(number.Masked(), storedBy, shown.IrdNumberStoredAt!.Value) : null,
             shown.RwtRatePercent,
             WithholdingRates.RatesFor(holderKind),
             new WithholdingDto(withholding.Kind.ToString(), withholding.RatePercent, withholding.Basis.ToString()),
@@ -45,6 +49,9 @@ public sealed record TaxProfileDto(
             profile is null ? null : Convert.ToBase64String(profile.RowVersion ?? []));
     }
 }
+
+/// <summary>Fund-tax-statements R6, R48: the stored IRD number as <c>****1981</c>, who stored it and when.</summary>
+public sealed record StoredIrdNumberDto(string Masked, TaxProfileUpdatedByDto? StoredBy, DateTimeOffset StoredAt);
 
 public sealed record WithholdingDto(string Kind, decimal RatePercent, string Basis);
 

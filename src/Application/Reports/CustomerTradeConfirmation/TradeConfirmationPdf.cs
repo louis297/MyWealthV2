@@ -13,6 +13,9 @@ namespace MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 /// </summary>
 public static class TradeConfirmationPdf
 {
+    /// <summary>Two headings, the titles of a table and its first row, in points.</summary>
+    private const float SpaceUnderHeadings = 110;
+
     public static byte[] Render(TradeConfirmationContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -49,12 +52,29 @@ public static class TradeConfirmationPdf
                             header.Item().Text(line);
                     });
 
+                    // A sentence or a table right under the header (the break, on a notice) stands apart from it.
+                    if (content.Blocks.Count > 0 && !IsHeading(content.Blocks[0]))
+                        column.Item().PaddingTop(8);
+
                     for (var index = 0; index < content.Blocks.Count; index++)
                     {
-                        // A sentence or a table right under the header (the break, on a notice) stands apart from it.
-                        if (index == 0 && content.Blocks[index] is not TradeConfirmationHeading)
-                            column.Item().PaddingTop(8);
-                        Block(column, content.Blocks[index]);
+                        if (!IsHeading(content.Blocks[index]))
+                        {
+                            Block(column, content.Blocks[index]);
+                            continue;
+                        }
+
+                        // A heading is one item with what it heads, and goes to the next page with it when little of it would fit.
+                        var first = index;
+                        while (index + 1 < content.Blocks.Count && IsHeading(content.Blocks[index]))
+                            index++;
+                        var last = index;
+                        column.Item().EnsureSpace(SpaceUnderHeadings).Column(part =>
+                        {
+                            part.Spacing(4);
+                            for (var block = first; block <= last; block++)
+                                Block(part, content.Blocks[block]);
+                        });
                     }
                 });
                 page.Footer().PaddingTop(4).Row(row =>
@@ -74,12 +94,17 @@ public static class TradeConfirmationPdf
         }).GeneratePdf();
     }
 
+    private static bool IsHeading(TradeConfirmationBlock block) => block is TradeConfirmationHeading or TradeConfirmationSubheading;
+
     private static void Block(ColumnDescriptor column, TradeConfirmationBlock block)
     {
         switch (block)
         {
             case TradeConfirmationHeading heading:
                 column.Item().PaddingTop(12).Text(heading.Text).Bold().FontSize(12);
+                break;
+            case TradeConfirmationSubheading heading:
+                column.Item().PaddingTop(6).Text(heading.Text).Bold();
                 break;
             case TradeConfirmationText text:
                 column.Item().Text(text.Text);

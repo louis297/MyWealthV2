@@ -23,7 +23,7 @@ public class GetCustomerTaxYearTests : TestBase
         var year = await ReadAsync(world.Token, world.Customer.PublicId, 2026);
 
         year.EnumerateObject().Select(property => property.Name).ShouldBe(
-            ["customerId", "taxYear", "from", "to", "currency", "ledgerReadAt", "closed", "closedThrough", "holdings", "complete", "incompleteCount", "threshold", "fifIncome", "interest", "income"]);
+            ["customerId", "taxYear", "from", "to", "currency", "ledgerReadAt", "closed", "closedThrough", "holdings", "complete", "incompleteCount", "threshold", "fifIncome", "interest", "income", "managedFundTax"]);
         year.GetProperty("closed").GetBoolean().ShouldBeFalse();
         year.GetProperty("closedThrough").ValueKind.ShouldBe(JsonValueKind.Null);
         year.GetProperty("customerId").GetGuid().ShouldBe(world.Customer.PublicId);

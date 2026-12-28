@@ -8,7 +8,7 @@ using MyWealthV2.Application.Interest.TaxProfiles;
 namespace MyWealthV2.Web.Endpoints;
 
 /// <summary>Interest-run §8: the Customer tax profile, a sub-resource of <c>/users/customers/{customerId}</c>, with its investor rate
-/// notices (docs/features/fund-tax.md §8).</summary>
+/// notices (docs/features/fund-tax.md §8) and the IRD number (docs/features/fund-tax-statements.md §8).</summary>
 public class TaxProfiles : IEndpointGroup
 {
     public static string RoutePrefix => "/users/customers";
@@ -23,6 +23,8 @@ public class TaxProfiles : IEndpointGroup
     {
         groupBuilder.MapGet(GetCustomerTaxProfile, "{customerId:guid}/tax-profile").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPut(SetCustomerTaxProfile, "{customerId:guid}/tax-profile").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPut(StoreCustomerIrdNumber, "{customerId:guid}/tax-profile/ird-number").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapDelete(RemoveCustomerIrdNumber, "{customerId:guid}/tax-profile/ird-number").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapGet(GetInvestorRateNotices, "{customerId:guid}/tax-profile/investor-rate-notices").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(RecordInvestorRateNotice, "{customerId:guid}/tax-profile/investor-rate-notices").RequireAuthorization(ManageOrOwn);
     }
@@ -38,6 +40,23 @@ public class TaxProfiles : IEndpointGroup
     {
         command.Path = customerId;
         await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Store a customer's IRD number")]
+    [EndpointDescription("Stores the number, 8 or 9 digits that pass the check digit, while the tax profile says that it is held. Every read gives it masked. No rowVersion: the last write holds (fund-tax-statements R5).")]
+    public static async Task<NoContent> StoreCustomerIrdNumber(ISender sender, Guid customerId, StoreCustomerIrdNumberCommand command)
+    {
+        command.Path = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Remove a customer's IRD number")]
+    [EndpointDescription("Takes the stored number away. 204 also when none is stored (fund-tax-statements R5).")]
+    public static async Task<NoContent> RemoveCustomerIrdNumber(ISender sender, Guid customerId)
+    {
+        await sender.Send(new RemoveCustomerIrdNumberCommand(customerId));
         return TypedResults.NoContent();
     }
 

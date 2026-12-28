@@ -458,6 +458,13 @@ public class TenantCompositeKeysSchemaTests
                 ([UserId], [TenantId], [TaxResidency], [IrdNumberHeld], [RwtRatePercent], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
             VALUES (@a_customer, @a_tenant, 0, 0, NULL, @{p}_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
             """),
+        ("FK_CustomerTaxProfiles_Users_TenantId_IrdNumberStoredByUserId", "Users", """
+            INSERT INTO [CustomerTaxProfiles]
+                ([UserId], [TenantId], [TaxResidency], [IrdNumberHeld], [RwtRatePercent], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy],
+                 [IrdNumber], [IrdNumberStoredByUserId], [IrdNumberStoredAt])
+            VALUES (@a_customer, @a_tenant, 0, 1, NULL, @a_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test',
+                    '035901981', @{p}_adviser, SYSDATETIMEOFFSET());
+            """),
         ("FK_InterestRateBands_InterestRateSchedules_TenantId_InterestRateScheduleId", "InterestRateSchedules", """
             INSERT INTO [InterestRateSchedules] ([PublicId], [TenantId], [Currency], [EffectiveFrom], [Created], [CreatedBy])
             VALUES (NEWID(), @{p}_tenant, 'USD', '2026-12-01', SYSDATETIMEOFFSET(), N'test');
@@ -1603,7 +1610,12 @@ public class TenantCompositeKeysSchemaTests
                 ([TenantId], [PricingErrorId], [PricingErrorDayId], [Kind], [FundTaxLineId], [CompensationLineId], [HeldBefore], [Units], [Amount],
                  [CorrectUnits], [CorrectAmount], [UnitsShort], [CashShort], [LossUnits], [Loss])
             VALUES (@a_tenant, @own_perror, @own_pday, 1, @tline, @own_pline, 0, 10, 11.06, 15, 11.06, 5, 0, 5, 5.5);
-            """)
+            """),
+        ("FK_InlandRevenueFiles_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnFundRow() + ManagedFundRow("{p}") + InlandRevenueFileRow(fund: "@{p}_fund")),
+        ("FK_InlandRevenueFiles_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters",
+            OwnFundRow() + OtherFundTaxLineRows() + InlandRevenueFileRow(quarter: "0, @tquarter")),
+        ("FK_InlandRevenueFiles_Users_TenantId_MadeByUserId", "Users", OwnFundRow() + InlandRevenueFileRow(madeBy: "@{p}_adviser"))
     ];
 
     /// <summary>An investor rate notice in <c>@rnotice</c> (script 0111).</summary>
@@ -1611,6 +1623,16 @@ public class TenantCompositeKeysSchemaTests
         INSERT INTO [CustomerInvestorRateNotices] ([PublicId], [TenantId], [UserId], [RatePercent], [NotifiedOn], [RecordedByUserId], [RecordedAt])
         VALUES (NEWID(), {tenant}, {customer}, 28, '2027-11-10', {recordedBy}, SYSDATETIMEOFFSET());
         DECLARE @rnotice int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>The record of an Inland Revenue file (script 0112); <paramref name="quarter"/> is the kind and the quarter.</summary>
+    private static string InlandRevenueFileRow(string fund = "@own_fund", string quarter = "1, NULL", string madeBy = "@a_adviser") => $"""
+        INSERT INTO [InlandRevenueFiles]
+            ([PublicId], [TenantId], [ManagedFundId], [Kind], [FundTaxQuarterId], [TaxYear], [PeriodEnd], [Lines], [InvestorNumbersMissing],
+             [Sha256], [MadeByUserId], [MadeByName], [MadeAt])
+        VALUES (NEWID(), @a_tenant, {fund}, {quarter}, 2028, '2028-03-31', 1, 0, HASHBYTES('SHA2_256', N'file'), {madeBy}, N'Adviser',
+                SYSDATETIMEOFFSET());
 
         """;
 
@@ -3001,7 +3023,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines", "InlandRevenueFiles"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

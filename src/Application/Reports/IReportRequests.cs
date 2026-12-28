@@ -66,22 +66,38 @@ public interface IScheduledReportRequests : IReportRequests
 }
 
 /// <summary>
-/// The batch side of a report (docs/features/report-batches.md R4, §7): a report that has one takes a report batch and a
-/// schedule for every Customer. It reads no store.
+/// The batch side of a report (docs/features/report-batches.md R4, §7): a report that has one takes a report batch, which makes one
+/// execution for each of its Customers.
 /// </summary>
-public interface IBatchReportRequests : IScheduledReportRequests
+public interface IBatchReportRequests : IReportRequests
 {
-    /// <summary>R5: the parameters of a batch by hand; <paramref name="today"/> is the platform's UTC date.</summary>
-    ReportBatchBinding BindBatch(JsonElement parameters, DateOnly today);
+    /// <summary>R31, fund-tax-statements R18: whether the batch reads the choice of a Customer for automatic reports. A report that says no
+    /// is made for each of its Customers, and nobody turns it on or off for one.</summary>
+    bool ReadsChoice { get; }
 
+    /// <summary>R5, R6: binds the parameters of a batch by hand and checks that the batch can be made now. Returns the snapshot the batch
+    /// stores.</summary>
+    Task<string> BindBatchAsync(JsonElement parameters, int tenantId, CancellationToken cancellationToken);
+
+    /// <summary>R7: the Customers of a batch when it starts, in the order they were created.</summary>
+    Task<IReadOnlyList<BatchCustomer>> BatchCustomersAsync(
+        int tenantId, int reportId, string batchSnapshotJson, CancellationToken cancellationToken);
+
+    /// <summary>R8: the snapshot of the execution of one Customer of a batch.</summary>
+    string ExecutionSnapshot(string batchSnapshotJson, Guid customerId);
+}
+
+/// <summary>
+/// The batch side of a report of a period (report-batches R4): its batch names two days, and the report also takes a schedule for every
+/// Customer. The report item says <c>everyCustomer</c> for it. It reads no store to bind a schedule.
+/// </summary>
+public interface IPeriodBatchReportRequests : IBatchReportRequests, IScheduledReportRequests
+{
     /// <summary>R18: the stored parameters of a schedule for every Customer.</summary>
     string BindBatchSchedule(JsonElement parameters);
 
     /// <summary>R21: the snapshot of the batch of a run of a schedule for every Customer on <paramref name="runDay"/>.</summary>
-    ReportBatchBinding BatchRunSnapshot(JsonElement scheduleParameters, DateOnly runDay);
-
-    /// <summary>R8: the snapshot of the execution of one Customer of a batch.</summary>
-    string ExecutionSnapshot(string batchSnapshotJson, Guid customerId);
+    string BatchRunSnapshot(JsonElement scheduleParameters, DateOnly runDay);
 }
 
 /// <summary>A run of a schedule: the parameter snapshot its execution stores, and its <c>asOf</c> if the report has one.</summary>
@@ -114,10 +130,13 @@ public interface IReportRequestsRegistry
     /// <summary>Report-batches R4: the batch side of a report, or null when the report takes no batch.</summary>
     IBatchReportRequests? FindBatch(string code);
 
+    /// <summary>Report-batches R4, R18: the same for a report whose batch is of a period, or null.</summary>
+    IPeriodBatchReportRequests? FindPeriodBatch(string code);
+
     IEventReportRequests? FindEvent(string code);
 
-    /// <summary>Report-batches R31, trade-confirmation R28: a report has a choice per Customer when it takes a batch or
-    /// has an event side that reads the choice (advice-document R8).</summary>
+    /// <summary>Report-batches R31, trade-confirmation R28: a report has a choice per Customer when it has a
+    /// batch side or an event side that reads the choice (advice-document R8, fund-tax-statements R18).</summary>
     bool HasAutomaticChoice(string code);
 }
 
@@ -130,7 +149,10 @@ public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests
 
     public IBatchReportRequests? FindBatch(string code) => Find(code) as IBatchReportRequests;
 
+    public IPeriodBatchReportRequests? FindPeriodBatch(string code) => Find(code) as IPeriodBatchReportRequests;
+
     public IEventReportRequests? FindEvent(string code) => Find(code) as IEventReportRequests;
 
-    public bool HasAutomaticChoice(string code) => FindBatch(code) is not null || FindEvent(code) is { ReadsChoice: true };
+    public bool HasAutomaticChoice(string code) =>
+        FindBatch(code) is { ReadsChoice: true } || FindEvent(code) is { ReadsChoice: true };
 }

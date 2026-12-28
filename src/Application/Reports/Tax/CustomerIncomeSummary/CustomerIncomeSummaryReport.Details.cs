@@ -150,7 +150,7 @@ public static partial class CustomerIncomeSummaryReport
                     $"{Account(item.Item.AccountId)}: The interest of {Time(item.Item.BookedAt)} could not be converted to New Zealand dollars ({StatusLabel(item.Status)}). It is in no total.");
             }
 
-            var notices = Income.Notices.Select(NoticeSentence).ToList();
+            var notices = Income.Notices.Select(NoticeSentence).Concat(FundsNotFinal()).ToList();
             var blocks = new List<IncomeSummaryBlock>();
             if (missing.Count > 0)
             {
@@ -171,6 +171,45 @@ public static partial class CustomerIncomeSummaryReport
 
             return new IncomeSummarySection("7. What to know about these figures", blocks);
         }
+
+        /// <summary>Fund-tax-statements R43, R44: section 8. With no dividend and no interest there is no section 7, so what its figures rest
+        /// on is said here.</summary>
+        private List<IncomeSummarySection> ManagedFunds()
+        {
+            if (!HasFunds)
+            {
+                return [];
+            }
+
+            return
+            [
+                new IncomeSummarySection("8. Income attributed by managed funds",
+                [
+                    new IncomeSummaryTable(
+                        [
+                            "Fund", "Account", "Reference", "Taxable income or loss", "Of which not taxed by the fund", "Tax paid by the fund for you",
+                            "Tax credits the fund used", "Rate at the end of the year"
+                        ],
+                        read.ManagedFundTax.Select(row => (IReadOnlyList<string>)
+                        [
+                            $"{row.Fund.Name} ({row.Symbol})", row.Account.Name, row.Reference, Nzd(row.Summary.AttributedIncome),
+                            Nzd(row.Summary.ZeroRatedIncome),
+                            row.Summary.NetTax < 0m ? $"{Nzd(-row.Summary.NetTax)} credited" : Nzd(row.Summary.NetTax), Nzd(row.Summary.CreditsUsed),
+                            FundTaxText.Rate(row.Summary.RateAtYearEnd)
+                        ]).ToList()),
+                    Text(
+                        "This income is not a dividend and not interest. It is in no total of sections 1 to 5. The Fund Tax Statement of the same tax year shows each quarter, the rate and the credits."),
+                    Text(
+                        $"The tax year of a managed fund runs from 1 April {TaxYear - 1} to 31 March {TaxYear} by UTC date. The rest of this report cuts the tax year by New Zealand time, so the two differ by the first 13 hours of 1 April."),
+                    .. NothingPaid ? FundsNotFinal().Select(Text) : []
+                ])
+            ];
+        }
+
+        /// <summary>Fund-tax-statements R43: a line for each fund whose tax year is not final. The report stays complete.</summary>
+        private IEnumerable<string> FundsNotFinal() =>
+            read.ManagedFundTax.Where(row => !row.Summary.Final).DistinctBy(row => row.Fund.Id).Select(row =>
+                $"{row.Fund.Name}: The tax of this fund is not applied through 31 March {TaxYear} yet. Section 8 shows the quarters applied so far.");
 
         private string NoticeSentence(IncomeNoticeLine line) => line.Notice switch
         {

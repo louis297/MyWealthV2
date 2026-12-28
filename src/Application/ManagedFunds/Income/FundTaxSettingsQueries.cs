@@ -9,7 +9,8 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 namespace MyWealthV2.Application.ManagedFunds.Income;
 
 /// <summary>Fund-income R28, fund-tax R42: the tax settings of a fund. <c>State</c> is <c>InEffect</c> or <c>Pending</c>. The attribution period and
-/// the calculation option are the same for every fund (R4) and are not stored.</summary>
+/// the calculation option are the same for every fund (R4) and are not stored. Fund-tax-statements R7, R48: the IRD number of the fund in
+/// full: every document of a unit holder has it.</summary>
 public sealed record FundTaxSettingsDto(
     Guid Id,
     DateOnly MultiRatePieFrom,
@@ -21,6 +22,7 @@ public sealed record FundTaxSettingsDto(
     FundIncomeWaitDto? WaitingFor,
     UnitPricePersonDto StatedBy,
     DateTimeOffset StatedAt,
+    string? IrdNumber,
     string RowVersion);
 
 /// <summary>Fund-income R21: the day that is not worked out, and the Instruments that nobody has classified for its tax year.</summary>
@@ -54,6 +56,7 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
         return new FundTaxSettingsDto(
             settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(UnitPricingSettingsRules.Today(time)) ? "InEffect" : "Pending",
             "Day", "Quarterly", fund.IncomeThrough, fund.AttributedThrough, await WaitingForAsync(fund, settings, cancellationToken), statedBy, settings.StatedAt,
+            settings.IrdNumber?.Digits,
             Convert.ToBase64String(settings.RowVersion ?? []));
     }
 

@@ -1,6 +1,7 @@
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.ManagedFunds;
+using MyWealthV2.Domain.Tax;
 using NUnit.Framework;
 using Shouldly;
 
@@ -31,6 +32,20 @@ public class FundTaxSettingsTests
         (settings.TenantId, settings.ManagedFundId, settings.MultiRatePieFrom).ShouldBe((DealingFixtures.TenantId, DealingFixtures.FundId, October));
         (settings.StatedByUserId, settings.StatedAt).ShouldBe((Alex, Now));
         settings.PublicId.ShouldNotBe(Guid.Empty);
+    }
+
+    /// <summary>Fund-tax-statements R7: the IRD number is no part of the statement, so it is written in every state.</summary>
+    [Test]
+    public void TheIrdNumberOfTheFund_IsWrittenAndRemoved_AndTheStatementStays()
+    {
+        var settings = Settings();
+        var number = IrdNumber.TryParse("49091850")!;
+
+        settings.SetIrdNumber(number);
+        (settings.IrdNumber, settings.MultiRatePieFrom, settings.StatedByUserId, settings.StatedAt).ShouldBe((number, October, Alex, Now));
+
+        settings.SetIrdNumber(null);
+        settings.IrdNumber.ShouldBeNull();
     }
 
     [Test]

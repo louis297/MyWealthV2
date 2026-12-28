@@ -129,6 +129,8 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxLine> FundTaxLines { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.InlandRevenueFile> InlandRevenueFiles { get; }
+
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes { get; }
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines { get; }

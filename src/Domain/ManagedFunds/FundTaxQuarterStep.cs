@@ -4,5 +4,8 @@ namespace MyWealthV2.Domain.ManagedFunds;
 public enum FundTaxQuarterStep
 {
     Release = 0,
-    RecordPayment = 1
+    RecordPayment = 1,
+
+    /// <summary>Fund-tax-statements R26: the exit notices of a quarter that is applied.</summary>
+    MakeExitNotices = 2
 }

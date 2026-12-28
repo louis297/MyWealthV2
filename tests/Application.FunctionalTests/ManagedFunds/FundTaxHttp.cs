@@ -12,6 +12,9 @@ internal static class FundTaxHttp
 
     public static string LinesPath(Guid fundId, Guid quarterId, string query = "") => QuartersPath(fundId, $"/{quarterId}/lines{query}");
 
+    /// <summary>The tax years of a fund (docs/features/fund-tax-statements.md §8).</summary>
+    public static string YearsPath(Guid fundId, string rest = "") => $"{FundHttp.Path}/{fundId}/tax-years{rest}";
+
     public static Task<HttpResponseMessage> ReleaseAsync(string? token, Guid fundId, Guid quarterId, object body) =>
         TenantHttp.Send(HttpMethod.Post, QuartersPath(fundId, $"/{quarterId}/release"), token, body);
 

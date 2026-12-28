@@ -57,6 +57,7 @@ public class Accounts : IEndpointGroup
         groupBuilder.MapGet(GetAccountPortfolio, "{id}/portfolio").RequireAuthorization(ReadPortfolio);
         groupBuilder.MapGet(GetDepositInstructions, "{id}/deposit-instructions").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAccountFundTaxLines, "{id:guid}/fund-tax-lines").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetAccountFundTaxSummaries, "{id:guid}/fund-tax-summaries").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetInterestAccruals, "{id:guid}/interest-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAdvisoryFeeAccruals, "{id:guid}/advisory-fee-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAccountAdvisoryFeeSchedule, "{id:guid}/advisory-fee-schedule").RequireAuthorization(Policies.AccountsRead);
@@ -324,4 +325,10 @@ public class Accounts : IEndpointGroup
     [EndpointDescription("Returns a paged list of the tax lines of the account in the quarters that are applied, the latest quarter first (fund-tax R41).")]
     public static async Task<Ok<PagedList<AccountFundTaxLineDto>>> GetAccountFundTaxLines(ISender sender, Guid id, int page = 1, int pageSize = 20) =>
         TypedResults.Ok(await sender.Send(new GetAccountFundTaxLinesQuery(id, page, pageSize)));
+
+    [EndpointSummary("List the tax summaries of an account")]
+    [EndpointDescription("Returns a paged list of what managed funds attributed to the account and paid for it, one entry per tax year and fund, the latest year first, in NZD, each with its tax lines. Filter: taxYear (fund-tax-statements R49).")]
+    public static async Task<Ok<PagedList<AccountFundTaxSummaryDto>>> GetAccountFundTaxSummaries(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, string? taxYear = null) =>
+        TypedResults.Ok(await sender.Send(new GetAccountFundTaxSummariesQuery(id, page, pageSize, taxYear)));
 }

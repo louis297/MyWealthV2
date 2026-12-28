@@ -28,10 +28,38 @@ public static class CustomerTaxYearParameters
     /// </summary>
     public static CustomerTaxYearBinding Bind(JsonElement parameters, DateOnly today)
     {
-        Input input;
+        var input = Read(parameters);
+        if (input.CustomerId is not { } customerId || customerId == Guid.Empty)
+            throw Failure("customerId", "customerId is required.");
+
+        var taxYear = Checked(input.TaxYear, today);
+        return new CustomerTaxYearBinding(customerId, taxYear, Snapshot(customerId, taxYear));
+    }
+
+    /// <summary>Fund-tax-statements R18: the parameters <c>{ taxYear }</c> of a batch of such a report, with the same checks.</summary>
+    public static TaxYearBatchBinding BindBatch(JsonElement parameters, DateOnly today)
+    {
+        var input = Read(parameters);
+        if (input.CustomerId is not null)
+            throw Failure("customerId", ReportBatchParameters.BatchCustomerMessage);
+
+        var taxYear = Checked(input.TaxYear, today);
+        return new TaxYearBatchBinding(taxYear, JsonSerializer.Serialize(new BatchSnapshotRow(taxYear), Options));
+    }
+
+    /// <summary>The snapshot of the execution of a request for one Customer, and of one Customer of a batch.</summary>
+    public static string Snapshot(Guid customerId, int taxYear) => JsonSerializer.Serialize(new SnapshotRow(customerId, taxYear), Options);
+
+    /// <summary>The tax year of the snapshot of a batch.</summary>
+    public static int TaxYearOfBatch(string batchSnapshotJson) =>
+        JsonSerializer.Deserialize<BatchSnapshotRow>(batchSnapshotJson, Options)?.TaxYear
+        ?? throw new InvalidOperationException("The snapshot of a batch is empty.");
+
+    private static Input Read(JsonElement parameters)
+    {
         try
         {
-            input = parameters.Deserialize<Input>(Options) ?? throw Invalid();
+            return parameters.Deserialize<Input>(Options) ?? throw Invalid();
         }
         catch (JsonException exception) when (exception.Message.Contains("could not be mapped", StringComparison.OrdinalIgnoreCase))
         {
@@ -41,11 +69,11 @@ public static class CustomerTaxYearParameters
         {
             throw Invalid();
         }
+    }
 
-        if (input.CustomerId is null || input.CustomerId == Guid.Empty)
-            throw Failure("customerId", "customerId is required.");
-
-        if (input.TaxYear is not { } taxYear)
+    private static int Checked(int? value, DateOnly today)
+    {
+        if (value is not { } taxYear)
             throw Failure("taxYear", "taxYear is required.");
 
         if (taxYear < TaxYear.FirstReadable)
@@ -54,8 +82,7 @@ public static class CustomerTaxYearParameters
         if (!TaxYear.IsReadable(taxYear, today))
             throw Failure("taxYear", $"Tax year {taxYear} can be reported from 2 April {taxYear}.");
 
-        var snapshot = JsonSerializer.Serialize(new Snapshot(input.CustomerId.Value, taxYear), Options);
-        return new CustomerTaxYearBinding(input.CustomerId.Value, taxYear, snapshot);
+        return taxYear;
     }
 
     /// <summary>
@@ -77,7 +104,9 @@ public static class CustomerTaxYearParameters
 
     private static ValidationException Failure(string key, string message) => new([new ValidationFailure(key, message)]);
 
-    private sealed record Snapshot(Guid CustomerId, int TaxYear);
+    private sealed record SnapshotRow(Guid CustomerId, int TaxYear);
+
+    private sealed record BatchSnapshotRow(int TaxYear);
 
     private sealed class Input
     {
@@ -88,3 +117,6 @@ public static class CustomerTaxYearParameters
 }
 
 public sealed record CustomerTaxYearBinding(Guid CustomerId, int TaxYear, string SnapshotJson);
+
+/// <summary>The bound tax year of a batch and the snapshot the batch stores.</summary>
+public sealed record TaxYearBatchBinding(int TaxYear, string SnapshotJson);

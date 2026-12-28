@@ -93,7 +93,7 @@ public class DevelopmentSeedSecondFirmTests : TestBase
             json.RootElement.EnumerateArray()
                 .Select(item => item.GetProperty("code").GetString())
                 .OrderBy(code => code)
-                .ShouldBe(["adviser-balances", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation"]);
+                .ShouldBe(["adviser-balances", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation"]);
         }
 
         var worth = await AccountHttp.Send(HttpMethod.Get, "/net-worth", adviser.AccessToken);

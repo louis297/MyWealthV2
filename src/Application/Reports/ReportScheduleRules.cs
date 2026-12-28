@@ -131,9 +131,9 @@ public static class ReportScheduleRules
 
     /// <summary>
     /// Report-batches R18, R19: a schedule for every Customer takes <c>reports.tenant.create</c> as well as the policy of
-    /// the report's scope, so an Adviser gets 403; its report must have a batch side, or 404.
+    /// the report's scope, so an Adviser gets 403; its report must have the batch side of a period, or 404.
     /// </summary>
-    public static IBatchReportRequests EnsureEveryCustomer(ScheduledReport scheduled, IReportRequestsRegistry registry)
+    public static IPeriodBatchReportRequests EnsureEveryCustomer(ScheduledReport scheduled, IReportRequestsRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(scheduled);
         ArgumentNullException.ThrowIfNull(registry);
@@ -142,7 +142,7 @@ public static class ReportScheduleRules
             throw new ForbiddenAccessException();
         }
 
-        return registry.FindBatch(scheduled.Report.Code) ?? throw new NotFoundException("Report", scheduled.Report.PublicId);
+        return registry.FindPeriodBatch(scheduled.Report.Code) ?? throw new NotFoundException("Report", scheduled.Report.PublicId);
     }
 
     public static bool IsStandardCron(string cron)

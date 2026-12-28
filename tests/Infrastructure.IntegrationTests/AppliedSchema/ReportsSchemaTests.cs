@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsSixteenReportsAndNoTenantGrants()
+    public async Task Apply_SeedsNineteenReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -50,6 +50,22 @@ public class ReportsSchemaTests
                 "customer-fif",
                 "FIF Report",
                 "Foreign investment fund (FIF) figures of one customer for one New Zealand tax year: the threshold test, and FIF income under the fair dividend rate and the comparative value methods.",
+                "Customer",
+                """["manual"]""",
+                true),
+            (
+                Guid.Parse("31083fa9-e73d-4366-bdb1-1bf4709e8575"),
+                "customer-fund-exit-notice",
+                "Fund Exit Notice",
+                "A notice to a Customer who left a managed fund of the firm of the income of the quarter that the fund did not tax.",
+                "Customer",
+                """["event"]""",
+                true),
+            (
+                Guid.Parse("431c6a98-275f-4e9a-960e-dafd251fc316"),
+                "customer-fund-tax-statement",
+                "Fund Tax Statement",
+                "The income that the firm's managed funds attributed to one Customer in one tax year, with the rate, the tax paid for them and the credits.",
                 "Customer",
                 """["manual"]""",
                 true),
@@ -132,6 +148,14 @@ public class ReportsSchemaTests
                 "How the funds under management of the firm moved over a period: the value at the start and the end, what customers paid in and took out, the advisory fees and the investment result, per currency and per adviser, with the largest payments and a chart.",
                 "Tenant",
                 """["manual","scheduled"]""",
+                true),
+            (
+                Guid.Parse("51870a5a-dcb7-4361-aa6b-96f56bca8c9b"),
+                "fund-tax-return-report",
+                "Fund Tax Return Report",
+                "The tax of one managed fund of the firm for one tax year: the figures of each quarter and of the year, as the firm returns them to Inland Revenue.",
+                "Tenant",
+                """["manual"]""",
                 true),
             (
                 Guid.Parse("259619e7-bf90-40ae-be83-931f0a9a27fb"),

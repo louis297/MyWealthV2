@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Tax;
+
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
@@ -32,6 +34,10 @@ public class FundTaxSettings : BaseAuditableEntity
     public int StatedByUserId { get; private set; }
 
     public DateTimeOffset StatedAt { get; private set; }
+
+    /// <summary>Fund-tax-statements R7: the number Inland Revenue gave the fund, when a person stored it. It is no part of the
+    /// statement.</summary>
+    public IrdNumber? IrdNumber { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -69,6 +75,10 @@ public class FundTaxSettings : BaseAuditableEntity
             throw new FundTaxSettingsInEffectException();
         }
     }
+
+    /// <summary>Fund-tax-statements R7: writes the IRD number of the fund, or takes it away. Allowed in every state: the number is no part
+    /// of what the settings state, so the day and who stated it stay.</summary>
+    public void SetIrdNumber(IrdNumber? number) => IrdNumber = number;
 
     /// <summary>R5: the refusal of a day for <paramref name="fund"/>, or none.</summary>
     public static string? Refusal(ManagedFund fund, DateOnly multiRatePieFrom, DateOnly today)

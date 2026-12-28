@@ -134,13 +134,13 @@ internal static class FundTaxLineReader
             TransactionId = (Guid?)transaction!.PublicId
         };
 
-    public static FundTaxLineDto Item(FundTaxLineRow row)
+    public static FundTaxLineDto Item(FundTaxLineRow row, FundTaxLineDocumentsDto documents)
     {
         var line = row.Line;
         return new FundTaxLineDto(
             line.PublicId, row.Account.PublicId, row.Account.Name, row.Customer.PublicId, row.Customer.Name, line.AttributedAmount, line.RatePercent,
             line.RateBasis.ToString(), row.NoticeId, line.Tax, line.ForeignTaxCredits, line.ForeignTaxCreditsBroughtForward, line.ForeignTaxCreditsUsed,
             line.ForeignTaxCreditsCarriedForward, line.ForeignTaxCreditsForfeited, line.ImputationCredits, line.ImputationCreditsUsed, line.NetTax,
-            line.Outcome?.ToString(), line.AppliedRatePercent, line.Price, line.HeldBefore, line.Units, line.Amount, row.TransactionId, line.AppliedAt);
+            line.Outcome?.ToString(), line.AppliedRatePercent, line.Price, line.HeldBefore, line.Units, line.Amount, row.TransactionId, line.AppliedAt, documents);
     }
 }

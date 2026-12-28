@@ -83,6 +83,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(StateFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPut(ChangeFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapDelete(DeleteFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPut(SetFundIrdNumber, "{id}/tax-settings/ird-number").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundIncomes, "{id}/income").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundIncomeByDate, "{id}/income/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributions, "{id}/attributions").RequireAuthorization(Policies.ManagedFundsRead);
@@ -92,8 +93,15 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxQuarters, "{id}/tax-quarters").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxQuarterById, "{id}/tax-quarters/{quarterId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxLines, "{id}/tax-quarters/{quarterId}/lines").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxQuarterReturn, "{id}/tax-quarters/{quarterId}/return").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxYears, "{id}/tax-years").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(RecordFundTaxPayment, "{id}/tax-quarters/{quarterId}/record-payment").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(MakeFundExitNotices, "{id}/tax-quarters/{quarterId}/exit-notices").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrorById, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsRead);
@@ -570,6 +578,15 @@ public class ManagedFunds : IEndpointGroup
         return TypedResults.NoContent();
     }
 
+    [EndpointSummary("Set the IRD number of a managed fund")]
+    [EndpointDescription("Writes the number on the tax settings of the fund, pending or in effect, or removes it with null. It must pass the check digit. TenantAdmin only (fund-tax-statements R7).")]
+    public static async Task<NoContent> SetFundIrdNumber(ISender sender, Guid id, SetFundIrdNumberCommand command)
+    {
+        command.FundId = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
     [EndpointSummary("Delete the pending tax settings of a managed fund")]
     [EndpointDescription("Deletes the settings of a day that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]
     public static async Task<NoContent> DeleteFundTaxSettings(ISender sender, Guid id, Guid? tenantId = null)
@@ -623,7 +640,7 @@ public class ManagedFunds : IEndpointGroup
         TypedResults.Ok(await sender.Send(new GetFundAttributionLinesQuery(id, date, page, pageSize, accountId, tenantId)));
 
     [EndpointSummary("List the unit holders of a managed fund for tax")]
-    [EndpointDescription("Returns a paged list of the accounts that hold units, by customer and account, with the rate a quarter would use now and whether an IRD number is overdue. Filters: basis (comma-separated) and irdNumberOverdue (fund-tax R38).")]
+    [EndpointDescription("Returns a paged list of the accounts that hold units, by customer and account, with the rate a quarter would use now, whether an IRD number is overdue, whether the customer told the firm their rate in this tax year, and whether their IRD number is stored. Filters: basis (comma-separated), irdNumberOverdue, rateNotifiedInTaxYear, irdNumberHeld and irdNumberStored (fund-tax R38, fund-tax-statements R45).")]
     public static async Task<Ok<PagedList<UnitHolderTaxDetailsDto>>> GetUnitHolderTaxDetails(
         ISender sender,
         Guid id,
@@ -631,8 +648,12 @@ public class ManagedFunds : IEndpointGroup
         int pageSize = 20,
         string? basis = null,
         string? irdNumberOverdue = null,
+        string? rateNotifiedInTaxYear = null,
+        string? irdNumberHeld = null,
+        string? irdNumberStored = null,
         Guid? tenantId = null) =>
-        TypedResults.Ok(await sender.Send(new GetUnitHolderTaxDetailsQuery(id, page, pageSize, basis, irdNumberOverdue, tenantId)));
+        TypedResults.Ok(await sender.Send(new GetUnitHolderTaxDetailsQuery(
+            id, page, pageSize, basis, irdNumberOverdue, rateNotifiedInTaxYear, irdNumberHeld, irdNumberStored, tenantId)));
 
     [EndpointSummary("List the tax quarters of a managed fund")]
     [EndpointDescription("Returns a paged list of the fund tax quarters, the latest first: the tax of the unit holders for each quarter, in NZD. Filters: status (comma-separated), taxYear, and open for those that are not applied or whose payment is due (fund-tax R40).")]
@@ -659,6 +680,52 @@ public class ManagedFunds : IEndpointGroup
         Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundTaxLinesQuery(id, quarterId, page, pageSize, accountId, outcome, basis, tenantId)));
 
+    [EndpointSummary("Get the return figures of a tax quarter")]
+    [EndpointDescription("Returns the figures of a quarter that is applied under the names of Inland Revenue's periodic return, in NZD. 404 until the quarter is applied (fund-tax-statements R27, R46).")]
+    public static async Task<Ok<FundTaxQuarterReturnDto>> GetFundTaxQuarterReturn(ISender sender, Guid id, Guid quarterId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxQuarterReturnQuery(id, quarterId, tenantId)));
+
+    [EndpointSummary("List the tax years of a managed fund")]
+    [EndpointDescription("Returns a paged list of the tax years in which the fund has a tax quarter, the latest first, with the figures of the quarters that are applied, in NZD (fund-tax-statements R47).")]
+    public static async Task<Ok<PagedList<FundTaxYearSummaryDto>>> GetFundTaxYears(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxYearsQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("Get a tax year of a managed fund")]
+    [EndpointDescription("Returns the sums over the unit holders of the fund for a tax year, under the names of Inland Revenue's annual reconciliation, in NZD. Until its last quarter is applied they are those of the year so far (fund-tax-statements R30, R47).")]
+    public static async Task<Ok<FundTaxYearDto>> GetFundTaxYear(ISender sender, Guid id, string taxYear, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxYearQuery(id, taxYear, tenantId)));
+
+    [EndpointSummary("List the unit holders of a tax year")]
+    [EndpointDescription("Returns a paged list of the tax of each unit holder for the tax year, by customer and account, with the holder as a certificate names them; the IRD number is masked. Filters: accountId, and missing for those who lack one of IrdNumber, Address and DateOfBirth (comma-separated) (fund-tax-statements R12, R47).")]
+    public static async Task<Ok<PagedList<FundTaxYearUnitHolderDto>>> GetFundTaxYearUnitHolders(
+        ISender sender,
+        Guid id,
+        string taxYear,
+        int page = 1,
+        int pageSize = 20,
+        Guid? accountId = null,
+        string? missing = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxYearUnitHoldersQuery(id, taxYear, page, pageSize, accountId, missing, tenantId)));
+
+    [EndpointSummary("Make a file for Inland Revenue")]
+    [EndpointDescription("Returns the return of an applied quarter, or the annual reconciliation or the investor certificates of a final tax year, as a file in Inland Revenue's layout, and records that it was made. The certificates name the unit holders with their IRD numbers. The platform files nothing. TenantAdmin only (fund-tax-statements R33 to R39).")]
+    public static async Task<IResult> MakeInlandRevenueFile(ISender sender, HttpResponse response, Guid id, MakeInlandRevenueFileCommand command)
+    {
+        command.FundId = id;
+        var file = await sender.Send(command);
+        response.Headers.CacheControl = "no-store";
+        response.Headers.XContentTypeOptions = "nosniff";
+        return Results.File(file.Content, file.ContentType, file.FileName);
+    }
+
+    [EndpointSummary("List the files made for Inland Revenue")]
+    [EndpointDescription("Returns a paged list of the files that were made of the fund, the newest first: what each held, its hash, who made it and when. It does not say that a file was filed. Filters: kind (comma-separated) and taxYear (fund-tax-statements R39).")]
+    public static async Task<Ok<PagedList<InlandRevenueFileDto>>> GetInlandRevenueFiles(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, string? kind = null, string? taxYear = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetInlandRevenueFilesQuery(id, page, pageSize, kind, taxYear, tenantId)));
+
     [EndpointSummary("Release a held tax quarter")]
     [EndpointDescription("Has a quarter with a day that is not complete applied as it was worked out, with a reason. The next run applies it. TenantAdmin only (fund-tax R18).")]
     public static async Task<NoContent> ReleaseFundTaxQuarter(ISender sender, Guid id, Guid quarterId, ReleaseFundTaxQuarterCommand command)
@@ -676,6 +743,14 @@ public class ManagedFunds : IEndpointGroup
         command.FundId = id;
         command.QuarterId = quarterId;
         await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Make the exit notices of a tax quarter")]
+    [EndpointDescription("Has a Fund Exit Notice made for each unit holder who had left when the tax of the quarter was applied and who has none: for a quarter that was applied before the notices existed or while the report was not granted. TenantAdmin only (fund-tax-statements R26).")]
+    public static async Task<NoContent> MakeFundExitNotices(ISender sender, Guid id, Guid quarterId)
+    {
+        await sender.Send(new MakeFundExitNoticesOfQuarterCommand(id, quarterId));
         return TypedResults.NoContent();
     }
 

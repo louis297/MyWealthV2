@@ -11,8 +11,11 @@ using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Application.Reports.CustomerTransactions;
 using MyWealthV2.Application.Reports.FeeIncome;
+using MyWealthV2.Application.Reports.FundExitNotice;
 using MyWealthV2.Application.Reports.FundPricingError;
 using MyWealthV2.Application.Reports.FundsUnderManagement;
+using MyWealthV2.Application.Reports.FundTaxReturn;
+using MyWealthV2.Application.Reports.FundTaxStatement;
 using MyWealthV2.Application.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
 
@@ -57,6 +60,18 @@ public static class ReportServices
         services.AddScoped<IReportGenerator, CustomerStatementReportGenerator>();
         services.AddScoped<CustomerStatementSourceReader>();
 
+        services.AddScoped<IReportRequests, FundExitNoticeReportRequests>();
+        services.AddScoped<IReportGenerator, FundExitNoticeReportGenerator>();
+        services.AddScoped<FundExitNoticeSourceReader>();
+
+        services.AddScoped<IReportRequests, FundTaxReturnReportRequests>();
+        services.AddScoped<IReportGenerator, FundTaxReturnReportGenerator>();
+        services.AddScoped<FundTaxReturnSourceReader>();
+
+        services.AddScoped<IReportRequests, FundTaxStatementReportRequests>();
+        services.AddScoped<IReportGenerator, FundTaxStatementReportGenerator>();
+        services.AddScoped<FundTaxStatementSourceReader>();
+
         services.AddScoped<IReportRequests, CustomerTradeConfirmationReportRequests>();
         services.AddScoped<IReportGenerator, CustomerTradeConfirmationReportGenerator>();
         services.AddScoped<TradeConfirmationSourceReader>();
@@ -86,6 +101,7 @@ public static class ReportServices
         services.AddScoped<ReportJob>();
         services.AddScoped<ReportEventExecutions>();
         services.AddScoped<BatchCustomers>();
+        services.AddScoped<PeriodBatches>();
         services.AddScoped<ReportBatchRunner>();
         return services;
     }

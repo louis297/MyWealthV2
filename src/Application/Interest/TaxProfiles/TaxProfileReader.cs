@@ -38,16 +38,18 @@ internal static class TaxProfileReader
         var profile = await db.CustomerTaxProfiles.AsNoTracking()
             .SingleOrDefaultAsync(row => row.UserId == customerId, cancellationToken);
         TaxProfileUpdatedByDto? updatedBy = null;
+        TaxProfileUpdatedByDto? storedBy = null;
         if (profile is not null && withUpdatedBy)
         {
-            updatedBy = await db.Users.AsNoTracking().IgnoreQueryFilters()
-                .Where(user => user.Id == profile.UpdatedByUserId)
-                .Select(user => new TaxProfileUpdatedByDto(user.PublicId, user.Name))
-                .SingleOrDefaultAsync(cancellationToken);
+            var people = await db.Users.AsNoTracking().IgnoreQueryFilters()
+                .Where(user => user.Id == profile.UpdatedByUserId || user.Id == profile.IrdNumberStoredByUserId)
+                .ToDictionaryAsync(user => user.Id, user => new TaxProfileUpdatedByDto(user.PublicId, user.Name), cancellationToken);
+            updatedBy = people.GetValueOrDefault(profile.UpdatedByUserId);
+            storedBy = profile.IrdNumberStoredByUserId is { } id ? people.GetValueOrDefault(id) : null;
         }
 
         // Fund-tax R37: the notices hang on the Customer, also while no profile is saved.
         var notices = await db.InvestorRateNotices.AsNoTracking().Where(row => row.UserId == customerId).ToListAsync(cancellationToken);
-        return TaxProfileDto.From(profile, updatedBy, await HolderKinds.OfAsync(db, customerId, cancellationToken), notices, today);
+        return TaxProfileDto.From(profile, updatedBy, storedBy, await HolderKinds.OfAsync(db, customerId, cancellationToken), notices, today);
     }
 }
