@@ -116,6 +116,18 @@ public class CustomerTaxProfile : BaseAuditableEntity
         return irdNumberHeld ? null : "A rate can be chosen only when the IRD number is held.";
     }
 
+    /// <summary>Fund-tax-statements R5: stores the IRD number. <c>false</c> when it is the number that is stored.</summary>
+    public bool StoreIrdNumber(IrdNumber number, int byUserId, DateTimeOffset now) => default;
+
+    /// <summary>Fund-tax-statements R5: takes the stored number away. <c>false</c> when none is stored.</summary>
+    public bool RemoveIrdNumber() => default;
+
+    /// <summary>Fund-tax-statements R4, R5: why no number can be stored on this profile, or <c>null</c> when one can.</summary>
+    public string? RefusalOfIrdNumber() => default;
+
+    /// <summary>Fund-tax-statements R5: why <paramref name="irdNumberHeld"/> cannot be saved, or <c>null</c> when it can.</summary>
+    public string? RefusalOfHeld(bool irdNumberHeld) => default;
+
     /// <summary>Fund-tax R5: why no investor rate notice can be recorded with this profile, or <c>null</c> when one can.</summary>
     public string? RefusalOfInvestorRate()
     {
