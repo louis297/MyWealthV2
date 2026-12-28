@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
@@ -61,6 +62,8 @@ internal static class ManagedFundReader
             OpenFundChargePayments = (await FundChargePaymentReader.OpenCountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id),
             MultiRatePieFrom = await FundTaxSettingsReader.PieDayAsync(db, fund.Id, cancellationToken),
             IncomeThrough = fund.IncomeThrough,
+            AttributedThrough = fund.AttributedThrough,
+            OpenFundTaxQuarters = (await FundTaxQuarterReader.OpenCountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id),
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
@@ -78,7 +81,7 @@ internal static class ManagedFundReader
 
     public static ManagedFundDto Item(
         ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit, ManagedFundFeeDto? fee,
-        int openFundChargePayments, DateOnly? multiRatePieFrom) => new()
+        int openFundChargePayments, DateOnly? multiRatePieFrom, int openFundTaxQuarters) => new()
     {
         Id = fund.PublicId,
         TenantId = tenantPublicId,
@@ -95,6 +98,8 @@ internal static class ManagedFundReader
         OpenFundChargePayments = openFundChargePayments,
         MultiRatePieFrom = multiRatePieFrom,
         IncomeThrough = fund.IncomeThrough,
+        AttributedThrough = fund.AttributedThrough,
+        OpenFundTaxQuarters = openFundTaxQuarters,
         Accounts = [.. accounts],
         RowVersion = Convert.ToBase64String(fund.RowVersion ?? [])
     };

@@ -77,7 +77,7 @@ public sealed record FundTaxPaymentDto(
 
 /// <summary>Fund-tax R40, §8.1: the tax of one Account for a quarter. The fields from <c>Outcome</c> on are <c>null</c> until the
 /// quarter is applied.</summary>
-public sealed record FundTaxLineDto(
+public record FundTaxLineDto(
     Guid Id,
     Guid AccountId,
     string AccountName,

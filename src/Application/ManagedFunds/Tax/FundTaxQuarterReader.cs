@@ -15,6 +15,15 @@ internal static class FundTaxQuarterReader
     public static readonly Expression<Func<FundTaxQuarter, bool>> IsOpen =
         quarter => quarter.Status != FundTaxQuarterStatus.Applied || quarter.PaymentStatus == FundTaxPaymentStatus.Due;
 
+    /// <summary>R42: how many quarters of each fund are open.</summary>
+    public static async Task<IReadOnlyDictionary<int, int>> OpenCountsAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> fundIds, CancellationToken cancellationToken) =>
+        await db.FundTaxQuarters.AsNoTracking()
+            .Where(row => fundIds.Contains(row.ManagedFundId)).Where(IsOpen)
+            .GroupBy(row => row.ManagedFundId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Key, row => row.Count, cancellationToken);
+
     public static IQueryable<FundTaxQuarter> Of(IApplicationDbContext db, ManagedFund fund) =>
         db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id);

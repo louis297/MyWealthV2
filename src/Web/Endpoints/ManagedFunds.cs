@@ -88,6 +88,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundAttributions, "{id}/attributions").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributionByDate, "{id}/attributions/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributionLines, "{id}/attributions/{date}/lines").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetUnitHolderTaxDetails, "{id}/unit-holder-tax-details").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxQuarters, "{id}/tax-quarters").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxQuarterById, "{id}/tax-quarters/{quarterId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxLines, "{id}/tax-quarters/{quarterId}/lines").RequireAuthorization(Policies.ManagedFundsRead);
@@ -620,6 +621,18 @@ public class ManagedFunds : IEndpointGroup
     public static async Task<Ok<PagedList<FundAttributionLineDto>>> GetFundAttributionLines(
         ISender sender, Guid id, string date, int page = 1, int pageSize = 20, Guid? accountId = null, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundAttributionLinesQuery(id, date, page, pageSize, accountId, tenantId)));
+
+    [EndpointSummary("List the unit holders of a managed fund for tax")]
+    [EndpointDescription("Returns a paged list of the accounts that hold units, by customer and account, with the rate a quarter would use now and whether an IRD number is overdue. Filters: basis (comma-separated) and irdNumberOverdue (fund-tax R38).")]
+    public static async Task<Ok<PagedList<UnitHolderTaxDetailsDto>>> GetUnitHolderTaxDetails(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? basis = null,
+        string? irdNumberOverdue = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetUnitHolderTaxDetailsQuery(id, page, pageSize, basis, irdNumberOverdue, tenantId)));
 
     [EndpointSummary("List the tax quarters of a managed fund")]
     [EndpointDescription("Returns a paged list of the fund tax quarters, the latest first: the tax of the unit holders for each quarter, in NZD. Filters: status (comma-separated), taxYear, and open for those that are not applied or whose payment is due (fund-tax R40).")]

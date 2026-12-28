@@ -24,6 +24,9 @@ public sealed record FundTaxDecision(FundTaxLineOutcome Outcome, decimal Applied
 /// Reads no clock and no store.</summary>
 public static class FundTaxRules
 {
+    /// <summary>R8: six weeks.</summary>
+    private const int DaysForTheIrdNumber = 42;
+
     /// <summary>R11: a share of a day is kept to 8 decimals.</summary>
     public const int ShareDecimals = 8;
 
@@ -134,8 +137,12 @@ public static class FundTaxRules
     private static DateOnly EndOfMonthAfter(DateOnly to, int months) => to.AddDays(1).AddMonths(months).AddDays(-1);
 
     /// <summary>R8: the last day for the IRD number of who became a unit holder on <paramref name="becameHolderOn"/>.</summary>
-    public static DateOnly IrdNumberDueBy(DateOnly becameHolderOn) => default;
+    public static DateOnly IrdNumberDueBy(DateOnly becameHolderOn) => becameHolderOn.AddDays(DaysForTheIrdNumber);
 
     /// <summary>R8: whether a New Zealand resident has not given their IRD number, and the day for it has passed.</summary>
-    public static bool IsIrdNumberOverdue(CustomerTaxProfile profile, DateOnly becameHolderOn, DateOnly today) => default;
+    public static bool IsIrdNumberOverdue(CustomerTaxProfile profile, DateOnly becameHolderOn, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return profile is { TaxResidency: TaxResidency.NewZealand, IrdNumberHeld: false } && today > IrdNumberDueBy(becameHolderOn);
+    }
 }
