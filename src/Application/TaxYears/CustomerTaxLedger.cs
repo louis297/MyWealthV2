@@ -1,6 +1,7 @@
 using System.Data;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
@@ -20,7 +21,12 @@ public interface ICustomerTaxLedger
 public sealed record CustomerTaxLedgerRead(
     CustomerTaxYear Year,
     IReadOnlyDictionary<int, Guid> AccountIds,
-    IReadOnlyDictionary<int, ValuedInstrument> Instruments);
+    IReadOnlyDictionary<int, ValuedInstrument> Instruments)
+{
+    /// <summary>Fund-tax-statements R42: the tax summaries of the Customer in the managed funds of the firm, by the name of the fund, then
+    /// that of the Account. In no figure of <see cref="Year"/>.</summary>
+    public IReadOnlyList<UnitHolderTaxSummaryRow> ManagedFundTax { get; init; } = [];
+}
 
 /// <summary>
 /// Tax-year-events §7: the Customer's Accounts, the facts of R6, <see cref="TaxLedger.Build"/>, the <c>Interest</c> of the

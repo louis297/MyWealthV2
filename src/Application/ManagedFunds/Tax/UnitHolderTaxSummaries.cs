@@ -5,7 +5,7 @@ using MyWealthV2.Domain.ManagedFunds;
 namespace MyWealthV2.Application.ManagedFunds.Tax;
 
 /// <summary>A tax summary with its fund, its Account and its Customer.</summary>
-internal sealed record UnitHolderTaxSummaryRow(UnitHolderTaxSummary Summary, ManagedFund Fund, string Symbol, Account Account, User Customer)
+public sealed record UnitHolderTaxSummaryRow(UnitHolderTaxSummary Summary, ManagedFund Fund, string Symbol, Account Account, User Customer)
 {
     /// <summary>R11: what names the summary to the Customer and to Inland Revenue.</summary>
     public string Reference => CertificateReference.Of(Account.DepositReference!, Summary.TaxYear);
