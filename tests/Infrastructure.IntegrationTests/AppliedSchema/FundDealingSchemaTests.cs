@@ -211,7 +211,7 @@ public class FundDealingSchemaTests
     public async Task ARegisterLine_SaysWhyItWasWritten()
     {
         (await RunAsync($"{Lined()} SELECT COUNT(*) FROM [UnitRegisterLines] WHERE [DealingInstructionId] = @instruction;")).ShouldBe(1);
-        await ShouldViolate($"""{World()}{Instruction()}{RegisterLine(reason: "3")}""", 547, "CK_UnitRegisterLines_Reason");
+        await ShouldViolate($"""{World()}{Instruction()}{RegisterLine(reason: "5")}""", 547, "CK_UnitRegisterLines_Reason");
         await ShouldViolate($"""{World()}{Instruction()}{RegisterLine(instruction: "NULL")}""", 547, "CK_UnitRegisterLines_Instruction");
         await ShouldViolate($"""{World()}{Instruction()}{RegisterLine(reason: "1", instruction: "NULL")}""", 547, "CK_UnitRegisterLines_Instruction");
         await ShouldViolate(

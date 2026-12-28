@@ -80,6 +80,18 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-income R21, R26: the managed funds whose income stopped at an Instrument that nobody has classified.</summary>
     public int FundsIncomeWaiting { get; private set; }
 
+    /// <summary>Fund-tax R26: the days of income that the run attributed to unit holders.</summary>
+    public int FundAttributionDays { get; private set; }
+
+    /// <summary>Fund-tax R26: the fund tax quarters that the run worked out.</summary>
+    public int FundTaxQuartersWorkedOut { get; private set; }
+
+    /// <summary>Of those, the ones that are held (fund-tax R18).</summary>
+    public int FundTaxQuartersHeld { get; private set; }
+
+    /// <summary>Fund-tax R26: the unit holder tax lines that the run applied.</summary>
+    public int FundTaxLinesApplied { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,

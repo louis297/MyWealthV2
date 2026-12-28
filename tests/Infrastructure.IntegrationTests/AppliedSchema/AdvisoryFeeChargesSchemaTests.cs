@@ -150,7 +150,7 @@ public class AdvisoryFeeChargesSchemaTests
 
     [TestCase(22, 12, "NEWID()", "CK_Transactions_Type")]
     [TestCase(18, 12, "NULL", "CK_Transactions_SourcePublicId")]
-    [TestCase(18, 18, "NEWID()", "CK_Transactions_SourceKind")]
+    [TestCase(18, 20, "NEWID()", "CK_Transactions_SourceKind")]
     public async Task ATransactionOutsideTheWidenedChecks_Violates(int type, int sourceKind, string sourcePublicId, string constraint)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""

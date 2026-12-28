@@ -102,7 +102,7 @@ public class BankStatementLinesSchemaTests
     }
 
     [Test]
-    public async Task Transaction_SourceKind3_NeedsASourcePublicId_AndKind18IsRejected()
+    public async Task Transaction_SourceKind3_NeedsASourcePublicId_AndKind20IsRejected()
     {
         (await RunAsync($"""
             {World()}

@@ -20,7 +20,13 @@ public class PricingErrorDeal
 
     public PricingErrorDay Day { get; private set; } = null!;
 
-    public int DealingInstructionId { get; private set; }
+    public PricingErrorDealKind Kind { get; private set; }
+
+    /// <summary>The instruction of a deal of the kind <see cref="PricingErrorDealKind.Instruction"/>.</summary>
+    public int? DealingInstructionId { get; private set; }
+
+    /// <summary>Fund-tax R33: the tax line of a deal of the two other kinds.</summary>
+    public int? FundTaxLineId { get; private set; }
 
     public int CompensationLineId { get; private set; }
 

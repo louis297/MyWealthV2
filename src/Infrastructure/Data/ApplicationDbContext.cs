@@ -169,6 +169,20 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxSettings> FundTaxSettings =>
         Set<MyWealthV2.Domain.ManagedFunds.FundTaxSettings>();
 
+    public DbSet<InvestorRateNotice> InvestorRateNotices => Set<InvestorRateNotice>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundAttribution> FundAttributions =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundAttribution>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundAttributionLine> FundAttributionLines =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundAttributionLine>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxQuarter> FundTaxQuarters =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundTaxQuarter>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxLine> FundTaxLines =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundTaxLine>();
+
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes => Set<MyWealthV2.Domain.ManagedFunds.FundIncome>();
 
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines =>

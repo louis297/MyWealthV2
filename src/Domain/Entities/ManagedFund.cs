@@ -75,6 +75,10 @@ public class ManagedFund : BaseAuditableEntity
     /// (fund-income R9).</summary>
     public DateOnly? IncomeThrough { get; private set; }
 
+    /// <summary>Fund-tax R9: the last day whose income is attributed to the unit holders; <c>null</c> before the first, and never
+    /// after <see cref="IncomeThrough"/>.</summary>
+    public DateOnly? AttributedThrough { get; private set; }
+
     /// <summary>Fund-units R3: the units of the fund are set up.</summary>
     public bool HasUnit => LaunchPrice is not null;
 

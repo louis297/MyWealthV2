@@ -126,6 +126,9 @@ public class FundValuationLine
     /// <summary>The pricing error of a <see cref="FundValuationLineKind.CompensationReceivable"/> line.</summary>
     public int? PricingErrorId { get; private set; }
 
+    /// <summary>Fund-tax R27: the quarter whose tax the fund owes Inland Revenue, or is owed by it.</summary>
+    public int? FundTaxQuarterId { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
 
     public decimal Amount { get; private set; }

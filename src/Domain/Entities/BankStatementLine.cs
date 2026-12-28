@@ -96,6 +96,9 @@ public class BankStatementLine : BaseAuditableEntity
     /// <summary>The pricing error for which the firm paid this money into the fund (fund-pricing-errors R33).</summary>
     public int? PricingErrorId { get; private set; }
 
+    /// <summary>The fund tax quarter whose tax this money paid, or refunded (fund-tax R29).</summary>
+    public int? FundTaxQuarterId { get; private set; }
+
     /// <summary>Migration-batches R13: the migration batch this receipt funds, while it is matched to one.</summary>
     public int? MigrationBatchId { get; private set; }
 

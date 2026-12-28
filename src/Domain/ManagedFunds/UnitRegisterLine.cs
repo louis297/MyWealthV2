@@ -41,6 +41,9 @@ public class UnitRegisterLine
     /// <summary>Fund-pricing-errors R27: the compensation whose units were issued.</summary>
     public int? PricingErrorCompensationLineId { get; private set; }
 
+    /// <summary>Fund-tax R23: the tax line whose units were cancelled or issued.</summary>
+    public int? FundTaxLineId { get; private set; }
+
     /// <summary>Fund-dealing R19: the Transaction that moved the same units on the account.</summary>
     public int TransactionId { get; private set; }
 
