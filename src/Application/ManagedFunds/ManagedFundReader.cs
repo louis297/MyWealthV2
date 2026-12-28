@@ -65,7 +65,7 @@ internal static class ManagedFundReader
             IncomeThrough = fund.IncomeThrough,
             AttributedThrough = fund.AttributedThrough,
             OpenFundTaxQuarters = (await FundTaxQuarterReader.OpenCountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id),
-            TargetInvestmentMix = null,
+            TargetInvestmentMix = (await FundTargetInvestmentMixReader.OfFundsAsync(db, [fund.Id], today, cancellationToken)).GetValueOrDefault(fund.Id),
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [

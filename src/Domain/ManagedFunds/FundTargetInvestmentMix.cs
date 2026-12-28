@@ -39,31 +39,97 @@ public class FundTargetInvestmentMix : BaseEntity
     public IReadOnlyList<FundTargetInvestmentMixRow> Rows => _rows;
 
     /// <summary>R7: the first row of a fund, which holds from its first day.</summary>
-    public static FundTargetInvestmentMix First(ManagedFund fund, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateTimeOffset now) => new();
+    public static FundTargetInvestmentMix First(ManagedFund fund, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateTimeOffset now) =>
+        New(fund, null, rows, byUserId, now);
 
     /// <summary>R8: a row from <paramref name="effectiveFrom"/>, a day after <paramref name="today"/>.</summary>
     public static FundTargetInvestmentMix From(
-        ManagedFund fund, DateOnly effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateOnly today, DateTimeOffset now) => new();
+        ManagedFund fund, DateOnly effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        EnsureAfterToday(effectiveFrom, today);
+        return New(fund, effectiveFrom, rows, byUserId, now);
+    }
 
     /// <summary>R7: whether <paramref name="rows"/> are a whole mix.</summary>
-    public static bool AreRows(IReadOnlyList<AssetCategoryInput> rows) => true;
+    public static bool AreRows(IReadOnlyList<AssetCategoryInput> rows) =>
+        rows.Count > 0
+        && rows.All(row => Enum.IsDefined(row.Category) && row.Percent is >= 1m and <= 100m && row.Percent == decimal.Truncate(row.Percent))
+        && rows.DistinctBy(row => row.Category).Count() == rows.Count
+        && rows.Sum(row => row.Percent) == 100m;
 
     /// <summary>R8: the first row, or one whose first day is on or before <paramref name="today"/>.</summary>
-    public bool IsInEffect(DateOnly today) => false;
+    public bool IsInEffect(DateOnly today) => EffectiveFrom is not { } from || from <= today;
 
     /// <summary>R8: refuses the change and the delete of a row in effect.</summary>
     public void EnsurePending(DateOnly today)
     {
+        if (IsInEffect(today))
+        {
+            throw new TargetInvestmentMixInEffectException();
+        }
     }
 
     /// <summary>R8: replaces the whole of a pending row.</summary>
     public void Change(DateOnly effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, DateOnly today)
     {
+        EnsurePending(today);
+        EnsureAfterToday(effectiveFrom, today);
+        Set(rows);
+        EffectiveFrom = effectiveFrom;
     }
 
     /// <summary>R7: the target mix of <paramref name="day"/> among the <paramref name="rows"/> of one fund; none for a fund with no
     /// row.</summary>
-    public static FundTargetInvestmentMix? On(IEnumerable<FundTargetInvestmentMix> rows, DateOnly day) => null;
+    public static FundTargetInvestmentMix? On(IEnumerable<FundTargetInvestmentMix> rows, DateOnly day) =>
+        rows.Where(row => row.IsInEffect(day)).MaxBy(row => row.EffectiveFrom ?? DateOnly.MinValue);
+
+    private static FundTargetInvestmentMix New(
+        ManagedFund fund, DateOnly? effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        var mix = new FundTargetInvestmentMix
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            EffectiveFrom = effectiveFrom,
+            CreatedByUserId = byUserId,
+            CreatedAt = now
+        };
+        mix.Set(rows);
+        return mix;
+    }
+
+    /// <summary>A category that stays keeps its row.</summary>
+    private void Set(IReadOnlyList<AssetCategoryInput> rows)
+    {
+        if (!AreRows(rows))
+        {
+            throw new DomainException(RowsMessage);
+        }
+
+        _rows.RemoveAll(existing => rows.All(row => row.Category != existing.Category));
+        foreach (var row in rows)
+        {
+            var existing = _rows.Find(part => part.Category == row.Category);
+            if (existing is null)
+            {
+                _rows.Add(existing = FundTargetInvestmentMixRow.Of(TenantId, row.Category));
+            }
+
+            existing.Set((int)row.Percent);
+        }
+
+        _rows.Sort((left, right) => left.Category.CompareTo(right.Category));
+    }
+
+    private static void EnsureAfterToday(DateOnly effectiveFrom, DateOnly today)
+    {
+        if (effectiveFrom <= today)
+        {
+            throw new DomainException(EffectiveFromMessage);
+        }
+    }
 }
 
 /// <summary>The part of a target investment mix in one asset category (R7).</summary>
@@ -80,4 +146,8 @@ public class FundTargetInvestmentMixRow : BaseEntity
     public AssetCategory Category { get; private set; }
 
     public int Percent { get; private set; }
+
+    internal static FundTargetInvestmentMixRow Of(int tenantId, AssetCategory category) => new() { TenantId = tenantId, Category = category };
+
+    internal void Set(int percent) => Percent = percent;
 }
