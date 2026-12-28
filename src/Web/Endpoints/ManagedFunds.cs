@@ -640,7 +640,7 @@ public class ManagedFunds : IEndpointGroup
         TypedResults.Ok(await sender.Send(new GetFundAttributionLinesQuery(id, date, page, pageSize, accountId, tenantId)));
 
     [EndpointSummary("List the unit holders of a managed fund for tax")]
-    [EndpointDescription("Returns a paged list of the accounts that hold units, by customer and account, with the rate a quarter would use now and whether an IRD number is overdue. Filters: basis (comma-separated) and irdNumberOverdue (fund-tax R38).")]
+    [EndpointDescription("Returns a paged list of the accounts that hold units, by customer and account, with the rate a quarter would use now, whether an IRD number is overdue, whether the customer told the firm their rate in this tax year, and whether their IRD number is stored. Filters: basis (comma-separated), irdNumberOverdue, rateNotifiedInTaxYear, irdNumberHeld and irdNumberStored (fund-tax R38, fund-tax-statements R45).")]
     public static async Task<Ok<PagedList<UnitHolderTaxDetailsDto>>> GetUnitHolderTaxDetails(
         ISender sender,
         Guid id,
@@ -648,8 +648,12 @@ public class ManagedFunds : IEndpointGroup
         int pageSize = 20,
         string? basis = null,
         string? irdNumberOverdue = null,
+        string? rateNotifiedInTaxYear = null,
+        string? irdNumberHeld = null,
+        string? irdNumberStored = null,
         Guid? tenantId = null) =>
-        TypedResults.Ok(await sender.Send(new GetUnitHolderTaxDetailsQuery(id, page, pageSize, basis, irdNumberOverdue, tenantId)));
+        TypedResults.Ok(await sender.Send(new GetUnitHolderTaxDetailsQuery(
+            id, page, pageSize, basis, irdNumberOverdue, rateNotifiedInTaxYear, irdNumberHeld, irdNumberStored, tenantId)));
 
     [EndpointSummary("List the tax quarters of a managed fund")]
     [EndpointDescription("Returns a paged list of the fund tax quarters, the latest first: the tax of the unit holders for each quarter, in NZD. Filters: status (comma-separated), taxYear, and open for those that are not applied or whose payment is due (fund-tax R40).")]
