@@ -152,7 +152,7 @@ public class CustomerPerformanceReportTests
             "After advisory fees: the return after the advisory fees collected from your accounts in the period. Before advisory fees: the same return with those fees added back. Both are after the costs of buying and selling, and before your own tax.",
             "A return for a period of a year or less is not turned into a yearly rate.",
             "Not counted: interest earned and not yet paid, a dividend announced and not yet paid, an advisory fee earned by your adviser and not yet collected, and an advisory fee that is owed and unpaid. A return is a little lower before a payment of income and a little higher before a fee is collected.",
-            "Tax withheld for you from interest and dividends (RWT and NRWT) is counted as money taken out, not as a loss. Tax kept by another country lowers the return.",
+            "Tax withheld for you from interest and dividends (RWT and NRWT), and units cancelled for the tax of a managed fund, are counted as money taken out, not as a loss. Tax kept by another country lowers the return.",
             "This report covers the accounts held on the platform. An account held elsewhere, which your adviser records from outside statements, is not in it.",
             "Money moved between your own accounts on the platform is neither money in nor money out for the total. What an exchange of one currency for another gained or lost against the rate of its day is part of the return.",
             "A value or a payment in another currency is converted to NZD at the exchange rate of its own day. Section 7 lists every rate used. A change of an exchange rate is part of the return of the total; the return of each account in section 4 is in the account's own currency.",
@@ -299,7 +299,7 @@ public class CustomerPerformanceReportTests
         Tables(section).Single().Rows.ShouldBe(
         [
             Row("Advisory fees collected", "25.11"), Row("Costs of buying and selling", "47.25"), Row("Income received, before tax", "0.00"),
-            Row("Tax withheld for you (RWT and NRWT)", "0.00"), Row("Tax kept by other countries", "0.00")
+            Row("Tax withheld for you (RWT, NRWT and the tax of a managed fund)", "0.00"), Row("Tax kept by other countries", "0.00")
         ]);
         Texts(section).ShouldBe(
         [

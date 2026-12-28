@@ -103,6 +103,20 @@ public class LegEffectsTests
     public void ASecurityLeg_OfAnyOtherType_IsNone(TransactionType type) =>
         LegEffects.OfSecurity(type, null, 100m).ShouldBe(LegEffect.None);
 
+    /// <summary>Fund-tax R31: the units are the tax of the unit holder, which the fund pays for them. Units that anything else moved are
+    /// exchanged for money or replace what was lost.</summary>
+    [TestCase(TransactionType.UnitCancellation, -165.4511)]
+    [TestCase(TransactionType.UnitIssue, 40.3071)]
+    public void UnitsThatTaxMoved_AreWithholdingTax(TransactionType type, double quantity)
+    {
+        LegEffects.OfSecurity(type, null, (decimal)quantity, TransactionSourceKind.FundTax).ShouldBe(LegEffect.WithholdingTax);
+        LegEffects.OfSecurity(type, null, 0m, TransactionSourceKind.FundTax).ShouldBe(LegEffect.None);
+        foreach (var source in new[] { TransactionSourceKind.DealingInstruction, TransactionSourceKind.PricingErrorCompensation })
+        {
+            LegEffects.OfSecurity(type, null, (decimal)quantity, source).ShouldBe(LegEffect.None);
+        }
+    }
+
     [Test]
     public void EveryTransactionType_HasAnEffect_ForEachLegKind()
     {

@@ -61,7 +61,7 @@ public class CustomerStatementIncomeAndFeesTests
         tables[1].Rows.ShouldBe(
         [
             ["Income received, before tax", "0.00"],
-            ["Tax withheld for you (RWT and NRWT)", "0.00"],
+            ["Tax withheld for you (RWT, NRWT and the tax of a managed fund)", "0.00"],
             ["Tax kept by other countries", "0.00"]
         ]);
         Texts(section).ShouldBe(["This is not a tax statement. The Tax Year Income Summary has the income of a tax year."]);

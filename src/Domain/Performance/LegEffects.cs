@@ -35,7 +35,9 @@ public static class LegEffects
             _ => LegEffect.None
         };
 
-    public static LegEffect OfSecurity(TransactionType type, AdjustmentReason? adjustmentReason, decimal quantity)
+    /// <param name="source">What made the Transaction; for a Reversal, what made its original (fund-tax R31).</param>
+    public static LegEffect OfSecurity(
+        TransactionType type, AdjustmentReason? adjustmentReason, decimal quantity, TransactionSourceKind source = TransactionSourceKind.Manual)
     {
         if (quantity == 0m)
         {

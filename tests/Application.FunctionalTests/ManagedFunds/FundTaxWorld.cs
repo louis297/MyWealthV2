@@ -247,6 +247,17 @@ internal static class FundTaxDb
         return changed;
     });
 
+    /// <summary>Puts the units that the tax of the fund moved on a day of the past, as if the run that applied it had been then.</summary>
+    public static Task BookUnitsOnAsync(Guid fundId, DateOnly day) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var id = await FundIdAsync(db, fundId);
+        var changed = await db.Transactions.IgnoreQueryFilters()
+            .Where(row => db.FundTaxLines.IgnoreQueryFilters().Any(line => line.FundTaxQuarter.ManagedFundId == id && line.TransactionId == row.Id))
+            .ExecuteUpdateAsync(row => row.SetProperty(transaction => transaction.BookedAt, FundValuationDb.At(day, 13)));
+        changed.ShouldBeGreaterThan(0);
+        return changed;
+    });
+
     private static Task<int> FundIdAsync(MyWealthV2.Infrastructure.Data.ApplicationDbContext db, Guid fundId) =>
         db.ManagedFunds.IgnoreQueryFilters().Where(row => row.PublicId == fundId).Select(row => row.Id).SingleAsync();
 }
