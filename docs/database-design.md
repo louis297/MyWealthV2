@@ -23,6 +23,7 @@ related:
   - features/fund-pricing-errors.md
   - features/fund-income.md
   - features/fund-tax.md
+  - features/fund-tax-statements.md
 ---
 
 # Database design
@@ -452,6 +453,7 @@ Beyond PK / unique constraints already listed:
 0109_fund_pricing_errors.sql                -- PricingErrors, PricingErrorDays, PricingErrorDeals, PricingErrorCompensationLines; columns on five tables; two Reports rows
 0110_fund_income.sql                       -- FundTaxSettings, FundIncomes, FundIncomeLines; a column on ManagedFunds, three on ValuationRuns, a key on StoredValuationLines
 0111_fund_tax.sql                          -- CustomerInvestorRateNotices, FundAttributions, FundAttributionLines, FundTaxQuarters, FundTaxLines; columns on six tables; the source kinds of Transactions
+0112_fund_tax_statements.sql               -- InlandRevenueFiles; three columns on CustomerTaxProfiles, one on FundTaxSettings; three Reports rows
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -702,7 +704,7 @@ Script `0072_advisory_fee_at_closure.sql` ([features/advisory-fee-at-closure.md]
 
 Feature spec: [features/interest-run.md](features/interest-run.md) (accepted 2026-11-22) §6. Scripts `0047_customer_tax_profiles.sql` and `0048_interest.sql`:
 
-- `CustomerTaxProfiles` (`0047`) — PK `UserId` (the Customer), `TenantId`, `TaxResidency int` (CHECK 0–1), `IrdNumberHeld bit`, `RwtRatePercent decimal(5,2) NULL` (CHECK `IN (10.5, 17.5, 30, 33, 39)`; CHECK null unless `TaxResidency = 0 AND IrdNumberHeld = 1`), `UpdatedByUserId`, `UpdatedAt`, audit, `RowVersion`. FKs `(TenantId, UserId)` and `(TenantId, UpdatedByUserId)` → `Users (TenantId, Id)` RESTRICT. No back-fill: a Customer without a row is "not provided".
+- `CustomerTaxProfiles` (`0047`) — PK `UserId` (the Customer), `TenantId`, `TaxResidency int` (CHECK 0–1), `IrdNumberHeld bit`, `RwtRatePercent decimal(5,2) NULL` (CHECK `IN (10.5, 17.5, 30, 33, 39)`; CHECK null unless `TaxResidency = 0 AND IrdNumberHeld = 1`), `UpdatedByUserId`, `UpdatedAt`, audit, `RowVersion`. FKs `(TenantId, UserId)` and `(TenantId, UpdatedByUserId)` → `Users (TenantId, Id)` RESTRICT. No back-fill: a Customer without a row is "not provided". Script `0112` adds `IrdNumber char(9) NULL`, `IrdNumberStoredByUserId` and `IrdNumberStoredAt` (§11.54; accepted 2026-12-28, not landed).
 - `InterestRateSchedules` — `Id`, `PublicId` (unique), `TenantId`, `Currency char(3)` (FK `Currencies`), `EffectiveFrom date`, audit, `RowVersion`. UQ `(TenantId, Currency, EffectiveFrom)`, UQ `(TenantId, Id)`.
 - `InterestRateBands` — `TenantId`, `InterestRateScheduleId` (tenant composite FK), `FromAmount decimal(18,4)` (CHECK `≥ 0`), `RatePercent decimal(7,4)` (CHECK 0–100). UQ `(InterestRateScheduleId, FromAmount)`.
 - `InterestAccruals` — `Id bigint`, `TenantId`, `AccountId`, `AccrualDate date`, `Balance decimal(18,4)` (CHECK `> 0`), `InterestRateScheduleId`, `EffectiveRatePercent decimal(7,4)`, `Amount decimal(18,8)` (CHECK `> 0`), `PostedTransactionId NULL` (set once). Tenant composite FKs to `Accounts`, `InterestRateSchedules` and `Transactions`, RESTRICT. UQ `(AccountId, AccrualDate)`; filtered index `(AccountId, AccrualDate) WHERE PostedTransactionId IS NULL`; index `(PostedTransactionId)`. Rows are never deleted; the only update is the stamp.
@@ -1239,6 +1241,17 @@ Feature spec: [features/fund-tax.md](features/fund-tax.md) §6, which has every 
 
 All FKs RESTRICT and with `TenantId`. No back-fill beyond the defaults. Size: a row per fund and day with a line per unit holder, about 365 lines a year for each Account that holds units.
 
+### 11.54 Fund tax statements (accepted 2026-12-28, not landed)
+
+Feature spec: [features/fund-tax-statements.md](features/fund-tax-statements.md) §6. Script `0112_fund_tax_statements.sql`; it runs after the script of §11.53. It adds one table and changes two:
+
+- `InlandRevenueFiles` — one row per Inland Revenue file that was made, never updated. `ManagedFundId`, `Kind` (CHECK 0 to 2), `TaxYear`, `FundTaxQuarterId` (set if and only if `Kind` is 0), `PeriodEnd`, `Lines` (CHECK ≥ 1), `InvestorNumbersMissing` (CHECK 0 to `Lines`), `Sha256 binary(32)`, `MadeByUserId`, `MadeByName`, `MadeAt`. Unique `PublicId` and `(TenantId, Id)`. Index `(ManagedFundId, TaxYear, MadeAt)`. The bytes of a file are not stored.
+- `CustomerTaxProfiles` — `IrdNumber char(9) NULL` (CHECK nine digits; CHECK only while `IrdNumberHeld = 1`), `IrdNumberStoredByUserId int NULL` and `IrdNumberStoredAt datetimeoffset NULL` (CHECK both set if and only if the number is).
+- `FundTaxSettings` — `IrdNumber char(9) NULL` (CHECK nine digits).
+- `Reports` — the rows `customer-fund-tax-statement`, `customer-fund-exit-notice` and `fund-tax-return-report`.
+
+All FKs RESTRICT and with `TenantId`. No back-fill. A tax summary and a figure of a return are worked out on the read, and no table holds one.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1450,6 +1463,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-27 | `0109` | Fund pricing errors (§11.51): tables `PricingErrors`, `PricingErrorDays`, `PricingErrorDeals` and `PricingErrorCompensationLines`; columns on `UnitPricingSettings`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions` and `DealingSettlements`; two `Reports` rows. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
 | 2026-12-27 | `0110` | Fund income (§11.52): tables `FundTaxSettings`, `FundIncomes` and `FundIncomeLines`; `ManagedFunds.IncomeThrough` (§11.46); three counts on `ValuationRuns` (§11.22); unique `(TenantId, Id)` on `StoredValuationLines` (§11.22). No back-fill. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
 | 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
+| 2026-12-28 | `0112` | Fund tax statements (§11.54): table `InlandRevenueFiles`; an IRD number on `CustomerTaxProfiles` and on `FundTaxSettings`; three `Reports` rows. No back-fill. Accepted 2026-12-28, not landed ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
 
 ---
 

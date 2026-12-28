@@ -22,6 +22,7 @@ related:
   - features/fund-pricing-errors.md
   - features/fund-income.md
   - features/fund-tax.md
+  - features/fund-tax-statements.md
 ---
 
 # Domain model
@@ -221,6 +222,7 @@ Events are written to `OutboxMessages` in the same database transaction as the b
 | `AdviceRecordGiven` | An advice record became `Given`. Payload: `TenantId`, the PublicId of the record, `OccurredAt`; no entity. Raised by `AdviceRecord.Give`. Its handler makes the advice document ([features/advice-document.md](features/advice-document.md) R5, R6; accepted and landed 2026-12-23) |
 | `DealingInstructionDealt` | A dealing instruction became `Dealt`. Payload: `TenantId`, the PublicId of the instruction, `OccurredAt`; no entity. Raised by `DealingInstruction`. Its handler makes the Unit Confirmation ([features/fund-dealing.md](features/fund-dealing.md) R38; accepted 2026-12-26, landed 2026-12-26) |
 | `PricingErrorApplied` | A pricing error became `Applied`. Payload: `TenantId`, the PublicId of the error, `OccurredAt`; no entity. Raised by `PricingError`. Its handler makes the Pricing Error Notices ([features/fund-pricing-errors.md](features/fund-pricing-errors.md) R37; accepted 2026-12-27, landed 2026-12-27) |
+| `FundTaxQuarterApplied` | The tax of a managed fund for a quarter became `Applied`. Payload: `TenantId`, the PublicId of the quarter, `OccurredAt`; no entity. Raised by `FundTaxQuarter.MarkApplied`. Its handler makes the Fund Exit Notices ([features/fund-tax-statements.md](features/fund-tax-statements.md) R23; accepted 2026-12-28, not landed) |
 
 The two events of an order fill are the first of the ledger domain that a handler reads. An event carries values, not an entity.
 
@@ -619,7 +621,7 @@ Before the payout is worked out, the request posts the interest accrued through 
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `CustomerTaxProfile` | Entity, one per Customer | Tax residency, IRD number held, chosen RWT rate (or none), who changed it and when. `Set(residency, irdNumberHeld, rwtRatePercent, by, at)` refuses a rate outside the five, a rate without a held IRD number, and a rate with `Overseas`. `NotProvided` is the profile of a Customer with no row. `Withholding` returns the kind, rate and basis. No history; no event. `RefusalOfInvestorRate` says why no investor rate notice can be recorded (§8.56; accepted 2026-12-28, landed 2026-12-28). |
+| `CustomerTaxProfile` | Entity, one per Customer | Tax residency, IRD number held, chosen RWT rate (or none), who changed it and when. `Set(residency, irdNumberHeld, rwtRatePercent, by, at)` refuses a rate outside the five, a rate without a held IRD number, and a rate with `Overseas`. `NotProvided` is the profile of a Customer with no row. `Withholding` returns the kind, rate and basis. No history; no event. `RefusalOfInvestorRate` says why no investor rate notice can be recorded (§8.56; accepted 2026-12-28, landed 2026-12-28). It may hold the IRD number, with who stored it and when: `StoreIrdNumber(number, by, now)` only while the number is held, `RemoveIrdNumber()`, and `Set(...)` refuses `irdNumberHeld` `false` while one is stored (§8.57; accepted 2026-12-28, not landed). |
 | `TaxResidency` | Enum | `NewZealand`, `Overseas` |
 | `WithholdingRates` | Static | The five RWT rates (10.5, 17.5, 30, 33, 39), `Default` 33, `NonDeclaration` 45, `NonResident` 15; `For(profile)` → `Withholding(kind, ratePercent, basis)` |
 | `WithholdingBasis` | Enum | `Elected`, `Default`, `NonDeclaration`, `NonResident`. Shown, not stored |
@@ -1495,6 +1497,31 @@ Invariants:
 
 Field rules: [features/fund-tax.md](features/fund-tax.md).
 
+### 8.57 Fund tax statements: the tax year of a unit holder and the figures for Inland Revenue (accepted 2026-12-28, not landed — fund-tax-statements slice)
+
+Feature spec: [features/fund-tax-statements.md](features/fund-tax-statements.md) §5. A **unit holder tax summary** is the tax lines (§8.56) of one Account in one managed fund for one tax year, summed; a **fund tax year** is the summaries of a fund for a tax year, summed. Both are values worked out on a read and stored nowhere. An **Inland Revenue file** is made from them; the platform keeps a record that it was made, and not the file. Types in `src/Domain/ManagedFunds`, except where a row says otherwise.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `IrdNumber` | Value object (`src/Domain/Tax`) | Nine digits that pass the check digit Inland Revenue publishes. `TryParse(text)` takes out spaces and hyphens, `Masked()` gives `****1981`. No I/O |
+| `UnitHolderTaxSummary` | Value | `From(...)` is the one place that sums tax lines: the income, the tax, the credits used, what was zero-rated, the units, the rates and the lower rates. A line that is `ZeroRated` or `Exited` counts as not taxed |
+| `CertificateReference` | Static | The deposit reference of the Account, a hyphen and the tax year |
+| `QuarterReturnFigures` | Value | The figures of an `Applied` quarter under the names of Inland Revenue's periodic return, from the fund incomes, the attributions, the tax lines and the fund valuation of the last day |
+| `FundTaxYear` | Value | The sums over the summaries of a fund, `Final`, `Through` and `Complete` |
+| `UnitHolderParticulars` | Value | The name, the date of birth, the address, the email address and the IRD number of a unit holder as they are now, and what is missing |
+| `InlandRevenueFileLayout` | Static | The lines of the three files and the forms of a text, a number, a date and a rate. No I/O |
+| `InlandRevenueFile` | Entity | The record of a file made: `Kind` (`PeriodicReturn` (0), `AnnualReconciliation` (1), `InvestorCertificates` (2)), the tax year, the quarter, the period end, the lines, the missing numbers, the SHA-256, who and when. Never changed |
+| `FundTaxSettings` (§8.55) | Aggregate (changed) | `IrdNumber?`. `SetIrdNumber(...)`, in every state |
+| `FundTaxQuarter` (§8.56) | Aggregate (changed) | `MarkApplied(...)` raises `FundTaxQuarterApplied` |
+
+Invariants:
+
+- A stored IRD number passes the check, and the profile it is on has `IrdNumberHeld` `true`.
+- The net tax of a summary is its tax less the credits used, and a zero-rated line adds nothing to either.
+- The tax paid of a fund tax year is the sum of the tax liability of its quarters, and the net tax liability of a quarter is its `TaxPayable`.
+
+Field rules: [features/fund-tax-statements.md](features/fund-tax-statements.md).
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1671,3 +1698,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-27 | Pricing errors (§8.54, with §6, §8.6, §8.9, §8.23, §8.50 to §8.52): `PricingError` with its days, deals and compensation lines, their enums and `PricingErrorRules`; the Transaction type `UnitCompensation`, two source kinds, one match method, one direction of a dealing settlement, one reason of a register line and two kinds of a fund valuation line; two fields on the pricing settings; one count on `ValuationRun`; the domain event `PricingErrorApplied`. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
 | 2026-12-27 | The income of a managed fund (§8.55, with §8.23 and §8.49): `FundTaxSettings`, `FundIncome` and `FundIncomeLine` with their enums, and `FundIncomeRules`; `IncomeThrough` on `ManagedFund`; `TaxYear.OfDay` and `DaysIn`; three counts on `ValuationRun`. No domain event. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
 | 2026-12-28 | The tax of the unit holders of a managed fund (§8.56, with §8.6, §8.9, §8.23, §8.49 to §8.51 and §8.54): `InvestorRateNotice` and `PrescribedInvestorRates`; `FundAttribution`, `FundTaxQuarter` and `FundTaxLine` with their enums, and `FundTaxRules`; `AttributedThrough` on `ManagedFund`; two reasons of a register line, two source kinds, one match method, two kinds of a fund valuation line and the kind of a pricing error deal; four counts on `ValuationRun`. No domain event. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
+| 2026-12-28 | The tax year of a unit holder and the figures for Inland Revenue (§8.57, with §6, §8.55, §8.56 and `CustomerTaxProfile`): `IrdNumber`; `UnitHolderTaxSummary`, `FundTaxYear`, `QuarterReturnFigures`, `UnitHolderParticulars` and `InlandRevenueFileLayout`, all worked out and stored nowhere; the entity `InlandRevenueFile`; an IRD number on the tax profile of a Customer and on the tax settings of a fund; the domain event `FundTaxQuarterApplied`. Accepted 2026-12-28, not landed ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |

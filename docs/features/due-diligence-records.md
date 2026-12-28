@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-12
-last_updated: 2026-12-17
+last_updated: 2026-12-28
 related:
   - account-monitoring.md
   - ../customer-portal/customer-portal-due-diligence.md
@@ -38,6 +38,7 @@ related:
   - due-diligence-file-and-register.md
   - compliance-role.md
   - due-diligence-reliance.md
+  - fund-tax-statements.md
 ---
 
 # Due diligence records
@@ -167,7 +168,7 @@ What the example shows:
 - A list of the Customers that have no record or an incomplete one: KY3 and KY4 (roadmap Q5).
 - A phone number of a Customer. It is wanted, and it is a contact detail, not a particular: it goes on the Customer beside the email address, in a change to [customers.md](customers.md) that is a slice of its own (R12, point 7).
 - An occupation, a nationality, a place of birth, a gender, a title, a former name, a second address (R12).
-- The number of an identity document (KY2, roadmap Q8) and the IRD number, which stays not stored (interest-run R2).
+- The number of an identity document (KY2, roadmap Q8) and the IRD number, which is kept on the tax profile and not here ([fund-tax-statements.md](fund-tax-statements.md) R4; accepted 2026-12-28, not landed).
 - Tax residency. It stays in the tax profile, where the interest run reads it (R12).
 - A postal address for the delivery of a statement, and printing an address on a report ([reports-roadmap.md](../roadmaps/reports-roadmap.md) F1).
 - A write by the Customer: KY12.
@@ -220,7 +221,7 @@ Each may be `null`, which means "not provided yet". A string that is empty after
 | R9 | **Name.** `firstName`, `middleNames` and `familyName`: the person's full legal name, as the identity document shows it that the firm will verify it from. Each is trimmed, 1 to 100 characters, and stored as typed, with its case. `firstName` is the first given name; it may be more than one word ("Mary Anne"). `middleNames` holds every other given name, in the order the document prints them and separated by spaces. Where a document prints the given names together, the person who writes the record says where the first name ends. A person who has one name has it in `familyName`, and the other two are `null`. `middleNames` without `firstName` → 400 `errors.MiddleNames`, `MiddleNames needs FirstName.` Longer than 100 → 400 `errors.FirstName`, `errors.MiddleNames` or `errors.FamilyName`. |
 | R10 | **Date of birth.** `dateOfBirth`, a day as `yyyy-MM-dd`. It must be a day of the calendar, on or after 1900-01-01 and on or before the current UTC day, else 400 `errors.DateOfBirth`, `DateOfBirth must be a date from 1900-01-01 to today.` The platform does not work out an age and refuses none. |
 | R11 | **Address.** `address` is `null` or `{ "lines": [...], "country": "NZ" }`: where the person lives. `lines` has 1 to 4 entries, each trimmed and 1 to 100 characters; an empty entry, no entry or a fifth → 400 `errors.Lines`. `country` is a code of `Countries` (instrument-tax-attributes R5, R6), trimmed and stored upper case, else 400 `errors.Country`, `Country must be an ISO 3166-1 alpha-2 country code.` Both are required when `address` is not `null`. The platform does not check that the address exists or that it is not a postal box. A read also returns `countryName`, the English short name of the code, because neither BFF proxies `/countries`. |
-| R12 | **Nothing else.** The record holds no occupation, nationality, place of birth, gender, title or former name, no number of an identity document and no tax number. Tax residency stays in the tax profile and is not copied (interest-run R2). A firm whose programme asks for more writes it in the texts of §4.4. The record holds no phone number either: a phone number is a way to reach the Customer, as the email address is, and belongs with it on the `User` (point 7). |
+| R12 | **Nothing else.** The record holds no occupation, nationality, place of birth, gender, title or former name, no number of an identity document and no tax number. Tax residency stays in the tax profile and is not copied (interest-run R2). A firm whose programme asks for more writes it in the texts of §4.4. The record holds no phone number either: a phone number is a way to reach the Customer, as the email address is, and belongs with it on the `User` (point 7). The IRD number stays there too: it may be stored on the tax profile, and is not on the record ([fund-tax-statements.md](fund-tax-statements.md) R4; accepted 2026-12-28, not landed). |
 
 ### 4.4 The relationship
 
@@ -689,3 +690,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1, R2: landed as written. No rule changed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R20: `reliedOn` and `relianceRecordsAwaited` on a party. R27: the reliance file prints the particulars of an approved submission. No rule of a record changed. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
+| 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) | §2 and R12: a note that the IRD number is stored on the tax profile and not on the record. No rule changed. Accepted 2026-12-28, not landed |
