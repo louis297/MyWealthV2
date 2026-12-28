@@ -76,4 +76,32 @@ public class FundReturnTests
         Should.Throw<DomainException>(() => Of(null, FirstPriceDay.AddDays(-1)));
         Should.Throw<DomainException>(() => Of(null, QuarterEnd, Series()));
     }
+
+    /// <summary>R14: an error of a day whose price was read is listed, and changes no figure: the opening day, the closing day and the day
+    /// quarter 3 was applied on. Quarter 4 is applied after the period, and nothing read the price of February.</summary>
+    [Test]
+    public void ThePricingErrorsOfThePricesThatWereRead_AreListed()
+    {
+        DecidedPricingError Error(DateOnly day, PricingErrorStatus status) => new(day, 1.0200m, 1.0100m, 0.9901m, status);
+        var errors = new[]
+        {
+            Error(QuarterFour.AppliedDay, PricingErrorStatus.Applied), Error(QuarterEnd, PricingErrorStatus.NotMaterial),
+            Error(AppliedDay, PricingErrorStatus.Applied), Error(new DateOnly(2028, 2, 1), PricingErrorStatus.Applied),
+            Error(OpeningDay, PricingErrorStatus.Approved)
+        };
+        var inputs = new FundReturnInputs(Prices(), TaxHistory(), errors);
+
+        var result = FundReturn.Of(inputs, OpeningDay.AddDays(1), QuarterEnd);
+
+        result.PricingErrors.Select(error => (error.Date, error.Status)).ShouldBe(
+        [
+            (OpeningDay, PricingErrorStatus.Approved), (AppliedDay, PricingErrorStatus.Applied), (QuarterEnd, PricingErrorStatus.NotMaterial)
+        ]);
+        (result.BeforeTax.ReturnPercent, result.AfterTax.Figure!.ReturnPercent).ShouldBe((3.3005m, 3.1790m));
+        FundReturn.Of(inputs with { Tax = null }, OpeningDay.AddDays(1), QuarterEnd).PricingErrors.Select(error => error.Date).ShouldBe([OpeningDay, QuarterEnd]);
+    }
+
+    [Test]
+    public void ADraftAndAProposedError_AreNotDecided() =>
+        DecidedPricingError.Decided.ShouldBe([PricingErrorStatus.Approved, PricingErrorStatus.Applied, PricingErrorStatus.NotMaterial]);
 }

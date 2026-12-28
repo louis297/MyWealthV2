@@ -16,6 +16,7 @@ using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
 using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Updates;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuationByDate;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
@@ -97,6 +98,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxYears, "{id}/tax-years").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundReturn, "{id}/returns").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -857,4 +859,10 @@ public class ManagedFunds : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("Read the return of a managed fund")]
+    [EndpointDescription("Returns the change of the published unit price from the day before from to the end of to, before tax and after the tax of a unit holder at 28%. Defaults to the time since the first price day, and to is at most the last day the fund is dealt for. The answer has the day each price is of, and the pricing errors of those days. Status NoPrice and no figure for a fund with no return yet (fund-update R9 to R15, R44).")]
+    public static async Task<Ok<FundReturnDto>> GetFundReturn(
+        ISender sender, Guid id, string? from = null, string? to = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundReturnQuery(id, from, to, tenantId)));
 }

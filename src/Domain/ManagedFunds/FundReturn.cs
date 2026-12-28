@@ -1,8 +1,25 @@
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>What a fund return reads (docs/features/fund-update.md R10 to R14). <c>Tax</c> is <c>null</c> for a fund with no tax
-/// settings.</summary>
-public sealed record FundReturnInputs(FundPriceSeries Prices, FundTaxHistory? Tax = null);
+/// settings, and <c>PricingErrors</c> are the days of the errors that the firm decided (R14).</summary>
+public sealed record FundReturnInputs(FundPriceSeries Prices, FundTaxHistory? Tax = null, IReadOnlyList<DecidedPricingError>? PricingErrors = null)
+{
+    /// <summary>R14: the decided errors of the <paramref name="days"/> whose price was read, the earliest first.</summary>
+    public IReadOnlyList<DecidedPricingError> ErrorsOf(IEnumerable<DateOnly> days)
+    {
+        return [];
+    }
+}
+
+/// <summary>R14: a day of a pricing error that the firm decided: approved, applied or not material. The published price stays the price of
+/// the day.</summary>
+public sealed record DecidedPricingError(
+    DateOnly Date, decimal PublishedPrice, decimal CorrectPrice, decimal ErrorPercent, PricingErrorStatus Status)
+{
+    /// <summary>A draft and a proposed error are not decided: the firm has not said yet what they are.</summary>
+    public static readonly IReadOnlyList<PricingErrorStatus> Decided =
+        [];
+}
 
 /// <summary>The tax of a fund that is a multi-rate PIE, as the return after tax reads it (R13): from which day, through which day its
 /// income is attributed, each attribution and each applied quarter.</summary>
@@ -58,7 +75,7 @@ public sealed record FundReturnFigure(decimal Factor, decimal ReturnPercent, dec
 /// </summary>
 public sealed record FundReturn(
     DateOnly From, DateOnly To, int DayCount, FundPriceOfDay Opening, FundPriceOfDay Closing, FundReturnFigure BeforeTax,
-    FundReturnAfterTax AfterTax)
+    FundReturnAfterTax AfterTax, IReadOnlyList<DecidedPricingError> PricingErrors)
 {
     /// <summary>R9: the return from the end of the day before <paramref name="from"/> to the end of <paramref name="to"/>. With no
     /// <paramref name="from"/>, or one on or before the first price day, it runs from the first price day.
@@ -76,15 +93,18 @@ public sealed record FundReturn(
         var openingDay = start.AddDays(-1);
         var dayCount = to.DayNumber - openingDay.DayNumber;
         var (opening, closing) = (inputs.Prices.PriceOf(openingDay), inputs.Prices.PriceOf(to));
+        var afterTax = TaxedReturn(inputs.Tax, opening, closing, openingDay, to, statedOn ?? to, out var appliedDays);
         return new FundReturn(
             start, to, dayCount, opening, closing, FundReturnFigure.Between(opening.Price, closing.Price, dayCount),
-            TaxedReturn(inputs.Tax, opening, closing, openingDay, to, statedOn ?? to));
+            afterTax, []);
     }
 
-    /// <summary>R12, R13.</summary>
+    /// <summary>R12, R13, with the <paramref name="appliedDays"/> of the quarters whose price was read.</summary>
     private static FundReturnAfterTax TaxedReturn(
-        FundTaxHistory? tax, FundPriceOfDay opening, FundPriceOfDay closing, DateOnly openingDay, DateOnly to, DateOnly statedOn)
+        FundTaxHistory? tax, FundPriceOfDay opening, FundPriceOfDay closing, DateOnly openingDay, DateOnly to, DateOnly statedOn,
+        out IReadOnlyList<DateOnly> appliedDays)
     {
+        appliedDays = [];
         if (tax is null || tax.MultiRatePieFrom > statedOn)
         {
             return FundReturnAfterTax.None(FundReturnTaxStatus.NoTaxSettings);
@@ -97,6 +117,7 @@ public sealed record FundReturn(
         }
 
         var holder = ModelUnitHolder.Walk(openingDay, to, tax.Days, tax.AppliedQuarters);
+        appliedDays = [.. holder.Stretches.Where(stretch => stretch.AppliedDay is not null).Select(stretch => stretch.AppliedDay!.Value)];
         var value = ModelUnitHolder.Round((holder.Units * closing.Price) - holder.AccruedTax);
         var firstDay = openingDay.AddDays(1);
         return new FundReturnAfterTax(
