@@ -5,6 +5,7 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.CorporateActions;
 using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.PricingErrors;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.Orders;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
@@ -132,6 +133,12 @@ public class CloseAccountCommandHandler(
         if (await db.PricingErrors.Where(row => row.ManagedFundId == fund.Id).AnyAsync(PricingErrorReader.IsOpen(db), cancellationToken))
         {
             throw StaysOpen("a pricing error of the fund is open");
+        }
+
+        // Fund-tax R34: and so does the tax of the unit holders.
+        if (await db.FundTaxQuarters.Where(row => row.ManagedFundId == fund.Id).AnyAsync(FundTaxQuarterReader.IsOpen, cancellationToken))
+        {
+            throw StaysOpen("tax of the fund is not applied or not paid");
         }
 
         static ValidationException StaysOpen(string reason) =>

@@ -92,6 +92,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxQuarterById, "{id}/tax-quarters/{quarterId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxLines, "{id}/tax-quarters/{quarterId}/lines").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(RecordFundTaxPayment, "{id}/tax-quarters/{quarterId}/record-payment").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrorById, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsRead);
@@ -648,6 +649,16 @@ public class ManagedFunds : IEndpointGroup
     [EndpointSummary("Release a held tax quarter")]
     [EndpointDescription("Has a quarter with a day that is not complete applied as it was worked out, with a reason. The next run applies it. TenantAdmin only (fund-tax R18).")]
     public static async Task<NoContent> ReleaseFundTaxQuarter(ISender sender, Guid id, Guid quarterId, ReleaseFundTaxQuarterCommand command)
+    {
+        command.FundId = id;
+        command.QuarterId = quarterId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Record the payment of the tax of a quarter")]
+    [EndpointDescription("Joins the line of the fund's bank account that paid Inland Revenue, or that is its refund, to the quarter, and posts it on the fund's account. TenantAdmin only (fund-tax R29).")]
+    public static async Task<NoContent> RecordFundTaxPayment(ISender sender, Guid id, Guid quarterId, RecordFundTaxPaymentCommand command)
     {
         command.FundId = id;
         command.QuarterId = quarterId;

@@ -1822,8 +1822,50 @@ public class Transaction : BaseAuditableEntity
     /// <c>TransferOut</c> with the payment detail, or a <c>TransferIn</c> with the bank receipt detail when Inland Revenue paid the
     /// fund. One <c>Principal</c> cash leg.
     /// </summary>
-    public static Transaction PostFundTaxPayment(Account account, FundTaxQuarter quarter, BankStatementLine line, DateTimeOffset bookedAt) =>
-        new();
+    public static Transaction PostFundTaxPayment(Account account, FundTaxQuarter quarter, BankStatementLine line, DateTimeOffset bookedAt)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(quarter);
+        ArgumentNullException.ThrowIfNull(line);
+        quarter.EnsurePaymentDue();
+        var payable = quarter.TaxPayable!.Value;
+        if (account.TenantId != quarter.TenantId || account.ManagedFundId != quarter.ManagedFundId
+            || !line.CanPayFundTax(payable) || line.Amount != Math.Abs(payable)
+            || !string.Equals(account.Currency.Trim(), line.Currency.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException("The tax of a managed fund is paid from the account of the fund, by the bank's line of that amount.");
+        }
+
+        var isRefund = payable < 0m;
+        var source = TransactionSource.FundTaxPayment(quarter.PublicId);
+        var transaction = new Transaction
+        {
+            TenantId = account.TenantId,
+            Type = isRefund ? TransactionType.TransferIn : TransactionType.TransferOut,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = isRefund ? FundTaxRefundMemo : FundTaxMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.Create(account.TenantId, account.Id, -payable, CurrencyOf(account))]
+        };
+        if (isRefund)
+        {
+            transaction.BankReceiptDetail = TransactionBankReceiptDetail.Create(
+                account.TenantId, new BankReceipt(line.ValueDate, line.ReferenceText, line.PayerName, line.PayerAccountMasked));
+        }
+        else
+        {
+            // The platform sent no payment, so the reference is the bank's text, when it fits the one of a payment.
+            var reference = line.ReferenceText?.Length <= TransactionPaymentDetail.ReferenceMaxLength ? line.ReferenceText : null;
+            transaction.PaymentDetail = TransactionPaymentDetail.Create(
+                account.TenantId, new BankPayment(line.ValueDate, reference, line.PayerName, line.PayerAccountMasked));
+        }
+
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
 
     /// <summary>
     /// What the firm paid into the fund of <paramref name="error"/> (fund-pricing-errors R33), on an account of the fund in the

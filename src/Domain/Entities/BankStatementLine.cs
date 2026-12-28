@@ -233,6 +233,12 @@ public class BankStatementLine : BaseAuditableEntity
             // Fund-pricing-errors R33: it accepts no action.
             throw new StatementLineStatusException("This line is the firm's payment for a pricing error and cannot be unmatched.");
         }
+
+        if (MatchMethod == StatementLineMatchMethod.FundTaxPayment)
+        {
+            // Fund-tax R29: a wrong record is corrected by an adjustment.
+            throw new StatementLineStatusException("This line is the tax of a managed fund and cannot be unmatched.");
+        }
     }
 
     /// <summary>The platform matched it by its deposit reference (R17).</summary>
@@ -318,14 +324,23 @@ public class BankStatementLine : BaseAuditableEntity
         PricingErrorId = pricingErrorId;
     }
 
-    /// <summary>Fund-tax R29: why this line cannot be the payment of <paramref name="taxPayable"/> to Inland Revenue, or its refund
-    /// when that is below 0; <c>null</c> when it can. The amount is not read.</summary>
-    public bool CanPayFundTax(decimal taxPayable) => false;
+    /// <summary>Fund-tax R29: whether this line can be the payment of <paramref name="taxPayable"/> to Inland Revenue, or its refund when
+    /// that is below 0: a payment out that no payment of the platform explains, or a transfer in that returns nothing. The amount is not
+    /// read.</summary>
+    public bool CanPayFundTax(decimal taxPayable) =>
+        Status == BankStatementLineStatus.Unmatched
+        && (taxPayable > 0m
+            ? Direction == BankLineDirection.Debit && UnmatchedReason == Enums.UnmatchedReason.UnknownPayment
+            : Direction == BankLineDirection.Credit && Kind == StatementLineKind.Transfer && ReturnOfOutsideId is null);
 
     /// <summary>Fund-tax R29: a person recorded this line as the tax of a managed fund for a quarter; its entry is posted on the
     /// account of the fund.</summary>
     public void MatchToFundTax(int accountId, int transactionId, int fundTaxQuarterId, int byUserId, DateTimeOffset at)
     {
+        EnsureStatus("matched", BankStatementLineStatus.Unmatched);
+        SetMatch(accountId, transactionId, StatementLineMatchMethod.FundTaxPayment, at);
+        FundTaxQuarterId = fundTaxQuarterId;
+        Record(StatementLineAction.Matched, null, byUserId, at);
     }
 
     /// <summary>Fund-charges R28: the debit line of a fund charge payment; its <c>Fee</c> is posted.</summary>

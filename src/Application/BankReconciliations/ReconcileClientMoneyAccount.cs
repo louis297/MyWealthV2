@@ -434,7 +434,14 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                                            where error.TenantId == tenantId && error.PublicId == transaction.SourcePublicId
                                                  && line.Status == BankStatementLineStatus.Matched
                                            select (int?)line.ClientMoneyAccountId).FirstOrDefault()
-                                        : null
+                                        // Fund-tax R35: and the tax of its unit holders.
+                                        : transaction.SourceKind == TransactionSourceKind.FundTaxPayment
+                                            ? (from quarter in db.FundTaxQuarters.IgnoreQueryFilters()
+                                               join line in db.BankStatementLines.IgnoreQueryFilters()
+                                                   on quarter.PaymentStatementLineId equals (int?)line.Id
+                                               where quarter.TenantId == tenantId && quarter.PublicId == transaction.SourcePublicId
+                                               select (int?)line.ClientMoneyAccountId).FirstOrDefault()
+                                            : null
                 })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
         var ledger = perTransaction
@@ -473,6 +480,13 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                 .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId && row.Currency == currency
                               && row.Status == FundChargePaymentStatus.AwaitingPayment)
                 .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
+
+            // Fund-tax R28, R35: and what it owes Inland Revenue, in its base currency.
+            reserved += await db.FundTaxQuarters.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId
+                              && row.PaymentStatus == FundTaxPaymentStatus.Due && row.TaxPayable > 0m
+                              && db.ManagedFunds.IgnoreQueryFilters().Any(fund => fund.Id == fundId && fund.BaseCurrency == currency))
+                .SumAsync(row => row.TaxPayable, cancellationToken) ?? 0m;
         }
 
         var inFlight = await db.OutgoingPayments.IgnoreQueryFilters().AsNoTracking()
