@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 using NUnit.Framework;
 using Shouldly;
@@ -185,6 +187,24 @@ public class FundTaxRulesTests
         FundTaxRules.UnitsToCancel(1.50m, Price, 0, 10m).ShouldBe(2m);
         FundTaxRules.UnitsToCancel(1.0420m, Price, 4, 10m).ShouldBe(1m);
         FundTaxRules.UnitsToIssue(-1.50m, Price, 0).ShouldBe(1m);
+    }
+
+    /// <summary>R8: 42 calendar days, and overdue on the day after them.</summary>
+    [Test]
+    public void AnIrdNumber_IsOverdueAfterSixWeeks_ForAResidentWhoGaveNone()
+    {
+        var became = new DateOnly(2027, 12, 20);
+        FundTaxRules.IrdNumberDueBy(became).ShouldBe(new DateOnly(2028, 1, 31));
+
+        bool IsOverdue(TaxResidency residency, bool held, DateOnly today) => FundTaxRules.IsIrdNumberOverdue(
+            CustomerTaxProfile.Create(7, 90, residency, held, null, 4, FundTaxFixtures.At), became, today);
+
+        IsOverdue(TaxResidency.NewZealand, false, new DateOnly(2028, 1, 31)).ShouldBeFalse();
+        IsOverdue(TaxResidency.NewZealand, false, new DateOnly(2028, 2, 1)).ShouldBeTrue();
+        IsOverdue(TaxResidency.NewZealand, true, new DateOnly(2028, 2, 1)).ShouldBeFalse();
+        IsOverdue(TaxResidency.Overseas, false, new DateOnly(2028, 2, 1)).ShouldBeFalse();
+        // Nothing saved reads as a resident who gave no number.
+        FundTaxRules.IsIrdNumberOverdue(CustomerTaxProfile.NotProvided, became, new DateOnly(2028, 2, 1)).ShouldBeTrue();
     }
 
     private static FundTaxDecision Decide(decimal rate, decimal tax, decimal netTax, decimal held) =>

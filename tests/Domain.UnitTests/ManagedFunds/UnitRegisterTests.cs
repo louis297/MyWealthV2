@@ -61,6 +61,23 @@ public class UnitRegisterTests
     [SetUp]
     public void Clear() => _lines.Clear();
 
+    /// <summary>Fund-tax R8: six weeks run from the day an Account last came from 0 units to some.</summary>
+    [Test]
+    public void AnAccount_IsAUnitHolderSinceItsUnitsLastCameFrom0()
+    {
+        UnitRegister.BecameHolderOn([]).ShouldBeNull();
+        Issue(1, Start, 100m);
+        Issue(1, Start.AddDays(3), 50m);
+        Cancel(1, Start.AddDays(4), 60m);
+        UnitRegister.BecameHolderOn(_lines).ShouldBe(Start);
+
+        Cancel(1, Start.AddDays(5), 90m);
+        UnitRegister.BecameHolderOn(_lines).ShouldBeNull();
+        Issue(1, Start.AddDays(9), 10m);
+        Issue(1, Start.AddDays(12), 10m);
+        UnitRegister.BecameHolderOn(_lines.AsEnumerable().Reverse()).ShouldBe(Start.AddDays(9));
+    }
+
     [Test]
     public void ALine_NamesTheFundTheAccountTheDayAndTheUnits()
     {

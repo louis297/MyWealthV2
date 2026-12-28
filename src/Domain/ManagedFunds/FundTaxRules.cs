@@ -132,4 +132,10 @@ public static class FundTaxRules
     public static DateOnly AdjustmentDueOn(DateOnly to) => EndOfMonthAfter(to, 2);
 
     private static DateOnly EndOfMonthAfter(DateOnly to, int months) => to.AddDays(1).AddMonths(months).AddDays(-1);
+
+    /// <summary>R8: the last day for the IRD number of who became a unit holder on <paramref name="becameHolderOn"/>.</summary>
+    public static DateOnly IrdNumberDueBy(DateOnly becameHolderOn) => default;
+
+    /// <summary>R8: whether a New Zealand resident has not given their IRD number, and the day for it has passed.</summary>
+    public static bool IsIrdNumberOverdue(CustomerTaxProfile profile, DateOnly becameHolderOn, DateOnly today) => default;
 }

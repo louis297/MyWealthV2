@@ -21,6 +21,10 @@ public static class UnitRegister
     public static decimal OnIssue(IEnumerable<UnitRegisterLine> lines, DateOnly? day = null) =>
         UnitsOn(lines, day).Values.Sum();
 
+    /// <summary>Fund-tax R8: the day of the line that last took the units of one Account from 0 to above 0; none for an Account that
+    /// holds none.</summary>
+    public static DateOnly? BecameHolderOn(IEnumerable<UnitRegisterLine> lines) => default;
+
     /// <summary>R18: the Accounts, by id, whose units over every line are not the quantity they hold; an Account that is on
     /// one side only counts 0 on the other.</summary>
     public static IReadOnlyList<UnitRegisterDifference> Differences(
