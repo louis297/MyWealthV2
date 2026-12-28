@@ -65,7 +65,7 @@ public class CustomerTaxProfile : BaseAuditableEntity
         return profile;
     }
 
-    /// <summary>R3, R6: replaces the three attributes.</summary>
+    /// <summary>R3, R6: replaces the three attributes. A stored IRD number stays, and is not said to be not held.</summary>
     public void Set(
         TaxResidency residency,
         bool irdNumberHeld,
@@ -74,7 +74,7 @@ public class CustomerTaxProfile : BaseAuditableEntity
         DateTimeOffset updatedAt,
         HolderKind? holderKind = null)
     {
-        if (RefusalOf(residency, irdNumberHeld, rwtRatePercent, holderKind) is { } refusal)
+        if ((RefusalOf(residency, irdNumberHeld, rwtRatePercent, holderKind) ?? RefusalOfHeld(irdNumberHeld)) is { } refusal)
         {
             throw new DomainException(refusal);
         }
@@ -116,17 +116,48 @@ public class CustomerTaxProfile : BaseAuditableEntity
         return irdNumberHeld ? null : "A rate can be chosen only when the IRD number is held.";
     }
 
-    /// <summary>Fund-tax-statements R5: stores the IRD number. <c>false</c> when it is the number that is stored.</summary>
-    public bool StoreIrdNumber(IrdNumber number, int byUserId, DateTimeOffset now) => default;
+    /// <summary>Fund-tax-statements R5: stores the IRD number, only while the firm states that it holds it. <c>false</c>, and nothing
+    /// changes, when it is the number that is stored. The three attributes and who wrote them last stay.</summary>
+    public bool StoreIrdNumber(IrdNumber number, int byUserId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(number);
+        if (RefusalOfIrdNumber() is { } refusal)
+        {
+            throw new DomainException(refusal);
+        }
+
+        if (IrdNumber == number)
+        {
+            return false;
+        }
+
+        IrdNumber = number;
+        IrdNumberStoredByUserId = byUserId;
+        IrdNumberStoredAt = now;
+        return true;
+    }
 
     /// <summary>Fund-tax-statements R5: takes the stored number away. <c>false</c> when none is stored.</summary>
-    public bool RemoveIrdNumber() => default;
+    public bool RemoveIrdNumber()
+    {
+        if (IrdNumber is null)
+        {
+            return false;
+        }
+
+        IrdNumber = null;
+        IrdNumberStoredByUserId = null;
+        IrdNumberStoredAt = null;
+        return true;
+    }
 
     /// <summary>Fund-tax-statements R4, R5: why no number can be stored on this profile, or <c>null</c> when one can.</summary>
-    public string? RefusalOfIrdNumber() => default;
+    public string? RefusalOfIrdNumber() => IrdNumberHeld ? null : "Record on the tax profile that the IRD number is held first.";
 
-    /// <summary>Fund-tax-statements R5: why <paramref name="irdNumberHeld"/> cannot be saved, or <c>null</c> when it can.</summary>
-    public string? RefusalOfHeld(bool irdNumberHeld) => default;
+    /// <summary>Fund-tax-statements R5: why <paramref name="irdNumberHeld"/> cannot be saved, or <c>null</c> when it can: the firm does
+    /// not state that it holds no number while the platform stores one.</summary>
+    public string? RefusalOfHeld(bool irdNumberHeld) =>
+        !irdNumberHeld && IrdNumber is not null ? "Remove the stored IRD number first." : null;
 
     /// <summary>Fund-tax R5: why no investor rate notice can be recorded with this profile, or <c>null</c> when one can.</summary>
     public string? RefusalOfInvestorRate()
