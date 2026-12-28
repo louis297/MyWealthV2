@@ -3,7 +3,7 @@ title: Adviser Portal — Chart look
 status: accepted
 language: en
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-29
 related:
   - README.md
   - adviser-portal-visual-language.md
@@ -19,6 +19,7 @@ related:
   - ../features/performance-report.md
   - ../customer-portal/customer-portal-look.md
   - ../glossary.md
+  - ../features/fund-update.md
 ---
 
 # Adviser Portal — Chart look
@@ -323,6 +324,8 @@ A report draws its charts on the server, inside its generator, with QuestPDF (re
 - **End labels in place of reading a day.** A PDF has no pointer. So a series has an end label at the right of the plot, beside its last value: the value, and under it the name of the series, the same name the legend would give it. An amount of money is written in full, as the tables of the report write it, and not in the format of the axis, which would round it; a return has a sign and two decimals (performance-report R36). A chart of one series has the value only: its title names the series. When two end labels would overlap, they are moved apart, up and down, each as little as is needed and in the order of their values. Neither is left out: the last values are the figures that a reader of a page cannot get from the chart in another way, and a value that ends near its reference line is the common case.
 - **Legend.** Under the plot, for what no end label names: the hollow marker when a day is incomplete, and a series that has no end label. A series named by its end label is not named again.
 - **Bars.** The value written at the end of a bar stays inside the plot. When it would cross the labels of the time axis or the top of the plot, the value axis takes one more step on that side. A value stands on a box of the ground colour, drawn over the grid lines and under the text, so that no grid line runs through a figure. The values are written only when every one of them fits its slot (performance-report R34).
+- **Pie.** Clockwise from the top, one slice per part above 0, in the order of the table, with a gap of 1 point in the ground colour between two slices. The slices take `chart-1` and `chart-ref` in turn, and the last of an odd number of three or more `chart-3`, so that no two neighbours share a fill. A slice is told from another by its label and not by its colour: outside it, on a short line, its name and its percentage with two decimals. One part alone is a full circle in `chart-1` ([fund-update.md](../features/fund-update.md) R39; accepted 2026-12-29, not landed).
+- **Risk scale.** Seven boxes in a row, numbered 1 to 7. The box of the category is filled with the text colour and its number is in the ground colour; the others have a border and no fill. No colour tells one category from another ([fund-update.md](../features/fund-update.md) R39; accepted 2026-12-29, not landed).
 - **Figures.** Every figure of a chart is in a table of the report. Each report's spec says where.
 
 Which charts a report draws is its spec's choice. The performance report draws the three that the first mockup of 2026-12-05 drew as an example of this look (performance-report R32–R34): the value with the opening value plus the net contributions as a reference line; the cumulative time-weighted return, with 0 included; and the return of each month as bars.
@@ -499,3 +502,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [account-performance.md](../features/account-performance.md) | "Still open": the flows of a period are sent by `GET /accounts/{id}/performance`; marking them on the chart is performance roadmap PF4 |
 | 2026-12-06 | [performance-report.md](../features/performance-report.md) | Intro and "Charts in a report PDF": the performance report is the first report that draws a chart, and its spec sets the measures, the builder's place and its three charts; the tick functions take the character width and the gap; a reference line counts for the value axis; an end label of money writes the amount in full; the value of a bar stands on a box of the ground colour and is written only when all fit. "Tests": the worked cases are the test of `ReportChartTicks`. "Still open": the row of the performance report is closed |
 | 2026-12-06 | [adviser-portal-performance.md](adviser-portal-performance.md) | "Out": the pages that show a return, and the flows marked on a chart. "The parts of a chart": the time axis with a flow row. "Marks": the flow mark. "The header": a fourth header, key figure only. "Reading a day": the lines of a chart of a performance read. "The footer": the legend of a flow mark and of a dashed stretch of a return. "Colours": `--chart-ref` is added. "The two charts of the portal": the chart of a performance read; the account chart is that of an External account. CH8. "Still open": the flows on the account chart are closed |
+| 2026-12-29 | [fund-update.md](../features/fund-update.md) | "Charts in a report PDF": the rules of a pie and of a risk scale, which the portal does not draw. Accepted 2026-12-29, not landed |

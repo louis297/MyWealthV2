@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-12-27
+updated: 2026-12-29
 related:
   - README.md
   - function-plan.md
@@ -227,7 +227,7 @@ Recorded in discussion (2026-12-22) as one of three candidates, with advice (§1
 
 What it may hold:
 
-- A benchmark beside a return: an index, or a blend of indexes, with a price history of its own, and the return above or below it.
+- A benchmark beside a return: an index, or a blend of indexes, with a price history of its own, and the return above or below it. A benchmark of a managed fund would also fill what its fund update leaves empty: the row and the bars of the market index, and the missing weeks in the risk indicator of a fund younger than five years ([features/fund-update.md](features/fund-update.md) R26, R28, R48; accepted 2026-12-29, not landed).
 - The return of one holding, and contribution: what each holding or currency added to the total. The stored valuation lines hold the value of each holding per day.
 - Attribution against a benchmark: how much of the difference comes from the weights and how much from the choice of Instruments.
 - Risk figures: volatility, drawdown, a ratio.

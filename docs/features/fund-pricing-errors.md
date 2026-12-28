@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-27
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../adr/0013-roles-authorization-single-user-table.md
@@ -20,6 +20,7 @@ related:
   - fund-charges.md
   - fund-tax.md
   - fund-tax-statements.md
+  - fund-update.md
   - valuation-run.md
   - account-valuation.md
   - closed-day-market-data.md
@@ -326,7 +327,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R45 | **What an open error stops.** The plain close of the fund's account in its base currency ([managed-funds.md](managed-funds.md) R14) is refused, 400 under the empty `errors` key, after the refusals of [fund-charges.md](fund-charges.md) R35: `Cannot close an account while a pricing error of the fund is open.` Closing the fund needs its accounts closed, so it needs this too. A draft that is not wanted is deleted. [account-closure.md](account-closure.md) R5 gains one refusal, 400 `errors.AccountId`: a `UnitCompensation` of the Account that is not settled → `The money of a compensation must arrive before the account can be closed.` Nothing else waits for an error: the fund is priced and dealt in while an error is open. After it comes the refusal for tax that is not applied or not paid ([fund-tax.md](fund-tax.md) R34; accepted 2026-12-28, landed 2026-12-28). |
-| R46 | **What later items rely on, and add.** The pages are a portal spec of this item: the check, the errors with their steps, the notice a Customer reads, and a pricing error in the rich seed. MF8 and MF9 work out income and tax from the published prices; MF9 adds the units it cancels for tax at the price of a day to the deals of an error on that day, and says what the tax of a compensation is. MF11 reads the return of a fund from its published prices, so a wrong price stays in the series; it says so where it prints one. Candidate MF20 gives the supervisor a read of the errors. A later reason of a line, direction of a settlement or kind of deal changes no record that is already stored. MF8 is answered: it works the income out from the stored days and reads no price, so a wrong price changes no income; the tax of a compensation stays MF9's ([fund-income.md](fund-income.md) R16, R24, R32; accepted 2026-12-27, landed 2026-12-28). MF9 is answered: units cancelled or issued for tax at a wrong price are deals of the error, and no tax is worked out on a compensation ([fund-tax.md](fund-tax.md) R33; accepted 2026-12-28, landed 2026-12-28). |
+| R46 | **What later items rely on, and add.** The pages are a portal spec of this item: the check, the errors with their steps, the notice a Customer reads, and a pricing error in the rich seed. MF8 and MF9 work out income and tax from the published prices; MF9 adds the units it cancels for tax at the price of a day to the deals of an error on that day, and says what the tax of a compensation is. MF11 reads the return of a fund from its published prices, so a wrong price stays in the series; it says so where it prints one. Candidate MF20 gives the supervisor a read of the errors. A later reason of a line, direction of a settlement or kind of deal changes no record that is already stored. MF8 is answered: it works the income out from the stored days and reads no price, so a wrong price changes no income; the tax of a compensation stays MF9's ([fund-income.md](fund-income.md) R16, R24, R32; accepted 2026-12-27, landed 2026-12-28). MF9 is answered: units cancelled or issued for tax at a wrong price are deals of the error, and no tax is worked out on a compensation ([fund-tax.md](fund-tax.md) R33; accepted 2026-12-28, landed 2026-12-28). MF11 is answered: a wrong price stays in the series, and a return names each `Approved`, `Applied` or `NotMaterial` error on a price it read ([fund-update.md](fund-update.md) R14; accepted 2026-12-29, not landed). |
 | R47 | **Nothing else changes.** A published unit price, its price row, a fund valuation and a fund charge accrual stay as written ([fund-units.md](fund-units.md) R26; [fund-valuation.md](fund-valuation.md) R20; [fund-charges.md](fund-charges.md) R16). So does every stored result that read a wrong price: the stored valuation of an Account that holds units, its advisory fee accrual, its return, its statement and its tax-year figures. A unit holder who did not deal on a day of an error has no entry. Period close gets no new bound: every booking of this slice is at the platform time, which is in an open period, or takes the booking time of a deposit or a payout. No monitoring rule reads a compensation. A fund with no pricing error, and a Tenant with no fund, see no route answer differently, except the new fields that are empty or 0. The simulator does not change: the firm's payment is a credit line that a test or an operator adds on the control surface of the bank, as a deposit is. |
 
 Policies: none new. The reads take `managed-funds.read` and the writes `managed-funds.manage`.
@@ -1093,3 +1094,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-27 | [fund-income.md](fund-income.md) accepted: R46, the income of a fund reads no price. Accepted 2026-12-27, landed 2026-12-28 |
 | 2026-12-28 | [fund-tax.md](fund-tax.md) accepted: R14 to R16, R38, R40, R43, a unit holder tax line as a deal. R45, the refusal that follows. R46, answered. §6, `PricingErrorDeals`. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) accepted: R37, a pointer. No rule changed. Accepted 2026-12-28, landed 2026-12-28 |
+| 2026-12-29 | [fund-update.md](fund-update.md) accepted: R46, answered. No pricing error changes. Accepted 2026-12-29, not landed |

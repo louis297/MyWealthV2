@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -47,6 +47,7 @@ related:
   - fund-charges.md
   - fund-pricing-errors.md
   - fund-tax.md
+  - fund-update.md
 ---
 
 # Account performance
@@ -222,7 +223,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R2 | **Custodial accounts** (roadmap Q1). An External account answers 200 with `status` `NotCustodial` and no figure, also when it has stored valuations of closed days. A Custodial account with no stored valuation answers 200 with `status` `NotValued` and no figure, whatever the dates. Any other answer has `status` `Ok`. The read does not look at the Account's status: a Closed account answers for the days it was valued. A fund account answers as any Custodial account. The figure is the return of that one account in its currency, read from its stored valuations. It is not the return of the managed fund ([managed-funds.md](managed-funds.md) R14, R34; accepted and landed 2026-12-25). |
+| R2 | **Custodial accounts** (roadmap Q1). An External account answers 200 with `status` `NotCustodial` and no figure, also when it has stored valuations of closed days. A Custodial account with no stored valuation answers 200 with `status` `NotValued` and no figure, whatever the dates. Any other answer has `status` `Ok`. The read does not look at the Account's status: a Closed account answers for the days it was valued. A fund account answers as any Custodial account. The figure is the return of that one account in its currency, read from its stored valuations. It is not the return of the managed fund ([managed-funds.md](managed-funds.md) R14, R34; accepted and landed 2026-12-25). The return of the managed fund is `GET /managed-funds/{id}/returns` ([fund-update.md](fund-update.md) R10, R44; accepted 2026-12-29, not landed). |
 | R3 | **The period.** `from` and `to` are days (`yyyy-MM-dd`), inclusive. The **first day** of the account is the day of its earliest stored valuation; `valuedThrough` is the last (valuation-run R5). `to` defaults to `valuedThrough`. `to` after `valuedThrough` → 400 `errors.To` (`A return can be read only up to the last day the account is valued for.`). `to` before the first day → 400 `errors.To`. `from` defaults to the first day, and a `from` before the first day is read as the first day. `from` after `to` → 400 `errors.From`. Not a date → 400 `errors.From` / `errors.To`. More than 3,660 days → 400 `errors.From` (`A period covers at most 3,660 days.`). Then, when the opening value is 0 (R4) and the day `from` has no money in, the period starts at the first day in it that has money in: a return is not measured over days on which nothing was invested. The answer's `from` is the day the period starts; `dayCount` is the number of days from it to `to`. With no such day, `from` stays and both returns are `NoCapital` (R18, R21). `valuedThrough` of an Account that holds units of a managed fund stays behind while a unit price of the fund is held, and a return is read up to it ([fund-units.md](fund-units.md) R36; accepted 2026-12-25, landed 2026-12-26). |
 | R4 | **Opening and closing value.** The **opening day** is the day before `from`. The opening value is the `total` of its stored valuation; when `from` is the first day there is none, and the opening value is 0 and counts as complete. The closing value is the `total` of the stored valuation of `to`. |
 | R5 | **Only stored valuations** (roadmap M1). The value of a day is the `total` of its stored valuation, in the Account's currency, and is used only when that valuation is `complete`. The total of an incomplete day leaves a holding out (account-valuation R16) and is never used as a value. The read values no day again. |
@@ -648,3 +649,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-26 | [fund-charges.md](fund-charges.md) | R7: a `Fee` leg of kind `Management` or `FundExpense` has the effect `None`. Accepted, landed 2026-12-26 |
 | 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | R7: the leg of a `UnitCompensation` has the effect `None`. Accepted, landed 2026-12-27 |
 | 2026-12-28 | [fund-tax.md](fund-tax.md) | R7, R11: units cancelled or issued for the tax of a managed fund have the effect `WithholdingTax`. Accepted 2026-12-28, landed 2026-12-28 |
+| 2026-12-29 | [fund-update.md](fund-update.md) | R2: a pointer to the return of a managed fund. No rule changed. Accepted 2026-12-29, not landed |

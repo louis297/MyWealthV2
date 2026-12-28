@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-28
+updated: 2026-12-29
 related:
   - README.md
   - glossary.md
@@ -23,6 +23,7 @@ related:
   - features/fund-income.md
   - features/fund-tax.md
   - features/fund-tax-statements.md
+  - features/fund-update.md
 ---
 
 # Domain model
@@ -1522,6 +1523,34 @@ Invariants:
 
 Field rules: [features/fund-tax-statements.md](features/fund-tax-statements.md).
 
+### 8.58 The fund update: the return of a managed fund and the figures of a quarter (accepted 2026-12-29, not landed — fund-update slice)
+
+Feature spec: [features/fund-update.md](features/fund-update.md) §5. A **fund return** and the **fund update figures** are values worked out on a read from the published unit prices, the fund valuations, the fund charge accruals, the fund attributions and the applied fund tax quarters (§8.50 to §8.56), and are stored nowhere. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `FundPriceSeries` | Value | The `Published` unit prices of a fund by day. `PriceOf(day)`, the latest on or before it; `FirstPriceDay` |
+| `FundReturn` | Value | `Of(...)` is the one place that works a fund return out, before tax and after tax, with the pricing errors on the prices it read |
+| `ModelUnitHolder` | Value | The walk of one unit at the top rate: the units, the stretches, the foreign tax carried and the tax accrued |
+| `FundUpdateQuarter` | Static | The quarter ends of a fund, and `Readiness` with `NoPrice`, `NotDealt` and `NotAttributed` |
+| `FundChargesOfYear` | Value | The fund charges of a year to 31 March as percentages of the average net asset value, or an estimate |
+| `FundAssetMix`, `FundTopAssets` | Value | The mix by `AssetCategory` with `Unknown`, and the 10 largest assets as shares of the net asset value |
+| `RiskIndicator` | Value | The annualised standard deviation of at most 260 weekly returns, and the category it falls in by `Bands` |
+| `FundUpdateFigures` | Value | `Of(...)` puts the figures of a quarter end together, with the notes and what is missing |
+| `FundUpdateSettings` | Aggregate | The texts of a fund update, at most one record per fund, written in place, with at most five `KeyPersonnel` |
+| `FundTargetInvestmentMix` | Aggregate | A dated row of a percentage per `AssetCategory`. The first has no `EffectiveFrom`; a row in effect never changes |
+| `FundUpdateRelease` | Entity | The execution of the Fund Update that is the one of a fund and a quarter end. `Replace(now)`, `Withdraw(reason, by, now)`; `IsCurrent` |
+| `PrescribedInvestorRates` (§8.56) | Static (changed) | `Top`, 28: the rate of the model unit holder |
+
+Invariants:
+
+- A fund return before tax is the ratio of two published prices, and reads no other figure.
+- The units of the model unit holder change only at the end of the applied day of a quarter that is applied on or before the last day of the period.
+- The percentages of a target investment mix add up to 100.
+- A fund and a quarter end have at most one release that is neither replaced nor withdrawn. A release is never deleted, and its execution never changes.
+
+Field rules: [features/fund-update.md](features/fund-update.md).
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1699,3 +1728,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-27 | The income of a managed fund (§8.55, with §8.23 and §8.49): `FundTaxSettings`, `FundIncome` and `FundIncomeLine` with their enums, and `FundIncomeRules`; `IncomeThrough` on `ManagedFund`; `TaxYear.OfDay` and `DaysIn`; three counts on `ValuationRun`. No domain event. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
 | 2026-12-28 | The tax of the unit holders of a managed fund (§8.56, with §8.6, §8.9, §8.23, §8.49 to §8.51 and §8.54): `InvestorRateNotice` and `PrescribedInvestorRates`; `FundAttribution`, `FundTaxQuarter` and `FundTaxLine` with their enums, and `FundTaxRules`; `AttributedThrough` on `ManagedFund`; two reasons of a register line, two source kinds, one match method, two kinds of a fund valuation line and the kind of a pricing error deal; four counts on `ValuationRun`. No domain event. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
 | 2026-12-28 | The tax year of a unit holder and the figures for Inland Revenue (§8.57, with §6, §8.55, §8.56 and `CustomerTaxProfile`): `IrdNumber`; `UnitHolderTaxSummary`, `FundTaxYear`, `QuarterReturnFigures`, `UnitHolderParticulars` and `InlandRevenueFileLayout`, all worked out and stored nowhere; the entity `InlandRevenueFile`; an IRD number on the tax profile of a Customer and on the tax settings of a fund; the domain event `FundTaxQuarterApplied`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
+| 2026-12-29 | The fund update of a managed fund (§8.58, with §8.56): `FundPriceSeries`, `FundReturn`, `ModelUnitHolder`, `FundUpdateQuarter`, `FundChargesOfYear`, `FundAssetMix`, `FundTopAssets`, `RiskIndicator` and `FundUpdateFigures`, all worked out and stored nowhere; the aggregates `FundUpdateSettings` and `FundTargetInvestmentMix`; the entity `FundUpdateRelease`; `PrescribedInvestorRates.Top`. No domain event. Accepted 2026-12-29, not landed ([features/fund-update.md](features/fund-update.md)) |
