@@ -214,6 +214,18 @@ public sealed class TransactionSource : ValueObject
         return new TransactionSource(TransactionSourceKind.FundTax, linePublicId);
     }
 
+    /// <summary>The source of what a managed fund paid Inland Revenue, or was refunded: the fund tax quarter's PublicId (fund-tax
+    /// R29).</summary>
+    public static TransactionSource FundTaxPayment(Guid quarterPublicId)
+    {
+        if (quarterPublicId == Guid.Empty)
+        {
+            throw new DomainException("A fund tax payment source needs the fund tax quarter's PublicId.");
+        }
+
+        return new TransactionSource(TransactionSourceKind.FundTaxPayment, quarterPublicId);
+    }
+
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
         kind switch
@@ -237,6 +249,7 @@ public sealed class TransactionSource : ValueObject
             TransactionSourceKind.PricingErrorCompensation => PricingErrorCompensation(publicId ?? Guid.Empty),
             TransactionSourceKind.PricingErrorPayment => PricingErrorPayment(publicId ?? Guid.Empty),
             TransactionSourceKind.FundTax => FundTax(publicId ?? Guid.Empty),
+            TransactionSourceKind.FundTaxPayment => FundTaxPayment(publicId ?? Guid.Empty),
             _ => new TransactionSource(kind, publicId)
         };
 

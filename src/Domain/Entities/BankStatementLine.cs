@@ -318,6 +318,16 @@ public class BankStatementLine : BaseAuditableEntity
         PricingErrorId = pricingErrorId;
     }
 
+    /// <summary>Fund-tax R29: why this line cannot be the payment of <paramref name="taxPayable"/> to Inland Revenue, or its refund
+    /// when that is below 0; <c>null</c> when it can. The amount is not read.</summary>
+    public bool CanPayFundTax(decimal taxPayable) => false;
+
+    /// <summary>Fund-tax R29: a person recorded this line as the tax of a managed fund for a quarter; its entry is posted on the
+    /// account of the fund.</summary>
+    public void MatchToFundTax(int accountId, int transactionId, int fundTaxQuarterId, int byUserId, DateTimeOffset at)
+    {
+    }
+
     /// <summary>Fund-charges R28: the debit line of a fund charge payment; its <c>Fee</c> is posted.</summary>
     public void MarkFundCharge(int accountId, int transactionId, int fundChargePaymentId, DateTimeOffset at)
     {

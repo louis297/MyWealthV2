@@ -72,5 +72,9 @@ public enum TransactionSourceKind
 
     /// <summary>Units cancelled for the tax of a managed fund, or issued for a tax credit; the source id is the tax line's
     /// PublicId (fund-tax R23).</summary>
-    FundTax = 18
+    FundTax = 18,
+
+    /// <summary>What a managed fund paid Inland Revenue for a quarter, or was refunded; the source id is the fund tax quarter's
+    /// PublicId (fund-tax R29).</summary>
+    FundTaxPayment = 19
 }

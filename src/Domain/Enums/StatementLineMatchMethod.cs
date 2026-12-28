@@ -32,5 +32,9 @@ public enum StatementLineMatchMethod
     FundCharge = 10,
 
     /// <summary>What the firm paid into a fund bank account for a pricing error (fund-pricing-errors R33).</summary>
-    PricingErrorPayment = 11
+    PricingErrorPayment = 11,
+
+    /// <summary>The tax of a managed fund that the firm paid to Inland Revenue from a fund bank account, or that came back into it
+    /// (fund-tax R29).</summary>
+    FundTaxPayment = 12
 }

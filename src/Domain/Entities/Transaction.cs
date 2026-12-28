@@ -1814,6 +1814,17 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>The memo of a refund of the tax of a managed fund (fund-tax R29).</summary>
+    public const string FundTaxRefundMemo = "PIE tax refund";
+
+    /// <summary>
+    /// The tax of <paramref name="quarter"/> on the account of its fund (fund-tax R29), from the bank's <paramref name="line"/>: a
+    /// <c>TransferOut</c> with the payment detail, or a <c>TransferIn</c> with the bank receipt detail when Inland Revenue paid the
+    /// fund. One <c>Principal</c> cash leg.
+    /// </summary>
+    public static Transaction PostFundTaxPayment(Account account, FundTaxQuarter quarter, BankStatementLine line, DateTimeOffset bookedAt) =>
+        new();
+
     /// <summary>
     /// What the firm paid into the fund of <paramref name="error"/> (fund-pricing-errors R33), on an account of the fund in the
     /// base currency: a <c>TransferIn</c> with one <c>Principal</c> cash leg and the bank receipt detail.

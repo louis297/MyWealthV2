@@ -236,6 +236,17 @@ internal static class FundTaxDb
             .Include(row => row.PaymentDetail).Include(row => row.BankReceiptDetail)
             .SingleAsync(row => row.Id == id));
 
+    /// <summary>Puts the payment of the tax of the fund on a day of the past, as if its line had come then.</summary>
+    public static Task BookPaymentOnAsync(Guid fundId, DateOnly day) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var id = await FundIdAsync(db, fundId);
+        var changed = await db.Transactions.IgnoreQueryFilters()
+            .Where(row => db.FundTaxQuarters.IgnoreQueryFilters().Any(quarter => quarter.ManagedFundId == id && quarter.PaymentTransactionId == row.Id))
+            .ExecuteUpdateAsync(row => row.SetProperty(transaction => transaction.BookedAt, FundValuationDb.At(day, 13)));
+        changed.ShouldBe(1);
+        return changed;
+    });
+
     private static Task<int> FundIdAsync(MyWealthV2.Infrastructure.Data.ApplicationDbContext db, Guid fundId) =>
         db.ManagedFunds.IgnoreQueryFilters().Where(row => row.PublicId == fundId).Select(row => row.Id).SingleAsync();
 }
