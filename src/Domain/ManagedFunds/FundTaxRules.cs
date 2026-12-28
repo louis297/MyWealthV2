@@ -125,9 +125,11 @@ public static class FundTaxRules
 
     /// <summary>R30: the last day of the month after a quarter that ends on <paramref name="to"/>, by which the Act asks for the
     /// payment.</summary>
-    public static DateOnly PaymentDueOn(DateOnly to) => default;
+    public static DateOnly PaymentDueOn(DateOnly to) => EndOfMonthAfter(to, 1);
 
     /// <summary>R30: the last day of the second month after it, by which the Act asks for the adjustment of the unit
     /// holders.</summary>
-    public static DateOnly AdjustmentDueOn(DateOnly to) => default;
+    public static DateOnly AdjustmentDueOn(DateOnly to) => EndOfMonthAfter(to, 2);
+
+    private static DateOnly EndOfMonthAfter(DateOnly to, int months) => to.AddDays(1).AddMonths(months).AddDays(-1);
 }

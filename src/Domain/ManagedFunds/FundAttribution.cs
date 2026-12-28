@@ -56,5 +56,38 @@ public class FundAttribution
     /// <summary>R10, R11: shares <paramref name="income"/> by the <paramref name="unitsByAccount"/> of the end of the day before.
     /// The only way to build one.</summary>
     public static FundAttribution From(
-        FundIncome income, IReadOnlyDictionary<int, decimal> unitsByAccount, int runId, DateTimeOffset at) => new();
+        FundIncome income, IReadOnlyDictionary<int, decimal> unitsByAccount, int runId, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(income);
+        ArgumentNullException.ThrowIfNull(unitsByAccount);
+        if (unitsByAccount.Values.Any(units => units < 0m))
+        {
+            throw new DomainException("An account cannot have fewer than 0 units at the end of a day.");
+        }
+
+        var unitsOnIssue = unitsByAccount.Values.Sum();
+        var attribution = new FundAttribution
+        {
+            TenantId = income.TenantId,
+            ManagedFundId = income.ManagedFundId,
+            Date = income.Date,
+            TaxYear = income.TaxYear,
+            FundIncomeId = income.Id,
+            UnitsOnIssue = unitsOnIssue,
+            TaxableAmount = income.TaxableAmount,
+            ImputationCredits = income.ImputationCredits,
+            ForeignTaxCredits = income.ForeignTaxCredits,
+            Complete = income.Complete,
+            ValuationRunId = runId,
+            AttributedAt = at
+        };
+        attribution._lines.AddRange(unitsByAccount
+            .Where(account => account.Value > 0m)
+            .OrderBy(account => account.Key)
+            .Select(account => FundAttributionLine.Of(income, account.Key, account.Value, unitsOnIssue)));
+        attribution.LineCount = attribution._lines.Count;
+        attribution.AttributedAmount = attribution._lines.Sum(line => line.Amount);
+        attribution.UnattributedAmount = attribution.TaxableAmount - attribution.AttributedAmount;
+        return attribution;
+    }
 }

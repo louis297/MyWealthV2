@@ -85,32 +85,103 @@ public class FundTaxQuarter : BaseAuditableEntity
     public IReadOnlyList<FundTaxLine> Lines => _lines;
 
     /// <summary>R40: what a person can do with it now.</summary>
-    public IReadOnlyList<FundTaxQuarterStep> Allowed => [];
+    public IReadOnlyList<FundTaxQuarterStep> Allowed => this switch
+    {
+        { Status: FundTaxQuarterStatus.Held } => [FundTaxQuarterStep.Release],
+        { PaymentStatus: FundTaxPaymentStatus.Due } => [FundTaxQuarterStep.RecordPayment],
+        _ => []
+    };
 
     /// <summary>R14: the quarter <paramref name="period"/> of <paramref name="fund"/> from its lines. <paramref name="complete"/>:
     /// no day of it is incomplete. The only way to build one.</summary>
     public static FundTaxQuarter WorkOut(
         ManagedFund fund, FundTaxPeriod period, bool complete, IReadOnlyCollection<FundTaxLineInput> lines, int runId,
-        DateTimeOffset at) => new();
+        DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        ArgumentNullException.ThrowIfNull(lines);
+        fund.EnsureHasUnit();
+        if (lines.Select(line => line.AccountId).Distinct().Count() != lines.Count)
+        {
+            throw new DomainException("An account has one tax line in a quarter.");
+        }
+
+        var quarter = new FundTaxQuarter
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            TaxYear = period.TaxYear,
+            Quarter = period.Quarter,
+            From = period.From,
+            To = period.To,
+            Status = complete ? FundTaxQuarterStatus.Ready : FundTaxQuarterStatus.Held,
+            Complete = complete,
+            AttributedAmount = lines.Sum(line => line.AttributedAmount),
+            WorkedOutRunId = runId,
+            WorkedOutAt = at
+        };
+        quarter._lines.AddRange(lines.OrderBy(line => line.AccountId).Select(line => FundTaxLine.WorkOut(quarter, line)));
+        return quarter;
+    }
 
     /// <summary>R18: a person has it applied as it was worked out.</summary>
     public void Release(string reason, int byUserId, DateTimeOffset now)
     {
+        if (Status != FundTaxQuarterStatus.Held)
+        {
+            throw new FundTaxQuarterStatusException(NotHeldMessage);
+        }
+
+        var text = reason?.Trim() ?? string.Empty;
+        if (text.Length is < 1 or > ReleaseReasonMaxLength)
+        {
+            throw new DomainException($"Reason must be 1 to {ReleaseReasonMaxLength} characters.");
+        }
+
+        Status = FundTaxQuarterStatus.Ready;
+        ReleaseReason = text;
+        ReleasedByUserId = byUserId;
+        ReleasedAt = now;
     }
 
     /// <summary>R24: every line has its outcome, and the dealing of <paramref name="day"/> ends.</summary>
     public void MarkApplied(DateOnly day, decimal price, int runId, DateTimeOffset at)
     {
+        if (Status != FundTaxQuarterStatus.Ready || _lines.Any(line => line.Outcome is null))
+        {
+            throw new DomainException("A quarter is applied once, when it is ready and each of its lines has its outcome.");
+        }
+
+        Status = FundTaxQuarterStatus.Applied;
+        AppliedDay = day;
+        Price = price;
+        AppliedRunId = runId;
+        AppliedAt = at;
+        UnitsIssued = _lines.Where(line => line.Outcome == FundTaxLineOutcome.UnitsIssued).Sum(line => line.Units!.Value);
+        UnitsCancelled = _lines.Sum(line => line.Units!.Value) - UnitsIssued;
+        TaxPayable = _lines.Sum(line => line.Amount!.Value);
+        PaymentStatus = TaxPayable == 0m ? FundTaxPaymentStatus.None : FundTaxPaymentStatus.Due;
     }
 
     /// <summary>R29: refuses a quarter that has nothing to pay, or whose payment is recorded.</summary>
     public void EnsurePaymentDue()
     {
+        if (PaymentStatus != FundTaxPaymentStatus.Due)
+        {
+            throw new FundTaxQuarterStatusException(NoPaymentMessage);
+        }
     }
 
     /// <summary>R29: the bank's line <paramref name="statementLineId"/> paid it, and <paramref name="transactionId"/> is its entry on
     /// the fund's account.</summary>
     public void RecordPayment(int statementLineId, int transactionId, int byUserId, DateTimeOffset now)
     {
+        EnsurePaymentDue();
+        PaymentStatus = FundTaxPaymentStatus.Recorded;
+        PaymentStatementLineId = statementLineId;
+        PaymentTransactionId = transactionId;
+        PaymentRecordedByUserId = byUserId;
+        PaymentRecordedAt = now;
     }
 }

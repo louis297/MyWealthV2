@@ -90,9 +90,38 @@ public class FundTaxLine : BaseEntity
 
     /// <summary>R16: what the line of the next quarter brings forward, when that is in the same tax year. An exited line carries
     /// nothing (R21).</summary>
-    public decimal CarriedToNextQuarter => 0m;
+    public decimal CarriedToNextQuarter =>
+        Outcome == FundTaxLineOutcome.Exited ? 0m : ForeignTaxCreditsCarriedForward;
 
-    internal static FundTaxLine WorkOut(FundTaxQuarter quarter, FundTaxLineInput input) => new() { FundTaxQuarter = quarter };
+    internal static FundTaxLine WorkOut(FundTaxQuarter quarter, FundTaxLineInput input)
+    {
+        var imputationCredits = FundTaxRules.Money(input.ImputationCredits);
+        var foreignTaxCredits = FundTaxRules.Money(input.ForeignTaxCredits);
+        var figures = FundTaxRules.Work(
+            input.Rate.RatePercent, input.AttributedAmount, input.ForeignTaxCreditsBroughtForward, foreignTaxCredits,
+            imputationCredits, quarter.Quarter);
+        return new FundTaxLine
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = quarter.TenantId,
+            FundTaxQuarter = quarter,
+            AccountId = input.AccountId,
+            CustomerUserId = input.CustomerUserId,
+            AttributedAmount = input.AttributedAmount,
+            RatePercent = input.Rate.RatePercent,
+            RateBasis = input.Rate.Basis,
+            InvestorRateNoticeId = input.Rate.Notice?.Id,
+            Tax = figures.Tax,
+            ImputationCredits = imputationCredits,
+            ImputationCreditsUsed = figures.ImputationCreditsUsed,
+            ForeignTaxCredits = foreignTaxCredits,
+            ForeignTaxCreditsBroughtForward = input.ForeignTaxCreditsBroughtForward,
+            ForeignTaxCreditsUsed = figures.ForeignTaxCreditsUsed,
+            ForeignTaxCreditsCarriedForward = figures.ForeignTaxCreditsCarriedForward,
+            ForeignTaxCreditsForfeited = figures.ForeignTaxCreditsForfeited,
+            NetTax = figures.NetTax
+        };
+    }
 
     /// <summary>R20 to R22: what is done with the line when its Account holds <paramref name="held"/> units at
     /// <paramref name="price"/>. Changes nothing.</summary>
@@ -103,5 +132,24 @@ public class FundTaxLine : BaseEntity
     public void Apply(
         decimal held, decimal price, int unitDecimals, int moneyDecimals, int? transactionId, DateTimeOffset at)
     {
+        if (FundTaxQuarter.Status != FundTaxQuarterStatus.Ready || Outcome is not null)
+        {
+            throw new DomainException("The tax of an account is applied once, for a quarter that is ready.");
+        }
+
+        var decision = Decide(held, price, unitDecimals, moneyDecimals);
+        if (decision.Units > 0m != transactionId is not null)
+        {
+            throw new DomainException("A tax line names the transaction that moved its units, and none when no unit moved.");
+        }
+
+        Outcome = decision.Outcome;
+        AppliedRatePercent = decision.AppliedRatePercent;
+        Price = price;
+        HeldBefore = held;
+        Units = decision.Units;
+        Amount = decision.Amount;
+        TransactionId = transactionId;
+        AppliedAt = at;
     }
 }
