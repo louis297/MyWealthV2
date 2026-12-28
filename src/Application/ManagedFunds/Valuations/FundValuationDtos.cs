@@ -73,6 +73,16 @@ public sealed class FundValuationLineDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? PricingErrorId { get; init; }
 
+    /// <summary>The quarter of a <c>TaxPayable</c> or a <c>TaxReceivable</c> line (fund-tax R42).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? FundTaxQuarterId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TaxYear { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Quarter { get; init; }
+
     public required string Currency { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

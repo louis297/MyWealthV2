@@ -131,6 +131,24 @@ internal sealed class FundDayLines(
         return rows.Select(row => FundValuationLine.ForFirmPayment(row.error, row.AccountId)).ToList();
     }
 
+    /// <summary>Fund-tax R27: a line for each tax quarter that was applied on an earlier day and whose payment is not in the cash of the
+    /// fund at the end of the day, on the fund's account in its base currency. It is in that currency, so it needs no rate.</summary>
+    public async Task<List<FundValuationLine>> OfTaxAsync(CancellationToken cancellationToken)
+    {
+        var end = LedgerDay.End(day);
+        var rows = await (
+                from quarter in db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { quarter.TenantId, FundId = (int?)quarter.ManagedFundId } equals new { account.TenantId, FundId = account.ManagedFundId }
+                where quarter.TenantId == fund.TenantId && quarter.ManagedFundId == fund.Id && account.Currency == fund.BaseCurrency
+                      && quarter.AppliedDay < day && quarter.TaxPayable != 0m
+                      && !db.Transactions.IgnoreQueryFilters().Any(posting => posting.Id == quarter.PaymentTransactionId && posting.BookedAt < end)
+                orderby quarter.To
+                select new { quarter, AccountId = account.Id })
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => FundValuationLine.ForTax(row.quarter, row.AccountId, fund.BaseCurrency)).ToList();
+    }
+
     /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>
     private async Task<FundLineFold> FoldAsync(decimal amount, string currency, CancellationToken cancellationToken)
     {

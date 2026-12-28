@@ -79,6 +79,11 @@ internal static class FundValuationReader
         var errors = await db.PricingErrors.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == fund.TenantId && errorIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+        var quarterIds = lines.Where(line => line.FundTaxQuarterId != null).Select(line => line.FundTaxQuarterId!.Value).ToList();
+        var quarters = await db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && quarterIds.Contains(row.Id))
+            .Select(row => new { row.Id, row.PublicId, row.TaxYear, row.Quarter })
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
         var expenseIds = lines.Where(line => line.FundExpenseId != null).Select(line => line.FundExpenseId!.Value).ToList();
         var expenses = await db.FundExpenses.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == fund.TenantId && expenseIds.Contains(row.Id))
@@ -94,6 +99,7 @@ internal static class FundValuationReader
                 var valuation = line.StoredValuationId is { } valuationId ? valuations[valuationId] : null;
                 var dividend = line.CorporateActionEntitlementId is { } entitlementId ? dividends[entitlementId] : null;
                 var settlement = line.DealingSettlementId is { } settlementId ? settlements[settlementId] : null;
+                var quarter = line.FundTaxQuarterId is { } quarterId ? quarters[quarterId] : null;
                 var expense = line.FundExpenseId is { } expenseId ? expenses[expenseId] : null;
                 var charge = IsCharge(line.Kind) ? charges!.Of(line.FundExpenseId) : (FundChargeSum?)null;
                 return (Line: line, Item: new FundValuationLineDto
@@ -111,6 +117,9 @@ internal static class FundValuationReader
                     PricingDay = settlement?.PricingDay,
                     Direction = settlement?.Direction.ToString(),
                     PricingErrorId = line.PricingErrorId is { } errorId ? errors[errorId] : null,
+                    FundTaxQuarterId = quarter?.PublicId,
+                    TaxYear = quarter?.TaxYear,
+                    Quarter = quarter?.Quarter,
                     Currency = line.Currency,
                     GrossAmount = dividend?.GrossAmount,
                     ForeignTax = dividend?.ForeignTax,
@@ -134,6 +143,7 @@ internal static class FundValuationReader
             .ThenBy(row => row.Item.CorporateActionId)
             .ThenBy(row => row.Item.PricingDay)
             .ThenBy(row => row.Line.PricingErrorId)
+            .ThenBy(row => row.Line.FundTaxQuarterId)
             .ThenBy(row => row.Item.FundExpenseName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Item.FundExpenseId)
             .ToList();

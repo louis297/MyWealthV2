@@ -68,6 +68,8 @@ public class FundTaxPaymentTests : TestBase
         var line = (await FundValuationDb.StoredAsync(world.FundId))[^1].Lines
             .Where(row => row.Kind == FundValuationLineKind.TaxReceivable).ShouldHaveSingleItem();
         (line.Amount, line.Side).ShouldBe((51.87m, FundValuationLineSide.Asset));
-        (await ReservedAsync(world)).ShouldBe(before);
+
+        // Only the redemption of A, 400,000 units at 1.0420, is reserved with what was before it (fund-dealing R25).
+        (await ReservedAsync(world)).ShouldBe(before + 416_800m);
     }
 }

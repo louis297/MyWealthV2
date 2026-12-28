@@ -119,7 +119,8 @@ public class StoreFundValuations(
                         .. await builder.OfAccountsAsync(valuations, token),
                         .. await builder.OfDividendsAsync(token),
                         .. await builder.OfSettlementsAsync(token),
-                        .. await builder.OfPricingErrorsAsync(token)
+                        .. await builder.OfPricingErrorsAsync(token),
+                        .. await builder.OfTaxAsync(token)
                     ];
 
                     var charges = await AccrueFundCharges.ReadAsync(
