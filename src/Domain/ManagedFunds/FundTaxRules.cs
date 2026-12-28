@@ -122,4 +122,12 @@ public static class FundTaxRules
             ? new FundTaxDecision(FundTaxLineOutcome.UnitsIssued, ratePercent, units, netTax)
             : new FundTaxDecision(FundTaxLineOutcome.NothingToAdjust, ratePercent, 0m, netTax);
     }
+
+    /// <summary>R30: the last day of the month after a quarter that ends on <paramref name="to"/>, by which the Act asks for the
+    /// payment.</summary>
+    public static DateOnly PaymentDueOn(DateOnly to) => default;
+
+    /// <summary>R30: the last day of the second month after it, by which the Act asks for the adjustment of the unit
+    /// holders.</summary>
+    public static DateOnly AdjustmentDueOn(DateOnly to) => default;
 }

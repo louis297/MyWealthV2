@@ -1,0 +1,116 @@
+namespace MyWealthV2.Domain.ManagedFunds;
+
+/// <summary>
+/// The tax of the unit holders of a managed fund for one quarter (docs/features/fund-tax.md R13 to R24, R29): a line per Account
+/// that was attributed income in it. Worked out once, when every day of it is attributed; held while a day of income is not
+/// complete, until a person releases it; applied at the price of a pricing day; and paid by the firm, which records the bank's
+/// line. In NZD.
+/// </summary>
+public class FundTaxQuarter : BaseAuditableEntity
+{
+    public const int ReleaseReasonMaxLength = 500;
+
+    public const string NotHeldMessage = "This quarter is not held.";
+    public const string NoPaymentMessage = "This quarter has no payment to record.";
+
+    private readonly List<FundTaxLine> _lines = [];
+
+    private FundTaxQuarter()
+    {
+    }
+
+    public Guid PublicId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public int ManagedFundId { get; private set; }
+
+    public int TaxYear { get; private set; }
+
+    /// <summary>1 to 4: April to June, to January to March.</summary>
+    public int Quarter { get; private set; }
+
+    public DateOnly From { get; private set; }
+
+    public DateOnly To { get; private set; }
+
+    public FundTaxQuarterStatus Status { get; private set; }
+
+    /// <summary>R14: every day of it is complete.</summary>
+    public bool Complete { get; private set; }
+
+    /// <summary>R18: with the two below, set by a release.</summary>
+    public string? ReleaseReason { get; private set; }
+
+    public int? ReleasedByUserId { get; private set; }
+
+    public DateTimeOffset? ReleasedAt { get; private set; }
+
+    /// <summary>The sum over the lines.</summary>
+    public decimal AttributedAmount { get; private set; }
+
+    /// <summary>R24: the pricing day it was applied on, set with the fields below.</summary>
+    public DateOnly? AppliedDay { get; private set; }
+
+    public decimal? Price { get; private set; }
+
+    public DateTimeOffset? AppliedAt { get; private set; }
+
+    public int? AppliedRunId { get; private set; }
+
+    public decimal? UnitsCancelled { get; private set; }
+
+    public decimal? UnitsIssued { get; private set; }
+
+    /// <summary>R24: above 0 what the fund owes Inland Revenue, below 0 what it is owed.</summary>
+    public decimal? TaxPayable { get; private set; }
+
+    public FundTaxPaymentStatus PaymentStatus { get; private set; }
+
+    /// <summary>R29: the bank's line, set with the three below.</summary>
+    public int? PaymentStatementLineId { get; private set; }
+
+    public int? PaymentTransactionId { get; private set; }
+
+    public int? PaymentRecordedByUserId { get; private set; }
+
+    public DateTimeOffset? PaymentRecordedAt { get; private set; }
+
+    public int WorkedOutRunId { get; private set; }
+
+    public DateTimeOffset WorkedOutAt { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = null!;
+
+    public IReadOnlyList<FundTaxLine> Lines => _lines;
+
+    /// <summary>R40: what a person can do with it now.</summary>
+    public IReadOnlyList<FundTaxQuarterStep> Allowed => [];
+
+    /// <summary>R14: the quarter <paramref name="period"/> of <paramref name="fund"/> from its lines. <paramref name="complete"/>:
+    /// no day of it is incomplete. The only way to build one.</summary>
+    public static FundTaxQuarter WorkOut(
+        ManagedFund fund, FundTaxPeriod period, bool complete, IReadOnlyCollection<FundTaxLineInput> lines, int runId,
+        DateTimeOffset at) => new();
+
+    /// <summary>R18: a person has it applied as it was worked out.</summary>
+    public void Release(string reason, int byUserId, DateTimeOffset now)
+    {
+    }
+
+    /// <summary>R24: every line has its outcome, and the dealing of <paramref name="day"/> ends.</summary>
+    public void MarkApplied(DateOnly day, decimal price, int runId, DateTimeOffset at)
+    {
+    }
+
+    /// <summary>R29: refuses a quarter that has nothing to pay, or whose payment is recorded.</summary>
+    public void EnsurePaymentDue()
+    {
+    }
+
+    /// <summary>R29: the bank's line <paramref name="statementLineId"/> paid it, and <paramref name="transactionId"/> is its entry on
+    /// the fund's account.</summary>
+    public void RecordPayment(int statementLineId, int transactionId, int byUserId, DateTimeOffset now)
+    {
+    }
+}
