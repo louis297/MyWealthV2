@@ -136,4 +136,138 @@ public class FundTaxRouteTests : TestBase
             (await SendAsync(world.Admin, AttributionsPath(world.FundId, rest))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         }
     }
+
+    // --- The quarters (R40) ---
+
+    [Test]
+    public async Task TheQuarters_AreReadByRole_AndReleasedByATenantAdmin()
+    {
+        var world = await FundTaxWorld.WorkedOutAsync(complete: false);
+        var south = await FundWorld.ForAsync("South Advisory", "south-advisory", "NZD");
+        var id = (await world.QuartersAsync()).ShouldHaveSingleItem().PublicId;
+
+        foreach (var rest in new[] { "", $"/{id}", $"/{id}/lines" })
+        {
+            var path = QuartersPath(world.FundId, rest);
+            foreach (var token in new[] { world.Admin, world.Fund.Officer, world.Fund.System })
+            {
+                (await SendAsync(token, path)).StatusCode.ShouldBe(HttpStatusCode.OK, path);
+            }
+
+            (await SendAsync(null, path)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized, path);
+            (await SendAsync(world.Fund.Adviser, path)).StatusCode.ShouldBe(HttpStatusCode.Forbidden, path);
+            (await SendAsync(world.Fund.Customer, path)).StatusCode.ShouldBe(HttpStatusCode.Forbidden, path);
+            (await SendAsync(south.Admin, path)).StatusCode.ShouldBe(HttpStatusCode.NotFound, path);
+            await ShouldRefuseAsync(world.Admin, $"{path}?tenantId={world.Fund.Tenant.PublicId}", "TenantId", "TenantId cannot be set.");
+        }
+
+        // Another fund of the caller's own Tenant does not have the quarter either.
+        foreach (var rest in new[] { $"/{id}", $"/{id}/lines" })
+        {
+            (await SendAsync(south.Admin, QuartersPath(south.FundId, rest))).StatusCode.ShouldBe(HttpStatusCode.NotFound, rest);
+        }
+
+        var body = new { reason = "Why", rowVersion = "AAAAAAAAAAE=" };
+        foreach (var (token, status) in new[]
+                 {
+                     (null, HttpStatusCode.Unauthorized), (world.Fund.Adviser, HttpStatusCode.Forbidden), (world.Fund.Customer, HttpStatusCode.Forbidden),
+                     (world.Fund.Officer, HttpStatusCode.Forbidden), (world.Fund.System, HttpStatusCode.Forbidden), (south.Admin, HttpStatusCode.NotFound)
+                 })
+        {
+            (await ReleaseAsync(token, world.FundId, id, body)).StatusCode.ShouldBe(status);
+        }
+
+        (await ReleaseAsync(world.Admin, world.FundId, Guid.NewGuid(), body)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task TheQuarters_AreListed_WithTheDaysTheActNames()
+    {
+        var world = await FundTaxWorld.WorkedOutAsync();
+
+        var item = Items(await FundChargeHttp.GetAsync(world.Admin, QuartersPath(world.FundId))).ShouldHaveSingleItem();
+
+        Fields(item).ShouldBe(
+        [
+            "id", "taxYear", "quarter", "from", "to", "status", "complete", "lineCount", "attributedAmount", "taxPayable", "appliedDay", "paymentStatus",
+            "paymentDueOn", "adjustmentDueOn"
+        ]);
+        (item.GetProperty("taxYear").GetInt32(), item.GetProperty("quarter").GetInt32(), FundHttp.Text(item, "from"), FundHttp.Text(item, "to"))
+            .ShouldBe((2022, 3, "2021-12-29", "2021-12-31"));
+        (FundHttp.Text(item, "status"), item.GetProperty("complete").GetBoolean(), item.GetProperty("lineCount").GetInt32(), Number(item, "attributedAmount"))
+            .ShouldBe(("Ready", true, 5, 4_500m));
+        (Number(item, "taxPayable"), FundHttp.Text(item, "appliedDay"), FundHttp.Text(item, "paymentStatus")).ShouldBe((null, null, "None"));
+        (FundHttp.Text(item, "paymentDueOn"), FundHttp.Text(item, "adjustmentDueOn")).ShouldBe(("2022-01-31", "2022-02-28"));
+
+        foreach (var (query, count) in new[]
+                 {
+                     ("?status=Ready", 1), ("?status=held,ready", 1), ("?status=Applied", 0), ("?taxYear=2022", 1), ("?taxYear=2021", 0), ("?open=true", 1),
+                     ("?page=2", 0)
+                 })
+        {
+            Items(await FundChargeHttp.GetAsync(world.Admin, QuartersPath(world.FundId, query))).Count.ShouldBe(count, query);
+        }
+
+        await ShouldRefuseAsync(
+            world.Admin, QuartersPath(world.FundId, "?status=Paid"), "Status", "Status must be one or more of Held, Ready, Applied, comma-separated.");
+        await ShouldRefuseAsync(world.Admin, QuartersPath(world.FundId, "?taxYear=x"), "TaxYear", "TaxYear must be a whole number.");
+        await ShouldRefuseAsync(world.Admin, QuartersPath(world.FundId, "?pageSize=101"), "PageSize");
+    }
+
+    /// <summary>§8.1, before the quarter is applied: the sums are there, and nothing of the outcome is.</summary>
+    [Test]
+    public async Task AQuarterThatIsNotApplied_HasItsSums_AndItsLinesHaveNoOutcome()
+    {
+        var world = await FundTaxWorld.WorkedOutAsync();
+        var stored = (await world.QuartersAsync()).ShouldHaveSingleItem();
+
+        var item = await QuarterAsync(world.Admin, world.FundId, stored.PublicId);
+
+        Fields(item).ShouldBe(
+        [
+            "id", "managedFundId", "taxYear", "quarter", "from", "to", "status", "complete", "incompleteDays", "release", "currency", "lineCount",
+            "attributedAmount", "totals", "taxPayable", "appliedDay", "price", "appliedAt", "paymentStatus", "paymentDueOn", "adjustmentDueOn", "payment",
+            "workedOutAt", "allowed", "rowVersion"
+        ]);
+        (item.GetProperty("managedFundId").GetGuid(), FundHttp.Text(item, "currency"), FundHttp.Text(item, "rowVersion"))
+            .ShouldBe((world.FundId, "NZD", Convert.ToBase64String(stored.RowVersion)));
+        var totals = item.GetProperty("totals");
+        Fields(totals).ShouldBe(
+        [
+            "zeroRated", "exited", "unitsCancelledLines", "unitsIssuedLines", "nothingToAdjust", "unitsCancelled", "unitsIssued", "tax",
+            "foreignTaxCreditsUsed", "imputationCreditsUsed"
+        ]);
+        (Number(totals, "zeroRated"), Number(totals, "unitsCancelled"), Number(totals, "tax"), Number(totals, "foreignTaxCreditsUsed"),
+            Number(totals, "imputationCreditsUsed")).ShouldBe((null, null, 965.38m, 357.65m, 322m));
+        var payment = item.GetProperty("payment");
+        (FundHttp.Text(payment, "status"), Number(payment, "amount"), FundHttp.Text(payment, "direction")).ShouldBe(("None", null, null));
+
+        var lines = await LinesAsync(world.Admin, world.FundId, stored.PublicId);
+        lines.Select(line => FundHttp.Text(line, "customerName")).ShouldBe(["Cara Holder", "Dale Holder", "Evan Holder", "Ned North", "Olga Other"]);
+        Fields(lines[0]).ShouldBe(
+        [
+            "id", "accountId", "accountName", "customerId", "customerName", "attributedAmount", "ratePercent", "rateBasis", "investorRateNoticeId", "tax",
+            "foreignTaxCredits", "foreignTaxCreditsBroughtForward", "foreignTaxCreditsUsed", "foreignTaxCreditsCarriedForward",
+            "foreignTaxCreditsForfeited", "imputationCredits", "imputationCreditsUsed", "netTax", "outcome", "appliedRatePercent", "price", "heldBefore",
+            "units", "amount", "transactionId", "appliedAt"
+        ]);
+        var c = lines[0];
+        (c.GetProperty("accountId").GetGuid(), Number(c, "ratePercent"), FundHttp.Text(c, "rateBasis"), Number(c, "tax"), Number(c, "netTax"))
+            .ShouldBe((world.C.AccountId, 10.5m, "Notified", 57.65m, -42m));
+        FundHttp.Text(c, "investorRateNoticeId").ShouldNotBeNull();
+        foreach (var field in new[] { "outcome", "appliedRatePercent", "price", "heldBefore", "units", "amount", "transactionId", "appliedAt" })
+        {
+            lines.ShouldAllBe(line => line.GetProperty(field).ValueKind == JsonValueKind.Null, field);
+        }
+
+        async Task<List<string?>> NamesAsync(string query) =>
+            (await LinesAsync(world.Admin, world.FundId, stored.PublicId, query)).Select(line => FundHttp.Text(line, "customerName")).ToList();
+
+        (await NamesAsync($"?accountId={world.D.AccountId}")).ShouldBe(["Dale Holder"]);
+        (await NamesAsync("?basis=NotNotified")).ShouldBe(["Evan Holder"]);
+        (await NamesAsync("?basis=notnotified,Notified&pageSize=2&page=3")).ShouldBe(["Olga Other"]);
+        (await NamesAsync("?outcome=Exited")).ShouldBeEmpty();
+        await ShouldRefuseAsync(world.Admin, LinesPath(world.FundId, stored.PublicId, "?basis=x"), "Basis");
+        await ShouldRefuseAsync(world.Admin, LinesPath(world.FundId, stored.PublicId, "?outcome=x"), "Outcome");
+    }
 }
