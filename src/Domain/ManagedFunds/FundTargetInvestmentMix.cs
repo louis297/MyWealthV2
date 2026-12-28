@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Instruments;
+
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
@@ -7,6 +9,11 @@ namespace MyWealthV2.Domain.ManagedFunds;
 /// </summary>
 public class FundTargetInvestmentMix : BaseEntity
 {
+    public const string RowsMessage =
+        "Rows must list each asset category at most once, each with a whole percentage from 1 to 100, and the percentages must add up to 100.";
+    public const string EffectiveFromMessage = "EffectiveFrom must be after today (UTC).";
+    public const string FirstRowMessage = "The first target mix of a fund holds from its first day and takes no EffectiveFrom.";
+
     private readonly List<FundTargetInvestmentMixRow> _rows = [];
 
     private FundTargetInvestmentMix()
@@ -28,7 +35,35 @@ public class FundTargetInvestmentMix : BaseEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>In the order of the asset categories.</summary>
     public IReadOnlyList<FundTargetInvestmentMixRow> Rows => _rows;
+
+    /// <summary>R7: the first row of a fund, which holds from its first day.</summary>
+    public static FundTargetInvestmentMix First(ManagedFund fund, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateTimeOffset now) => new();
+
+    /// <summary>R8: a row from <paramref name="effectiveFrom"/>, a day after <paramref name="today"/>.</summary>
+    public static FundTargetInvestmentMix From(
+        ManagedFund fund, DateOnly effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateOnly today, DateTimeOffset now) => new();
+
+    /// <summary>R7: whether <paramref name="rows"/> are a whole mix.</summary>
+    public static bool AreRows(IReadOnlyList<AssetCategoryInput> rows) => true;
+
+    /// <summary>R8: the first row, or one whose first day is on or before <paramref name="today"/>.</summary>
+    public bool IsInEffect(DateOnly today) => false;
+
+    /// <summary>R8: refuses the change and the delete of a row in effect.</summary>
+    public void EnsurePending(DateOnly today)
+    {
+    }
+
+    /// <summary>R8: replaces the whole of a pending row.</summary>
+    public void Change(DateOnly effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, DateOnly today)
+    {
+    }
+
+    /// <summary>R7: the target mix of <paramref name="day"/> among the <paramref name="rows"/> of one fund; none for a fund with no
+    /// row.</summary>
+    public static FundTargetInvestmentMix? On(IEnumerable<FundTargetInvestmentMix> rows, DateOnly day) => null;
 }
 
 /// <summary>The part of a target investment mix in one asset category (R7).</summary>

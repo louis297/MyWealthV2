@@ -74,7 +74,7 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
                 .. funds.Select(fund => ManagedFundReader.Item(
                     fund, tenant.PublicId, accounts[fund.Id], units.GetValueOrDefault(fund.Id), fees.GetValueOrDefault(fund.Id),
                     openPayments.GetValueOrDefault(fund.Id), pieDays.TryGetValue(fund.Id, out var pieDay) ? pieDay : null,
-                    openQuarters.GetValueOrDefault(fund.Id)))
+                    openQuarters.GetValueOrDefault(fund.Id), null))
             ],
             Page = request.Page,
             PageSize = request.PageSize,

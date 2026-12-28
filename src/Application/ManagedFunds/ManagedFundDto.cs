@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Updates;
 
 namespace MyWealthV2.Application.ManagedFunds;
 
@@ -47,6 +48,9 @@ public class ManagedFundDto
 
     /// <summary>The fund tax quarters that are not applied, or whose payment is due (fund-tax R30, R42).</summary>
     public required int OpenFundTaxQuarters { get; init; }
+
+    /// <summary>The rows of the target investment mix of today (UTC); <c>null</c> for a fund with none (fund-update R7, R46).</summary>
+    public required IReadOnlyList<TargetInvestmentMixRowDto>? TargetInvestmentMix { get; init; }
 
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]

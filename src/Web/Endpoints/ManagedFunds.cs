@@ -100,6 +100,11 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundUpdateSettings, "{id}/fund-update-settings").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPut(WriteFundUpdateSettings, "{id}/fund-update-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundTargetInvestmentMixes, "{id}/target-investment-mixes").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(AddFundTargetInvestmentMix, "{id}/target-investment-mixes").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundTargetInvestmentMixById, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(ChangeFundTargetInvestmentMix, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeleteFundTargetInvestmentMix, "{id}/target-investment-mixes/{mixId}").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundReturn, "{id}/returns").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
@@ -879,6 +884,46 @@ public class ManagedFunds : IEndpointGroup
     {
         command.FundId = id;
         await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the target investment mixes of a managed fund")]
+    [EndpointDescription("Returns every target investment mix of the fund: the first row, which has no effectiveFrom, then by effectiveFrom, each with its state: InEffect or Pending (fund-update R7, R46).")]
+    public static async Task<Ok<PagedList<FundTargetInvestmentMixDto>>> GetFundTargetInvestmentMixes(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTargetInvestmentMixesQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("Add a target investment mix to a managed fund")]
+    [EndpointDescription("Adds what the fund aims to hold: a whole percentage per asset category, adding up to 100. The first one of a fund takes no effectiveFrom; every other needs a day after today (UTC). TenantAdmin only (fund-update R7, R8).")]
+    public static async Task<Created<CreatedFundTargetInvestmentMixDto>> AddFundTargetInvestmentMix(
+        ISender sender, Guid id, AddFundTargetInvestmentMixCommand command)
+    {
+        command.FundId = id;
+        var mixId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/target-investment-mixes/{mixId}", new CreatedFundTargetInvestmentMixDto(mixId));
+    }
+
+    [EndpointSummary("Get one target investment mix of a managed fund")]
+    [EndpointDescription("Returns one target investment mix by PublicId, with its state: InEffect or Pending (fund-update R46).")]
+    public static async Task<Ok<FundTargetInvestmentMixDto>> GetFundTargetInvestmentMixById(ISender sender, Guid id, Guid mixId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTargetInvestmentMixByIdQuery(id, mixId, tenantId)));
+
+    [EndpointSummary("Change a pending target investment mix of a managed fund")]
+    [EndpointDescription("Replaces the whole of a mix that has not reached its first day. One in effect is 409 target_investment_mix_in_effect. TenantAdmin only (fund-update R8).")]
+    public static async Task<NoContent> ChangeFundTargetInvestmentMix(
+        ISender sender, Guid id, Guid mixId, ChangeFundTargetInvestmentMixCommand command)
+    {
+        command.FundId = id;
+        command.MixId = mixId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete a pending target investment mix of a managed fund")]
+    [EndpointDescription("Deletes a mix that has not reached its first day. One in effect is 409 target_investment_mix_in_effect. TenantAdmin only (fund-update R8).")]
+    public static async Task<NoContent> DeleteFundTargetInvestmentMix(ISender sender, Guid id, Guid mixId, Guid? tenantId = null)
+    {
+        await sender.Send(new DeleteFundTargetInvestmentMixCommand(id, mixId, tenantId));
         return TypedResults.NoContent();
     }
 }
