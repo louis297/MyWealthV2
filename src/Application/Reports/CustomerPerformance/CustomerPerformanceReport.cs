@@ -233,7 +233,7 @@ public static class CustomerPerformanceReport
             statements.Add(
                 "Not counted: interest earned and not yet paid, a dividend announced and not yet paid, an advisory fee earned by your adviser and not yet collected, and an advisory fee that is owed and unpaid. A return is a little lower before a payment of income and a little higher before a fee is collected.");
             statements.Add(
-                "Tax withheld for you from interest and dividends (RWT and NRWT) is counted as money taken out, not as a loss. Tax kept by another country lowers the return.");
+                "Tax withheld for you from interest and dividends (RWT and NRWT), and units cancelled for the tax of a managed fund, are counted as money taken out, not as a loss. Tax kept by another country lowers the return.");
             statements.Add(
                 "This report covers the accounts held on the platform. An account held elsewhere, which your adviser records from outside statements, is not in it.");
             if (result.Flows.Any(flow => flow.Effect == LegEffect.Internal))
@@ -397,7 +397,7 @@ public static class CustomerPerformanceReport
                         ["Advisory fees collected", Amount(amounts.AdvisoryFees)],
                         ["Costs of buying and selling", Amount(amounts.TradeFees)],
                         ["Income received, before tax", Amount(amounts.Income)],
-                        ["Tax withheld for you (RWT and NRWT)", Amount(amounts.WithholdingTax)],
+                        ["Tax withheld for you (RWT, NRWT and the tax of a managed fund)", Amount(amounts.WithholdingTax)],
                         ["Tax kept by other countries", Amount(amounts.ForeignTax)]
                     ]),
                 new PerformanceText(
