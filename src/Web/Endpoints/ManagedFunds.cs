@@ -93,6 +93,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxQuarters, "{id}/tax-quarters").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxQuarterById, "{id}/tax-quarters/{quarterId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxLines, "{id}/tax-quarters/{quarterId}/lines").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxQuarterReturn, "{id}/tax-quarters/{quarterId}/return").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYears, "{id}/tax-years").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
@@ -671,6 +672,11 @@ public class ManagedFunds : IEndpointGroup
         string? basis = null,
         Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundTaxLinesQuery(id, quarterId, page, pageSize, accountId, outcome, basis, tenantId)));
+
+    [EndpointSummary("Get the return figures of a tax quarter")]
+    [EndpointDescription("Returns the figures of a quarter that is applied under the names of Inland Revenue's periodic return, in NZD. 404 until the quarter is applied (fund-tax-statements R27, R46).")]
+    public static async Task<Ok<FundTaxQuarterReturnDto>> GetFundTaxQuarterReturn(ISender sender, Guid id, Guid quarterId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxQuarterReturnQuery(id, quarterId, tenantId)));
 
     [EndpointSummary("List the tax years of a managed fund")]
     [EndpointDescription("Returns a paged list of the tax years in which the fund has a tax quarter, the latest first, with the figures of the quarters that are applied, in NZD (fund-tax-statements R47).")]
