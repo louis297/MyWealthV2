@@ -10,7 +10,7 @@ namespace MyWealthV2.Application.Interest.TaxProfiles;
 [Authorize(Policy = Policies.UsersMe)]
 public record GetMyTaxProfileQuery : IRequest<TaxProfileDto>;
 
-public class GetMyTaxProfileQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class GetMyTaxProfileQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<GetMyTaxProfileQuery, TaxProfileDto>
 {
     public async Task<TaxProfileDto> Handle(GetMyTaxProfileQuery request, CancellationToken cancellationToken)
@@ -20,6 +20,6 @@ public class GetMyTaxProfileQueryHandler(IApplicationDbContext db, ICurrentUser 
             throw new NotFoundException("Tax profile", currentUser.PublicId ?? Guid.Empty);
         }
 
-        return await TaxProfileReader.ItemAsync(db, person.Id, withUpdatedBy: false, cancellationToken);
+        return await TaxProfileReader.ItemAsync(db, person.Id, withUpdatedBy: false, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), cancellationToken);
     }
 }

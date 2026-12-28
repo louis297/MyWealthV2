@@ -32,6 +32,7 @@ internal static class TaxProfileReader
         IApplicationDbContext db,
         int customerId,
         bool withUpdatedBy,
+        DateOnly today,
         CancellationToken cancellationToken)
     {
         var profile = await db.CustomerTaxProfiles.AsNoTracking()
@@ -45,6 +46,8 @@ internal static class TaxProfileReader
                 .SingleOrDefaultAsync(cancellationToken);
         }
 
-        return TaxProfileDto.From(profile, updatedBy, await HolderKinds.OfAsync(db, customerId, cancellationToken));
+        // Fund-tax R37: the notices hang on the Customer, also while no profile is saved.
+        var notices = await db.InvestorRateNotices.AsNoTracking().Where(row => row.UserId == customerId).ToListAsync(cancellationToken);
+        return TaxProfileDto.From(profile, updatedBy, await HolderKinds.OfAsync(db, customerId, cancellationToken), notices, today);
     }
 }
