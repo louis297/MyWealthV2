@@ -121,7 +121,7 @@ public class ValuationRun : BaseAuditableEntity
         };
     }
 
-    /// <summary>R13, fund-valuation R22, fund-units R37, fund-dealing R22 and fund-income R26: the run ended with these counts; once.</summary>
+    /// <summary>R13, fund-valuation R22, fund-units R37, fund-dealing R22, fund-income R26 and fund-tax R26: the run ended with these counts; once.</summary>
     public void Complete(ValuationRunCounts counts, DateTimeOffset completedAt)
     {
         ArgumentNullException.ThrowIfNull(counts);
@@ -143,7 +143,9 @@ public class ValuationRun : BaseAuditableEntity
             || counts.FundChargePayments < 0
             || counts.PricingErrorsApplied < 0 || (counts.FundsProcessed == 0 && counts.PricingErrorsApplied > 0)
             || counts.FundIncomeDays < 0 || counts.FundIncomeDaysIncomplete < 0 || counts.FundIncomeDaysIncomplete > counts.FundIncomeDays
-            || counts.FundsIncomeWaiting < 0)
+            || counts.FundsIncomeWaiting < 0
+            || counts.FundAttributionDays < 0 || counts.FundTaxQuartersWorkedOut < 0 || counts.FundTaxQuartersHeld < 0
+            || counts.FundTaxQuartersHeld > counts.FundTaxQuartersWorkedOut || counts.FundTaxLinesApplied < 0)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -167,6 +169,10 @@ public class ValuationRun : BaseAuditableEntity
         FundIncomeDays = counts.FundIncomeDays;
         FundIncomeDaysIncomplete = counts.FundIncomeDaysIncomplete;
         FundsIncomeWaiting = counts.FundsIncomeWaiting;
+        FundAttributionDays = counts.FundAttributionDays;
+        FundTaxQuartersWorkedOut = counts.FundTaxQuartersWorkedOut;
+        FundTaxQuartersHeld = counts.FundTaxQuartersHeld;
+        FundTaxLinesApplied = counts.FundTaxLinesApplied;
         CompletedAt = completedAt;
     }
 }

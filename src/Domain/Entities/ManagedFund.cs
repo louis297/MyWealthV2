@@ -281,12 +281,7 @@ public class ManagedFund : BaseAuditableEntity
     /// <summary>Fund-income R9: the next day whose income is to be worked out, under the tax settings of the fund.</summary>
     public DateOnly NextDayOfIncome(FundTaxSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-        if (settings.TenantId != TenantId || settings.ManagedFundId != Id)
-        {
-            throw new DomainException("The income of a managed fund is worked out under its own tax settings.");
-        }
-
+        EnsureOwn(settings);
         return IncomeThrough?.AddDays(1) ?? settings.MultiRatePieFrom;
     }
 
@@ -303,12 +298,31 @@ public class ManagedFund : BaseAuditableEntity
     }
 
     /// <summary>Fund-tax R9: the next day whose income is to be attributed, under the tax settings of the fund.</summary>
-    public DateOnly NextDayToAttribute(FundTaxSettings settings) => default;
+    public DateOnly NextDayToAttribute(FundTaxSettings settings)
+    {
+        EnsureOwn(settings);
+        return AttributedThrough?.AddDays(1) ?? settings.MultiRatePieFrom;
+    }
 
     /// <summary>Fund-tax R9: the income of <paramref name="day"/> is attributed. Only the next day, from the day of the
     /// <paramref name="settings"/> on, and never a day whose income is not worked out.</summary>
     public void MarkAttributed(FundTaxSettings settings, DateOnly day)
     {
+        if (day != NextDayToAttribute(settings) || IncomeThrough is not { } worked || day > worked)
+        {
+            throw new DomainException("The income of a managed fund is attributed one day at a time, and never before it is worked out.");
+        }
+
+        AttributedThrough = day;
+    }
+
+    private void EnsureOwn(FundTaxSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.TenantId != TenantId || settings.ManagedFundId != Id)
+        {
+            throw new DomainException("The income of a managed fund is worked out under its own tax settings.");
+        }
     }
 
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to

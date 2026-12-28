@@ -101,6 +101,11 @@ public class FundTaxQuarter : BaseAuditableEntity
         ArgumentNullException.ThrowIfNull(fund);
         ArgumentNullException.ThrowIfNull(lines);
         fund.EnsureHasUnit();
+        if (fund.AttributedThrough is not { } attributed || attributed < period.To)
+        {
+            throw new DomainException("The tax of a quarter is worked out when every day of it is attributed.");
+        }
+
         if (lines.Select(line => line.AccountId).Distinct().Count() != lines.Count)
         {
             throw new DomainException("An account has one tax line in a quarter.");
