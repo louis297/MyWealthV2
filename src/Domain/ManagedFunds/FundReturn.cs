@@ -7,7 +7,8 @@ public sealed record FundReturnInputs(FundPriceSeries Prices, FundTaxHistory? Ta
     /// <summary>R14: the decided errors of the <paramref name="days"/> whose price was read, the earliest first.</summary>
     public IReadOnlyList<DecidedPricingError> ErrorsOf(IEnumerable<DateOnly> days)
     {
-        return [];
+        var read = days.ToHashSet();
+        return [.. (PricingErrors ?? []).Where(error => read.Contains(error.Date)).OrderBy(error => error.Date)];
     }
 }
 
@@ -18,7 +19,7 @@ public sealed record DecidedPricingError(
 {
     /// <summary>A draft and a proposed error are not decided: the firm has not said yet what they are.</summary>
     public static readonly IReadOnlyList<PricingErrorStatus> Decided =
-        [];
+        [PricingErrorStatus.Approved, PricingErrorStatus.Applied, PricingErrorStatus.NotMaterial];
 }
 
 /// <summary>The tax of a fund that is a multi-rate PIE, as the return after tax reads it (R13): from which day, through which day its
@@ -96,7 +97,7 @@ public sealed record FundReturn(
         var afterTax = TaxedReturn(inputs.Tax, opening, closing, openingDay, to, statedOn ?? to, out var appliedDays);
         return new FundReturn(
             start, to, dayCount, opening, closing, FundReturnFigure.Between(opening.Price, closing.Price, dayCount),
-            afterTax, []);
+            afterTax, inputs.ErrorsOf([opening.Date, closing.Date, .. appliedDays]));
     }
 
     /// <summary>R12, R13, with the <paramref name="appliedDays"/> of the quarters whose price was read.</summary>
