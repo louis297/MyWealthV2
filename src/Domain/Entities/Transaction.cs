@@ -1767,7 +1767,7 @@ public class Transaction : BaseAuditableEntity
     /// </summary>
     public static Transaction PostUnitIssue(
         Account account, FundTaxLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units, DateTimeOffset bookedAt) =>
-        new() { UnitDealingDetail = null };
+        FundTaxDeal(account, line, TransactionType.UnitIssue, FundTaxCreditMemo, instrumentId, pricingDay, unitPrice, units, units, 0m, bookedAt);
 
     /// <summary>
     /// The units that are cancelled for the tax of <paramref name="line"/> (fund-tax R22, R23): one security leg of <c>−units</c> that
@@ -1776,8 +1776,43 @@ public class Transaction : BaseAuditableEntity
     /// </summary>
     public static Transaction PostUnitCancellation(
         Account account, FundTaxLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units, DateTimeOffset bookedAt,
-        decimal currentQuantity, decimal currentCost) =>
-        new() { UnitDealingDetail = null };
+        decimal currentQuantity, decimal currentCost)
+    {
+        EnsureCanRelease(units, currentQuantity);
+        var released = AverageCost.Release(currentCost, units, currentQuantity, HoldingWalk.CostDecimalPlaces);
+        return FundTaxDeal(
+            account, line, TransactionType.UnitCancellation, FundTaxMemo, instrumentId, pricingDay, unitPrice, units, -units, -released, bookedAt);
+    }
+
+    private static Transaction FundTaxDeal(
+        Account account, FundTaxLine line, TransactionType type, string memo, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units,
+        decimal quantity, decimal cost, DateTimeOffset bookedAt)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(line);
+        if (account.Id != line.AccountId || account.TenantId != line.TenantId || units <= 0m)
+        {
+            throw new DomainException("Units are cancelled for tax, or issued for a tax credit, on the account of their tax line.");
+        }
+
+        var source = TransactionSource.FundTax(line.PublicId);
+        var transaction = new Transaction
+        {
+            TenantId = account.TenantId,
+            Type = type,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = memo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            SecurityLegs = [TransactionSecurityLeg.Create(account.TenantId, account.Id, instrumentId, quantity, cost, CurrencyOf(account))],
+            UnitDealingDetail = TransactionUnitDealingDetail.Create(
+                account.TenantId, new UnitDealing(line.FundTaxQuarter.ManagedFundId, pricingDay, unitPrice, units))
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
 
     /// <summary>
     /// What the firm paid into the fund of <paramref name="error"/> (fund-pricing-errors R33), on an account of the fund in the
@@ -2067,6 +2102,11 @@ public class Transaction : BaseAuditableEntity
         if (SourceKind == TransactionSourceKind.PricingErrorCompensation)
         {
             throw new DomainException(CompensationReverseMessage);
+        }
+
+        if (SourceKind == TransactionSourceKind.FundTax)
+        {
+            throw new DomainException(FundTaxReverseMessage);
         }
 
         if (IsUnitDeal)

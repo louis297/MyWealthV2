@@ -136,6 +136,14 @@ public class ReverseTransactionCommandHandler(
             ]);
         }
 
+        // Fund-tax R23: the same for the units that tax moved.
+        if (loaded.Transaction.SourceKind == TransactionSourceKind.FundTax)
+        {
+            throw new ValidationException([
+                new ValidationFailure(string.Empty, Domain.Entities.Transaction.FundTaxReverseMessage)
+            ]);
+        }
+
         // Fund-dealing R21: units are issued and cancelled by the fund, and the register has a line for each.
         if (loaded.Transaction.IsUnitDeal)
         {

@@ -44,7 +44,8 @@ public class StoreFundValuations(
             {
                 InstructionsDealt = done.InstructionsDealt + dealt.Dealt,
                 InstructionsRejected = done.InstructionsRejected + dealt.Rejected,
-                PricingErrorsApplied = done.PricingErrorsApplied + dealt.PricingErrorsApplied
+                PricingErrorsApplied = done.PricingErrorsApplied + dealt.PricingErrorsApplied,
+                TaxLinesApplied = done.TaxLinesApplied + dealt.TaxLinesApplied
             };
             if (dealt.Failure is not null)
             {
