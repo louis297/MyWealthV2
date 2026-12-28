@@ -88,6 +88,10 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundAttributions, "{id}/attributions").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributionByDate, "{id}/attributions/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributionLines, "{id}/attributions/{date}/lines").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxQuarters, "{id}/tax-quarters").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxQuarterById, "{id}/tax-quarters/{quarterId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundTaxLines, "{id}/tax-quarters/{quarterId}/lines").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrorById, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsRead);
@@ -615,6 +619,41 @@ public class ManagedFunds : IEndpointGroup
     public static async Task<Ok<PagedList<FundAttributionLineDto>>> GetFundAttributionLines(
         ISender sender, Guid id, string date, int page = 1, int pageSize = 20, Guid? accountId = null, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundAttributionLinesQuery(id, date, page, pageSize, accountId, tenantId)));
+
+    [EndpointSummary("List the tax quarters of a managed fund")]
+    [EndpointDescription("Returns a paged list of the fund tax quarters, the latest first: the tax of the unit holders for each quarter, in NZD. Filters: status (comma-separated), taxYear, and open for those that are not applied or whose payment is due (fund-tax R40).")]
+    public static async Task<Ok<PagedList<FundTaxQuarterSummaryDto>>> GetFundTaxQuarters(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, string? status = null, string? taxYear = null, bool? open = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxQuartersQuery(id, page, pageSize, status, taxYear, open, tenantId)));
+
+    [EndpointSummary("Get a tax quarter of a managed fund")]
+    [EndpointDescription("Returns one fund tax quarter with its totals, its days that are not complete, its release and its payment (fund-tax R40).")]
+    public static async Task<Ok<FundTaxQuarterDto>> GetFundTaxQuarterById(ISender sender, Guid id, Guid quarterId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxQuarterByIdQuery(id, quarterId, tenantId)));
+
+    [EndpointSummary("List the tax lines of a quarter")]
+    [EndpointDescription("Returns a paged list of the tax of each account for the quarter, by customer and account. Filters: accountId, and outcome and basis (each comma-separated) (fund-tax R40).")]
+    public static async Task<Ok<PagedList<FundTaxLineDto>>> GetFundTaxLines(
+        ISender sender,
+        Guid id,
+        Guid quarterId,
+        int page = 1,
+        int pageSize = 20,
+        Guid? accountId = null,
+        string? outcome = null,
+        string? basis = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxLinesQuery(id, quarterId, page, pageSize, accountId, outcome, basis, tenantId)));
+
+    [EndpointSummary("Release a held tax quarter")]
+    [EndpointDescription("Has a quarter with a day that is not complete applied as it was worked out, with a reason. The next run applies it. TenantAdmin only (fund-tax R18).")]
+    public static async Task<NoContent> ReleaseFundTaxQuarter(ISender sender, Guid id, Guid quarterId, ReleaseFundTaxQuarterCommand command)
+    {
+        command.FundId = id;
+        command.QuarterId = quarterId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 
     [EndpointSummary("List pricing errors")]
     [EndpointDescription("Returns a paged list of the pricing errors of a managed fund, the latest last day first. Optional filters: status (comma-separated) and open.")]

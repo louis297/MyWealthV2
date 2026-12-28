@@ -7,6 +7,7 @@ using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.Valuations.Runs;
@@ -141,7 +142,9 @@ public class RunValuations(
             FundIncomeDays = counts.FundIncomeDays + income.Stored,
             FundIncomeDaysIncomplete = counts.FundIncomeDaysIncomplete + income.Incomplete,
             FundsIncomeWaiting = counts.FundsIncomeWaiting + (income.WaitsAt is null ? 0 : 1),
-            FundAttributionDays = counts.FundAttributionDays + attributed.Stored
+            FundAttributionDays = counts.FundAttributionDays + attributed.Days,
+            FundTaxQuartersWorkedOut = counts.FundTaxQuartersWorkedOut + (attributed.Quarter is null ? 0 : 1),
+            FundTaxQuartersHeld = counts.FundTaxQuartersHeld + (attributed.Quarter == FundTaxQuarterStatus.Held ? 1 : 0)
         };
         if (!result.HadDays)
         {
@@ -221,15 +224,28 @@ public class RunValuations(
     }
 
     /// <summary>Fund-tax R36: the attribution step of one fund, whatever became of its days.</summary>
-    private async Task<FundAttributionDays> AttributeAsync(ManagedFund fund, ValuationRun run, CancellationToken cancellationToken)
+    private async Task<FundAttributionResult> AttributeAsync(ManagedFund fund, ValuationRun run, CancellationToken cancellationToken)
     {
         var result = await attributions.AttributeAsync(fund, run, cancellationToken);
-        if (result.Failure is { } failure)
+        if (result is { Failure: { } attribution, FailedDay: { } day })
         {
             // Fund-tax R26: the next run goes on where this one failed.
-            logger.LogError(failure,
+            logger.LogError(attribution,
                 "Valuation run {RunId} failed to attribute the income of managed fund {ManagedFundId} for {Day}; the next run goes on there.",
-                run.PublicId, fund.PublicId, result.FailedDay);
+                run.PublicId, fund.PublicId, day);
+        }
+        else if (result.Failure is { } failure)
+        {
+            logger.LogError(failure,
+                "Valuation run {RunId} failed to work out the tax of a quarter of managed fund {ManagedFundId}; the next run does it again.",
+                run.PublicId, fund.PublicId);
+        }
+        else if (result.Quarter == FundTaxQuarterStatus.Held)
+        {
+            // Fund-tax R18: not a failure; a person releases it.
+            logger.LogWarning(
+                "Valuation run {RunId} holds the tax of a quarter of managed fund {ManagedFundId}: the income of a day of it is not complete.",
+                run.PublicId, fund.PublicId);
         }
 
         return result;
