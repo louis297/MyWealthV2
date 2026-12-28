@@ -13,6 +13,7 @@ using MyWealthV2.Application.Reports.CustomerTransactions;
 using MyWealthV2.Application.Reports.FeeIncome;
 using MyWealthV2.Application.Reports.FundPricingError;
 using MyWealthV2.Application.Reports.FundsUnderManagement;
+using MyWealthV2.Application.Reports.FundTaxStatement;
 using MyWealthV2.Application.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
 
@@ -56,6 +57,10 @@ public static class ReportServices
         services.AddScoped<IReportRequests, CustomerStatementReportRequests>();
         services.AddScoped<IReportGenerator, CustomerStatementReportGenerator>();
         services.AddScoped<CustomerStatementSourceReader>();
+
+        services.AddScoped<IReportRequests, FundTaxStatementReportRequests>();
+        services.AddScoped<IReportGenerator, FundTaxStatementReportGenerator>();
+        services.AddScoped<FundTaxStatementSourceReader>();
 
         services.AddScoped<IReportRequests, CustomerTradeConfirmationReportRequests>();
         services.AddScoped<IReportGenerator, CustomerTradeConfirmationReportGenerator>();

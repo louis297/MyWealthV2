@@ -81,6 +81,9 @@ public static class TradeConfirmationPdf
             case TradeConfirmationHeading heading:
                 column.Item().PaddingTop(12).Text(heading.Text).Bold().FontSize(12);
                 break;
+            case TradeConfirmationSubheading heading:
+                column.Item().PaddingTop(6).Text(heading.Text).Bold();
+                break;
             case TradeConfirmationText text:
                 column.Item().Text(text.Text);
                 break;

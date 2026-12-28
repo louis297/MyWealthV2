@@ -72,7 +72,7 @@ public class FundTaxStatementTests : TestBase
         ofD.ShouldContain("IRD number: held by North Advisory, not shown here");
         ofD.ShouldContain("Taxable income 1,166.12 NZD");
         var ofE = await PrintAsync(world, world.Admin, world.E.Customer);
-        ofE.ShouldContain("Not taxed: you had left the fund");
+        ofE.ShouldContain("Paid to Inland Revenue as tax when you");
         ofE.ShouldContain("Net tax paid for you 0.00 NZD");
         ofE.ShouldNotContain("235.20");
         foreach (var token in new[] { world.Fund.Customer, world.Fund.Adviser })
@@ -116,7 +116,7 @@ public class FundTaxStatementTests : TestBase
         (row.Status, row.ErrorMessage, row.ResultKey, await PerformanceReportHttp.ReadFailureKindAsync(execution))
             .ShouldBe(("Failed", message, null, "Refused"));
 
-        var other = await TestApp.CreatePersonAsync(UserRole.Customer, "Una Other", "una@north-advisory.example", "Password1!", world.Fund.Tenant.Id);
+        var other = await TestApp.CreatePersonAsync(UserRole.Customer, "Una Other", "una@north-advisory.example", "Password1!", world.Fund.Tenant.Id, world.Fund.People.Adviser.Id);
         var text = await PrintAsync(world, world.Admin, other);
         text.ShouldContain("Customer: Una Other");
         text.ShouldContain("IRD number: not held by North Advisory");

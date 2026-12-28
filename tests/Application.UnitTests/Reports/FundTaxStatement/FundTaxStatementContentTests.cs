@@ -41,7 +41,7 @@ public class FundTaxStatementContentTests
         rate,
         InvestorRateBasis.Notified,
         InvestorRateNotice.Record(
-            7, 11, CustomerTaxProfile.Create(7, 11, TaxResidency.NewZealand, true, null, 5, GeneratedAt), null, rate, new DateOnly(2028, 2, 10), 5,
+            7, 11, CustomerTaxProfile.Create(7, 11, TaxResidency.NewZealand, true, null, 5, GeneratedAt), rate == 0m ? HolderKind.Company : null, rate, new DateOnly(2028, 2, 10), 5,
             new DateOnly(2028, 5, 2), GeneratedAt));
 
     private static FundTaxStatementFund Of(int account, string name, params FundTaxQuarter[] quarters) => new(
