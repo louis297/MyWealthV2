@@ -1254,7 +1254,7 @@ Feature spec: [features/fund-tax-statements.md](features/fund-tax-statements.md)
 
 All FKs RESTRICT and with `TenantId`. No back-fill. A tax summary and a figure of a return are worked out on the read, and no table holds one.
 
-### 11.55 Fund update (accepted 2026-12-29, not landed)
+### 11.55 Fund update (accepted 2026-12-29, landed 2026-12-29)
 
 Feature spec: [features/fund-update.md](features/fund-update.md) §6. Script `0113_fund_update.sql`; it runs after the script of §11.54. It adds five tables:
 
@@ -1479,7 +1479,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-27 | `0110` | Fund income (§11.52): tables `FundTaxSettings`, `FundIncomes` and `FundIncomeLines`; `ManagedFunds.IncomeThrough` (§11.46); three counts on `ValuationRuns` (§11.22); unique `(TenantId, Id)` on `StoredValuationLines` (§11.22). No back-fill. Accepted 2026-12-27, landed 2026-12-28 ([features/fund-income.md](features/fund-income.md)) |
 | 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
 | 2026-12-28 | `0112` | Fund tax statements (§11.54): table `InlandRevenueFiles`; an IRD number on `CustomerTaxProfiles` and on `FundTaxSettings`; three `Reports` rows. No back-fill. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
-| 2026-12-29 | `0113` | Fund update (§11.55): tables `FundUpdateSettings`, `FundKeyPersonnel`, `FundTargetInvestmentMixes`, `FundTargetInvestmentMixRows` and `FundUpdateReleases`; one `Reports` row. No back-fill. Accepted 2026-12-29, not landed ([features/fund-update.md](features/fund-update.md)) |
+| 2026-12-29 | `0113` | Fund update (§11.55): tables `FundUpdateSettings`, `FundKeyPersonnel`, `FundTargetInvestmentMixes`, `FundTargetInvestmentMixRows` and `FundUpdateReleases`; one `Reports` row. No back-fill. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-update.md](features/fund-update.md)) |
 
 ---
 
