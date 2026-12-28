@@ -1751,6 +1751,122 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>The memo of units cancelled for the tax of a managed fund (fund-tax R23).</summary>
+    public const string FundTaxMemo = "PIE tax";
+
+    /// <summary>The memo of units issued for a tax credit (fund-tax R23).</summary>
+    public const string FundTaxCreditMemo = "PIE tax credit";
+
+    /// <summary>Fund-tax R23: the refusal of a reverse of either.</summary>
+    public const string FundTaxReverseMessage = "A cancellation or an issue of units for tax is corrected by its fund.";
+
+    /// <summary>
+    /// The units that the credit of <paramref name="line"/> gives its Account (fund-tax R22, R23): one security leg of
+    /// <c>+units</c> at a cost of 0, and no cash leg. Its unit dealing detail has the pricing day the tax is applied on and the price
+    /// of that day. The flow builds it without the manual entry matrix (custody-modes R7).
+    /// </summary>
+    public static Transaction PostUnitIssue(
+        Account account, FundTaxLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units, DateTimeOffset bookedAt) =>
+        FundTaxDeal(account, line, TransactionType.UnitIssue, FundTaxCreditMemo, instrumentId, pricingDay, unitPrice, units, units, 0m, bookedAt);
+
+    /// <summary>
+    /// The units that are cancelled for the tax of <paramref name="line"/> (fund-tax R22, R23): one security leg of <c>−units</c> that
+    /// releases cost as a redemption does, and no cash leg. Otherwise as
+    /// <see cref="PostUnitIssue(Account, FundTaxLine, int, DateOnly, decimal, decimal, DateTimeOffset)"/>.
+    /// </summary>
+    public static Transaction PostUnitCancellation(
+        Account account, FundTaxLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units, DateTimeOffset bookedAt,
+        decimal currentQuantity, decimal currentCost)
+    {
+        EnsureCanRelease(units, currentQuantity);
+        var released = AverageCost.Release(currentCost, units, currentQuantity, HoldingWalk.CostDecimalPlaces);
+        return FundTaxDeal(
+            account, line, TransactionType.UnitCancellation, FundTaxMemo, instrumentId, pricingDay, unitPrice, units, -units, -released, bookedAt);
+    }
+
+    private static Transaction FundTaxDeal(
+        Account account, FundTaxLine line, TransactionType type, string memo, int instrumentId, DateOnly pricingDay, decimal unitPrice, decimal units,
+        decimal quantity, decimal cost, DateTimeOffset bookedAt)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(line);
+        if (account.Id != line.AccountId || account.TenantId != line.TenantId || units <= 0m)
+        {
+            throw new DomainException("Units are cancelled for tax, or issued for a tax credit, on the account of their tax line.");
+        }
+
+        var source = TransactionSource.FundTax(line.PublicId);
+        var transaction = new Transaction
+        {
+            TenantId = account.TenantId,
+            Type = type,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = memo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            SecurityLegs = [TransactionSecurityLeg.Create(account.TenantId, account.Id, instrumentId, quantity, cost, CurrencyOf(account))],
+            UnitDealingDetail = TransactionUnitDealingDetail.Create(
+                account.TenantId, new UnitDealing(line.FundTaxQuarter.ManagedFundId, pricingDay, unitPrice, units))
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
+
+    /// <summary>The memo of a refund of the tax of a managed fund (fund-tax R29).</summary>
+    public const string FundTaxRefundMemo = "PIE tax refund";
+
+    /// <summary>
+    /// The tax of <paramref name="quarter"/> on the account of its fund (fund-tax R29), from the bank's <paramref name="line"/>: a
+    /// <c>TransferOut</c> with the payment detail, or a <c>TransferIn</c> with the bank receipt detail when Inland Revenue paid the
+    /// fund. One <c>Principal</c> cash leg.
+    /// </summary>
+    public static Transaction PostFundTaxPayment(Account account, FundTaxQuarter quarter, BankStatementLine line, DateTimeOffset bookedAt)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(quarter);
+        ArgumentNullException.ThrowIfNull(line);
+        quarter.EnsurePaymentDue();
+        var payable = quarter.TaxPayable!.Value;
+        if (account.TenantId != quarter.TenantId || account.ManagedFundId != quarter.ManagedFundId
+            || !line.CanPayFundTax(payable) || line.Amount != Math.Abs(payable)
+            || !string.Equals(account.Currency.Trim(), line.Currency.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException("The tax of a managed fund is paid from the account of the fund, by the bank's line of that amount.");
+        }
+
+        var isRefund = payable < 0m;
+        var source = TransactionSource.FundTaxPayment(quarter.PublicId);
+        var transaction = new Transaction
+        {
+            TenantId = account.TenantId,
+            Type = isRefund ? TransactionType.TransferIn : TransactionType.TransferOut,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = isRefund ? FundTaxRefundMemo : FundTaxMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.Create(account.TenantId, account.Id, -payable, CurrencyOf(account))]
+        };
+        if (isRefund)
+        {
+            transaction.BankReceiptDetail = TransactionBankReceiptDetail.Create(
+                account.TenantId, new BankReceipt(line.ValueDate, line.ReferenceText, line.PayerName, line.PayerAccountMasked));
+        }
+        else
+        {
+            // The platform sent no payment, so the reference is the bank's text, when it fits the one of a payment.
+            var reference = line.ReferenceText?.Length <= TransactionPaymentDetail.ReferenceMaxLength ? line.ReferenceText : null;
+            transaction.PaymentDetail = TransactionPaymentDetail.Create(
+                account.TenantId, new BankPayment(line.ValueDate, reference, line.PayerName, line.PayerAccountMasked));
+        }
+
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
+
     /// <summary>
     /// What the firm paid into the fund of <paramref name="error"/> (fund-pricing-errors R33), on an account of the fund in the
     /// base currency: a <c>TransferIn</c> with one <c>Principal</c> cash leg and the bank receipt detail.
@@ -2039,6 +2155,11 @@ public class Transaction : BaseAuditableEntity
         if (SourceKind == TransactionSourceKind.PricingErrorCompensation)
         {
             throw new DomainException(CompensationReverseMessage);
+        }
+
+        if (SourceKind == TransactionSourceKind.FundTax)
+        {
+            throw new DomainException(FundTaxReverseMessage);
         }
 
         if (IsUnitDeal)

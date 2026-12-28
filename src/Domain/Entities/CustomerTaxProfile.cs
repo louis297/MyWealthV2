@@ -105,4 +105,15 @@ public class CustomerTaxProfile : BaseAuditableEntity
 
         return irdNumberHeld ? null : "A rate can be chosen only when the IRD number is held.";
     }
+
+    /// <summary>Fund-tax R5: why no investor rate notice can be recorded with this profile, or <c>null</c> when one can.</summary>
+    public string? RefusalOfInvestorRate()
+    {
+        if (TaxResidency == TaxResidency.Overseas)
+        {
+            return "An overseas customer is taxed at 28%.";
+        }
+
+        return IrdNumberHeld ? null : "A rate can be notified only when the IRD number is held.";
+    }
 }

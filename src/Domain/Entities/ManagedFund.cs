@@ -75,6 +75,10 @@ public class ManagedFund : BaseAuditableEntity
     /// (fund-income R9).</summary>
     public DateOnly? IncomeThrough { get; private set; }
 
+    /// <summary>Fund-tax R9: the last day whose income is attributed to the unit holders; <c>null</c> before the first, and never
+    /// after <see cref="IncomeThrough"/>.</summary>
+    public DateOnly? AttributedThrough { get; private set; }
+
     /// <summary>Fund-units R3: the units of the fund are set up.</summary>
     public bool HasUnit => LaunchPrice is not null;
 
@@ -277,12 +281,7 @@ public class ManagedFund : BaseAuditableEntity
     /// <summary>Fund-income R9: the next day whose income is to be worked out, under the tax settings of the fund.</summary>
     public DateOnly NextDayOfIncome(FundTaxSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-        if (settings.TenantId != TenantId || settings.ManagedFundId != Id)
-        {
-            throw new DomainException("The income of a managed fund is worked out under its own tax settings.");
-        }
-
+        EnsureOwn(settings);
         return IncomeThrough?.AddDays(1) ?? settings.MultiRatePieFrom;
     }
 
@@ -296,6 +295,34 @@ public class ManagedFund : BaseAuditableEntity
         }
 
         IncomeThrough = day;
+    }
+
+    /// <summary>Fund-tax R9: the next day whose income is to be attributed, under the tax settings of the fund.</summary>
+    public DateOnly NextDayToAttribute(FundTaxSettings settings)
+    {
+        EnsureOwn(settings);
+        return AttributedThrough?.AddDays(1) ?? settings.MultiRatePieFrom;
+    }
+
+    /// <summary>Fund-tax R9: the income of <paramref name="day"/> is attributed. Only the next day, from the day of the
+    /// <paramref name="settings"/> on, and never a day whose income is not worked out.</summary>
+    public void MarkAttributed(FundTaxSettings settings, DateOnly day)
+    {
+        if (day != NextDayToAttribute(settings) || IncomeThrough is not { } worked || day > worked)
+        {
+            throw new DomainException("The income of a managed fund is attributed one day at a time, and never before it is worked out.");
+        }
+
+        AttributedThrough = day;
+    }
+
+    private void EnsureOwn(FundTaxSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.TenantId != TenantId || settings.ManagedFundId != Id)
+        {
+            throw new DomainException("The income of a managed fund is worked out under its own tax settings.");
+        }
     }
 
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to

@@ -41,6 +41,9 @@ public class UnitRegisterLine
     /// <summary>Fund-pricing-errors R27: the compensation whose units were issued.</summary>
     public int? PricingErrorCompensationLineId { get; private set; }
 
+    /// <summary>Fund-tax R23: the tax line whose units were cancelled or issued.</summary>
+    public int? FundTaxLineId { get; private set; }
+
     /// <summary>Fund-dealing R19: the Transaction that moved the same units on the account.</summary>
     public int TransactionId { get; private set; }
 
@@ -85,10 +88,12 @@ public class UnitRegisterLine
         if (kind != KindOf(source.Reason) || !NamesItsSource(source) || source.TransactionId <= 0)
         {
             throw new DomainException(
-                "An application and a compensation issue units and a redemption cancels them, and the line names what moved them and its transaction.");
+                "An application, a compensation and a tax credit issue units, a redemption and tax cancel them, and the line names what moved them and its transaction.");
         }
 
-        if (units <= 0m || decimal.Round(units, settings.UnitDecimals) != units)
+        // R13, fund-tax R22: every unit the Account has can go as it is, also when the firm has lowered the decimals since.
+        var takesAll = kind == UnitRegisterLineKind.Cancellation && units == accountLines.Sum(line => line.SignedUnits);
+        if (units <= 0m || (!takesAll && decimal.Round(units, settings.UnitDecimals) != units))
         {
             throw new DomainException($"Units must be above 0, with at most {settings.UnitDecimals} decimal places.");
         }
@@ -111,6 +116,7 @@ public class UnitRegisterLine
             Reason = source.Reason,
             DealingInstructionId = source.DealingInstructionId,
             PricingErrorCompensationLineId = source.PricingErrorCompensationLineId,
+            FundTaxLineId = source.FundTaxLineId,
             TransactionId = source.TransactionId
         };
         if (kind == UnitRegisterLineKind.Cancellation)
@@ -122,14 +128,18 @@ public class UnitRegisterLine
     }
 
     private static UnitRegisterLineKind KindOf(UnitRegisterLineReason reason) =>
-        reason == UnitRegisterLineReason.Redemption ? UnitRegisterLineKind.Cancellation : UnitRegisterLineKind.Issue;
+        reason is UnitRegisterLineReason.Redemption or UnitRegisterLineReason.Tax ? UnitRegisterLineKind.Cancellation : UnitRegisterLineKind.Issue;
 
-    /// <summary>Fund-dealing R19, fund-pricing-errors R27: a compensation line for a compensation, else an instruction; never
-    /// both.</summary>
-    private static bool NamesItsSource(UnitRegisterSource source) =>
-        source.Reason == UnitRegisterLineReason.PricingErrorCompensation
-            ? source is { PricingErrorCompensationLineId: not null, DealingInstructionId: null }
-            : source is { PricingErrorCompensationLineId: null, DealingInstructionId: not null };
+    /// <summary>Fund-dealing R19, fund-pricing-errors R27, fund-tax R23: a compensation line for a compensation, a tax line for tax and
+    /// for a tax credit, else an instruction; never two of them.</summary>
+    private static bool NamesItsSource(UnitRegisterSource source) => source.Reason switch
+    {
+        UnitRegisterLineReason.PricingErrorCompensation =>
+            source is { PricingErrorCompensationLineId: not null, DealingInstructionId: null, FundTaxLineId: null },
+        UnitRegisterLineReason.Tax or UnitRegisterLineReason.TaxCredit =>
+            source is { FundTaxLineId: not null, DealingInstructionId: null, PricingErrorCompensationLineId: null },
+        _ => source is { DealingInstructionId: not null, PricingErrorCompensationLineId: null, FundTaxLineId: null }
+    };
 
     /// <summary>R15: at the end of every day, not only after the last line.</summary>
     private static void EnsureNeverBelowZero(IEnumerable<UnitRegisterLine> lines)

@@ -198,6 +198,24 @@ public class CustomerStatementEntriesTests
         FirstEntry(money).ShouldBe(("Compensation for a pricing error", "North Balanced Fund", "14.65"));
     }
 
+    /// <summary>Fund-tax R32: units that tax moved are no deal of units.</summary>
+    [TestCase("UnitCancellation", -1, "UnitsCancelled", "Units cancelled for tax")]
+    [TestCase("UnitIssue", 1, "UnitsIssued", "Units issued for a tax credit")]
+    public void UnitsThatTaxMoved_NameTheFundThePriceAndTheQuarter(string type, int sign, string outcome, string entry)
+    {
+        var statement = EverydayWith([
+            Transaction(Other, Jun(20), type, [],
+                [Security(N1, "Everyday", Aaa, "NBF", "North Balanced Fund", sign * 165.4511m)],
+                unitDealing: new TransactionUnitDealingDto(Guid.Empty, "North Balanced Fund", null, "2026-06-18", 1.0420m, 165.4511m),
+                fundTax: new TransactionFundTaxDto(
+                    Guid.Empty, "North Balanced Fund", Guid.Empty, Guid.Empty, 2026, new DateOnly(2026, 1, 1), new DateOnly(2026, 3, 31), outcome))
+        ]);
+
+        var row = SecurityTable(statement).Rows.Single();
+
+        (row[3], row[^1]).ShouldBe((entry, "165.4511 units of North Balanced Fund (NBF) at 1.042, quarter to 2026-03-31"));
+    }
+
     private static IEnumerable<TestCaseData> Entries()
     {
         yield return new TestCaseData(

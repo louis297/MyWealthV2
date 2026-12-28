@@ -95,7 +95,8 @@ public class AccountFlows(
                 transaction.BookedAt,
                 Reason = transaction.AdjustmentDetail == null ? null : (AdjustmentReason?)transaction.AdjustmentDetail.Reason,
                 OriginalType = original == null ? null : (TransactionType?)original.Type,
-                OriginalReason = original == null || original.AdjustmentDetail == null ? null : (AdjustmentReason?)original.AdjustmentDetail.Reason
+                OriginalReason = original == null || original.AdjustmentDetail == null ? null : (AdjustmentReason?)original.AdjustmentDetail.Reason,
+                transaction.SourceKind
             };
 
         var cashLegs = await (
@@ -133,6 +134,7 @@ public class AccountFlows(
                     leg.TransactionId,
                     leg.InstrumentId,
                     leg.Quantity,
+                    header.SourceKind,
                     Header = new Header(header.PublicId, header.Type, header.BookedAt, header.Reason, header.OriginalType, header.OriginalReason)
                 })
             .ToListAsync(cancellationToken);
@@ -172,7 +174,7 @@ public class AccountFlows(
 
         var securityFlows = securityLegs
             .Select(leg => (Leg: leg, Day: DayOf(leg.AccountId, leg.Header.BookedAt),
-                Effect: LegEffects.OfSecurity(leg.Header.Basis.Type, leg.Header.Basis.Reason, leg.Quantity)))
+                Effect: LegEffects.OfSecurity(leg.Header.Basis.Type, leg.Header.Basis.Reason, leg.Quantity, leg.SourceKind)))
             .Where(row => row.Day is not null && row.Effect != LegEffect.None)
             .ToList();
         if (securityFlows.Count > 0)

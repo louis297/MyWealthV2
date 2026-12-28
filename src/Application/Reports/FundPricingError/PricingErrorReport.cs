@@ -106,7 +106,11 @@ public static class PricingErrorReport
 
         private List<PerformanceBlock> Affected() =>
         [
-            new PerformanceText($"{Count(sources.DealCount, "instruction")} to buy or to redeem units {(sources.DealCount == 1 ? "was" : "were")} dealt at these prices."),
+            new PerformanceText($"{Count(sources.InstructionCount, "instruction")} to buy or to redeem units {(sources.InstructionCount == 1 ? "was" : "were")} dealt at these prices."),
+            // Fund-tax R33: only an error on a day on which the tax of a quarter was applied has any.
+            .. sources.TaxEntryCount == 0
+                ? Array.Empty<PerformanceBlock>()
+                : [new PerformanceText($"{Count(sources.TaxEntryCount, "account")} had units cancelled for tax, or issued for a tax credit, at these prices.")],
             new PerformanceTable(["Who", "Accounts", "Customers"], [
                 .. Group("Got too little", CompensationPosition.Disadvantaged), .. Group("Got too much", CompensationPosition.Advantaged)
             ], [3f, 1f, 1f]),

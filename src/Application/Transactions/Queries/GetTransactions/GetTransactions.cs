@@ -188,7 +188,9 @@ public class GetTransactionsQueryHandler(IApplicationDbContext db, ICurrentUser 
                     LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.transaction.Id),
                     UnitDealing = unitDealings.GetValueOrDefault(row.transaction.Id),
                     PricingErrorCompensation = compensations.GetValueOrDefault(row.transaction.Id),
-                    PricingErrorPayment = legs.PricingErrorPayment.GetValueOrDefault(row.transaction.Id)
+                    PricingErrorPayment = legs.PricingErrorPayment.GetValueOrDefault(row.transaction.Id),
+                    FundTax = legs.FundTax.GetValueOrDefault(row.transaction.Id),
+                    FundTaxPayment = legs.FundTaxPayment.GetValueOrDefault(row.transaction.Id)
                 };
             }).ToList(),
             Page = request.Page,

@@ -143,7 +143,8 @@ internal static class StatementFixture
         TransactionMigrationDto? migration = null,
         TransactionAdjustmentDto? adjustment = null,
         TransactionUnitDealingDto? unitDealing = null,
-        TransactionPricingErrorCompensationDto? pricingErrorCompensation = null) =>
+        TransactionPricingErrorCompensationDto? pricingErrorCompensation = null,
+        TransactionFundTaxDto? fundTax = null) =>
         new()
         {
             Id = id,
@@ -167,7 +168,8 @@ internal static class StatementFixture
             Migration = migration,
             Adjustment = adjustment,
             UnitDealing = unitDealing,
-            PricingErrorCompensation = pricingErrorCompensation
+            PricingErrorCompensation = pricingErrorCompensation,
+            FundTax = fundTax
         };
 
     public static TransactionCashDto Cash(

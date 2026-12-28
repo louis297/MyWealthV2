@@ -194,6 +194,38 @@ internal static class TransactionLegReader
                 select new { transaction.Id, FundId = fund.PublicId, ErrorId = error.PublicId })
             .ToDictionaryAsync(row => row.Id, row => new TransactionPricingErrorPaymentDto(row.FundId, row.ErrorId), cancellationToken);
 
+        // Fund-tax R42: the tax line is the source of the units, and the quarter that of the money.
+        var taxes = await (
+                from transaction in db.Transactions.AsNoTracking()
+                where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.FundTax
+                join line in db.FundTaxLines.AsNoTracking() on transaction.SourcePublicId equals line.PublicId
+                join quarter in db.FundTaxQuarters.AsNoTracking() on line.FundTaxQuarterId equals quarter.Id
+                join fund in db.ManagedFunds.AsNoTracking() on quarter.ManagedFundId equals fund.Id
+                select new
+                {
+                    transaction.Id,
+                    FundId = fund.PublicId,
+                    fund.Name,
+                    QuarterId = quarter.PublicId,
+                    LineId = line.PublicId,
+                    quarter.TaxYear,
+                    quarter.From,
+                    quarter.To,
+                    line.Outcome
+                })
+            .ToDictionaryAsync(
+                row => row.Id,
+                row => new TransactionFundTaxDto(
+                    row.FundId, row.Name, row.QuarterId, row.LineId, row.TaxYear, row.From, row.To, row.Outcome.ToString()!),
+                cancellationToken);
+        var taxPayments = await (
+                from transaction in db.Transactions.AsNoTracking()
+                where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.FundTaxPayment
+                join quarter in db.FundTaxQuarters.AsNoTracking() on transaction.SourcePublicId equals quarter.PublicId
+                join fund in db.ManagedFunds.AsNoTracking() on quarter.ManagedFundId equals fund.Id
+                select new { transaction.Id, FundId = fund.PublicId, QuarterId = quarter.PublicId })
+            .ToDictionaryAsync(row => row.Id, row => new TransactionFundTaxPaymentDto(row.FundId, row.QuarterId), cancellationToken);
+
         // Orders R38: the execution of a fill; the order is the source of the fill or of the Transaction a Reversal
         // undoes, and whether it settled is on the fill.
         var executionRows = await (
@@ -469,7 +501,9 @@ internal static class TransactionLegReader
             ledgerReplays,
             unitDealings,
             compensations,
-            errorPayments);
+            errorPayments,
+            taxes,
+            taxPayments);
     }
 }
 
@@ -491,4 +525,6 @@ internal sealed record TransactionLegs(
     IReadOnlyDictionary<int, TransactionLedgerReplayDto> LedgerReplay,
     IReadOnlyDictionary<int, TransactionUnitDealingDto> UnitDealing,
     IReadOnlyDictionary<int, TransactionPricingErrorCompensationDto> PricingErrorCompensation,
-    IReadOnlyDictionary<int, TransactionPricingErrorPaymentDto> PricingErrorPayment);
+    IReadOnlyDictionary<int, TransactionPricingErrorPaymentDto> PricingErrorPayment,
+    IReadOnlyDictionary<int, TransactionFundTaxDto> FundTax,
+    IReadOnlyDictionary<int, TransactionFundTaxPaymentDto> FundTaxPayment);

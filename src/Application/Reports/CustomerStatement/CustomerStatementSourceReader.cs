@@ -175,7 +175,8 @@ public sealed class CustomerStatementSourceReader(IApplicationDbContext db, ICur
             Dividend = legs.Dividend.GetValueOrDefault(row.Id),
             LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.Id),
             UnitDealing = legs.UnitDealing.GetValueOrDefault(row.Id),
-            PricingErrorCompensation = legs.PricingErrorCompensation.GetValueOrDefault(row.Id)
+            PricingErrorCompensation = legs.PricingErrorCompensation.GetValueOrDefault(row.Id),
+            FundTax = legs.FundTax.GetValueOrDefault(row.Id)
         });
     }
 }

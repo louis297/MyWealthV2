@@ -7,12 +7,12 @@ namespace MyWealthV2.Application.Interest.TaxProfiles;
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
 public record GetCustomerTaxProfileQuery(Guid CustomerId) : IRequest<TaxProfileDto>;
 
-public class GetCustomerTaxProfileQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class GetCustomerTaxProfileQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<GetCustomerTaxProfileQuery, TaxProfileDto>
 {
     public async Task<TaxProfileDto> Handle(GetCustomerTaxProfileQuery request, CancellationToken cancellationToken)
     {
         var customer = await TaxProfileReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
-        return await TaxProfileReader.ItemAsync(db, customer.Id, withUpdatedBy: true, cancellationToken);
+        return await TaxProfileReader.ItemAsync(db, customer.Id, withUpdatedBy: true, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), cancellationToken);
     }
 }

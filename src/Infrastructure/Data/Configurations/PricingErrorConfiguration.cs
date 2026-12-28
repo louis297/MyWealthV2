@@ -114,7 +114,7 @@ public class PricingErrorDayConfiguration : IEntityTypeConfiguration<PricingErro
     }
 }
 
-/// <summary>Fund pricing errors §6: the instructions dealt at the price of a day of a pricing error (script 0109).</summary>
+/// <summary>Fund pricing errors §6: the deals at the price of a day of a pricing error (scripts 0109, 0111).</summary>
 public class PricingErrorDealConfiguration : IEntityTypeConfiguration<PricingErrorDeal>
 {
     public void Configure(EntityTypeBuilder<PricingErrorDeal> builder)
@@ -131,7 +131,12 @@ public class PricingErrorDealConfiguration : IEntityTypeConfiguration<PricingErr
         builder.Property(deal => deal.CashShort).HasColumnType("decimal(18,4)").IsRequired();
         builder.Property(deal => deal.LossUnits).HasColumnType("decimal(28,12)").IsRequired();
         builder.Property(deal => deal.Loss).HasColumnType("decimal(18,4)").IsRequired();
-        builder.HasIndex(deal => new { deal.PricingErrorId, deal.DealingInstructionId }).IsUnique();
+        builder.HasIndex(deal => new { deal.PricingErrorId, deal.DealingInstructionId })
+            .IsUnique()
+            .HasFilter("[DealingInstructionId] IS NOT NULL");
+        builder.HasIndex(deal => new { deal.PricingErrorId, deal.FundTaxLineId })
+            .IsUnique()
+            .HasFilter("[FundTaxLineId] IS NOT NULL");
         builder.HasOne(deal => deal.Day)
             .WithMany()
             .HasForeignKey(deal => deal.PricingErrorDayId)
@@ -143,6 +148,12 @@ public class PricingErrorDealConfiguration : IEntityTypeConfiguration<PricingErr
         builder.HasOne<DealingInstruction>()
             .WithMany()
             .HasForeignKey(deal => deal.DealingInstructionId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FundTaxLine>()
+            .WithMany()
+            .HasForeignKey(deal => deal.FundTaxLineId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tenant>()
             .WithMany()

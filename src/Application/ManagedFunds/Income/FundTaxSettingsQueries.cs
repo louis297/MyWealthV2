@@ -8,7 +8,7 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.ManagedFunds.Income;
 
-/// <summary>Fund-income R28: the tax settings of a fund. <c>State</c> is <c>InEffect</c> or <c>Pending</c>. The attribution period and
+/// <summary>Fund-income R28, fund-tax R42: the tax settings of a fund. <c>State</c> is <c>InEffect</c> or <c>Pending</c>. The attribution period and
 /// the calculation option are the same for every fund (R4) and are not stored.</summary>
 public sealed record FundTaxSettingsDto(
     Guid Id,
@@ -17,6 +17,7 @@ public sealed record FundTaxSettingsDto(
     string AttributionPeriod,
     string CalculationOption,
     DateOnly? IncomeThrough,
+    DateOnly? AttributedThrough,
     FundIncomeWaitDto? WaitingFor,
     UnitPricePersonDto StatedBy,
     DateTimeOffset StatedAt,
@@ -52,7 +53,7 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
             .SingleAsync(cancellationToken);
         return new FundTaxSettingsDto(
             settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(UnitPricingSettingsRules.Today(time)) ? "InEffect" : "Pending",
-            "Day", "Quarterly", fund.IncomeThrough, await WaitingForAsync(fund, settings, cancellationToken), statedBy, settings.StatedAt,
+            "Day", "Quarterly", fund.IncomeThrough, fund.AttributedThrough, await WaitingForAsync(fund, settings, cancellationToken), statedBy, settings.StatedAt,
             Convert.ToBase64String(settings.RowVersion ?? []));
     }
 

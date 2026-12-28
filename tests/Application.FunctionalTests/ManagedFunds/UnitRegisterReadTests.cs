@@ -117,7 +117,7 @@ public class UnitRegisterReadTests : TestBase
         Fields(items[0]).ShouldBe(
         [
             "id", "accountId", "accountName", "customerId", "customerName", "date", "kind", "units", "recordedAt", "reason",
-            "dealingInstructionId", "transactionId", "pricingErrorId"
+            "dealingInstructionId", "transactionId", "pricingErrorId", "fundTaxLineId"
         ]);
         Lines(list).ShouldBe([
             (olga, Text(3), "Cancellation", 50m), (second, Text(2), "Cancellation", 100m), (olga, Text(1), "Issue", 400m),

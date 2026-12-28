@@ -42,6 +42,12 @@ public class ManagedFundDto
     /// <summary>The last day whose income is worked out; <c>null</c> before the first (fund-income R9, R28).</summary>
     public required DateOnly? IncomeThrough { get; init; }
 
+    /// <summary>The last day whose income is attributed to the unit holders; <c>null</c> before the first (fund-tax R9, R42).</summary>
+    public required DateOnly? AttributedThrough { get; init; }
+
+    /// <summary>The fund tax quarters that are not applied, or whose payment is due (fund-tax R30, R42).</summary>
+    public required int OpenFundTaxQuarters { get; init; }
+
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
     public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }

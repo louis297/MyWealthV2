@@ -224,6 +224,26 @@ public partial class CountedOnceTests : TestBase
         (await AnswersAsync((world.Admin, $"/transactions?accountId={world.HolderId}&pageSize=100"))).ShouldNotContain("\"type\":\"Fee\"");
     }
 
+    /// <summary>Fund-tax R45: the tax of a fund reaches who holds its units and nobody else, and moves no unit price.</summary>
+    [Test]
+    public async Task TheTaxOfAFund_IsOnNoAccountWithoutUnits_AndMovesNoPrice()
+    {
+        var world = await FundTaxWorld.WorkedOutAsync();
+        var other = await CustodialHttp.OpenCustodialAsync(world.Admin, world.A.Customer.PublicId, "A cash NZD", "NZD");
+        await FundAccountHttp.AddCashAsync(other, 100m, FundValuationDb.At(FundTaxWorld.Monday));
+        await world.RiseAsync();
+        var path = $"/transactions?accountId={other}&pageSize=100";
+        var before = await AnswersAsync((world.Admin, path));
+
+        await world.RunAsync(FundTaxWorld.Monday.AddDays(2));
+
+        (await world.QuartersAsync()).ShouldHaveSingleItem().TaxPayable.ShouldBe(120.53m);
+        (await AnswersAsync((world.Admin, path))).ShouldBe(before);
+        (await AnswersAsync((world.Admin, $"/accounts/{other}/fund-tax-lines"))).ShouldContain("\"totalCount\":0");
+        (await FundUnitDb.PricesAsync(world.FundId)).Where(row => row.Date >= FundTaxWorld.Monday).Select(row => row.Price)
+            .ShouldBe([1.0420m, 1.0420m, 1.0420m]);
+    }
+
     [Test]
     public async Task TheInterestRun_AccruesAndPostsOnNoFundAccount()
     {

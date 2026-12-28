@@ -47,6 +47,7 @@ public class FundUnitsSchemaTests
             "FK_UnitPricingSettings_Tenants_TenantId",
             "FK_UnitRegisterLines_Accounts_TenantId_AccountId",
             "FK_UnitRegisterLines_DealingInstructions_TenantId_DealingInstructionId",
+            "FK_UnitRegisterLines_FundTaxLines_TenantId_FundTaxLineId",
             "FK_UnitRegisterLines_ManagedFunds_TenantId_ManagedFundId",
             "FK_UnitRegisterLines_PricingErrorCompensationLines_TenantId_PricingErrorCompensationLineId",
             "FK_UnitRegisterLines_Tenants_TenantId",

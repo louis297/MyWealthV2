@@ -35,7 +35,9 @@ public static class LegEffects
             _ => LegEffect.None
         };
 
-    public static LegEffect OfSecurity(TransactionType type, AdjustmentReason? adjustmentReason, decimal quantity)
+    /// <param name="source">What made the Transaction; for a Reversal, what made its original (fund-tax R31).</param>
+    public static LegEffect OfSecurity(
+        TransactionType type, AdjustmentReason? adjustmentReason, decimal quantity, TransactionSourceKind source = TransactionSourceKind.Manual)
     {
         if (quantity == 0m)
         {
@@ -46,6 +48,8 @@ public static class LegEffects
         return type switch
         {
             TransactionType.StockIn or TransactionType.StockOut or TransactionType.OpeningHoldings => LegEffect.Flow,
+            // Fund-tax R31: the unit holder's own tax, which the fund pays for them in units.
+            TransactionType.UnitIssue or TransactionType.UnitCancellation when source == TransactionSourceKind.FundTax => LegEffect.WithholdingTax,
             TransactionType.Adjustment when adjustmentReason != AdjustmentReason.CorporateAction => LegEffect.Flow,
             _ => LegEffect.None
         };

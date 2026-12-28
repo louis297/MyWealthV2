@@ -48,6 +48,7 @@ public class FundPricingErrorsSchemaTests
             "FK_PricingErrorDays_Tenants_TenantId",
             "FK_PricingErrorDays_UnitPrices_TenantId_UnitPriceId",
             "FK_PricingErrorDeals_DealingInstructions_TenantId_DealingInstructionId",
+            "FK_PricingErrorDeals_FundTaxLines_TenantId_FundTaxLineId",
             "FK_PricingErrorDeals_PricingErrorCompensationLines_TenantId_CompensationLineId",
             "FK_PricingErrorDeals_PricingErrorDays_TenantId_PricingErrorDayId",
             "FK_PricingErrorDeals_PricingErrors_TenantId_PricingErrorId",
@@ -150,7 +151,7 @@ public class FundPricingErrorsSchemaTests
     public async Task ADeal_AndAnAccount_AreOnceInAnError()
     {
         (await RunAsync($"{Worked()}{Deal()} SELECT COUNT(*) FROM [PricingErrorDeals] WHERE [CompensationLineId] = @line;")).ShouldBe(1);
-        await ShouldViolate($"{Worked()}{Deal()}{Deal()}", 2627, "UQ_PricingErrorDeals_PricingErrorId_DealingInstructionId");
+        await ShouldViolate($"{Worked()}{Deal()}{Deal()}", 2601, "UX_PricingErrorDeals_PricingErrorId_DealingInstructionId");
         await ShouldViolate($"""{Worked()}{Line("second")}""", 2627, "UQ_PricingErrorCompensationLines_PricingErrorId_AccountId");
     }
 
@@ -211,7 +212,7 @@ public class FundPricingErrorsSchemaTests
         }
 
         await ShouldViolate($"{World()}{Transaction(22, 16)}", 547, "CK_Transactions_Type");
-        await ShouldViolate($"{World()}{Transaction(21, 18)}", 547, "CK_Transactions_Source");
+        await ShouldViolate($"{World()}{Transaction(21, 20)}", 547, "CK_Transactions_Source");
         await ShouldViolate($"""{World()}{Transaction(21, 16, "NULL")}""", 547, "CK_Transactions_SourcePublicId");
         await ShouldViolate($"""{World()}{Transaction(0, 17, "NULL")}""", 547, "CK_Transactions_SourcePublicId");
     }
@@ -250,7 +251,7 @@ public class FundPricingErrorsSchemaTests
     /// error.</summary>
     [TestCase("1, 11, SYSDATETIMEOFFSET(), NULL, NULL, @error", null)]
     [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", null)]
-    [TestCase("1, 12, SYSDATETIMEOFFSET(), NULL, NULL, @error", "CK_BankStatementLines_Match")]
+    [TestCase("1, 13, SYSDATETIMEOFFSET(), NULL, NULL, @error", "CK_BankStatementLines_Match")]
     [TestCase("1, 11, SYSDATETIMEOFFSET(), NULL, NULL, NULL", "CK_BankStatementLines_Match")]
     [TestCase("1, 11, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", "CK_BankStatementLines_Match")]
     [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @error", "CK_BankStatementLines_Match")]

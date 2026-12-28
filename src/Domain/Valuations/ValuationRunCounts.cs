@@ -18,6 +18,10 @@ namespace MyWealthV2.Domain.Valuations;
 /// <param name="FundIncomeDaysIncomplete">Of those, the ones that are not complete (fund-income R20).</param>
 /// <param name="FundsIncomeWaiting">The funds whose income stopped at an Instrument that nobody has classified (fund-income
 /// R21).</param>
+/// <param name="FundAttributionDays">The days of income that the run attributed to unit holders (fund-tax R26).</param>
+/// <param name="FundTaxQuartersWorkedOut">The fund tax quarters that it worked out (fund-tax R26).</param>
+/// <param name="FundTaxQuartersHeld">Of those, the ones that it stored as held (fund-tax R18).</param>
+/// <param name="FundTaxLinesApplied">The unit holder tax lines that it applied (fund-tax R26).</param>
 public sealed record ValuationRunCounts(
     int AccountsProcessed,
     int AccountsFailed,
@@ -37,4 +41,8 @@ public sealed record ValuationRunCounts(
     int PricingErrorsApplied,
     int FundIncomeDays = 0,
     int FundIncomeDaysIncomplete = 0,
-    int FundsIncomeWaiting = 0);
+    int FundsIncomeWaiting = 0,
+    int FundAttributionDays = 0,
+    int FundTaxQuartersWorkedOut = 0,
+    int FundTaxQuartersHeld = 0,
+    int FundTaxLinesApplied = 0);

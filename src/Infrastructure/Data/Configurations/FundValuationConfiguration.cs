@@ -48,7 +48,7 @@ public class FundValuationConfiguration : IEntityTypeConfiguration<FundValuation
     }
 }
 
-/// <summary>Fund valuation §6: the lines of a fund valuation (scripts 0105, 0107, 0108, 0109).</summary>
+/// <summary>Fund valuation §6: the lines of a fund valuation (scripts 0105, 0107, 0108, 0109, 0111).</summary>
 public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValuationLine>
 {
     public void Configure(EntityTypeBuilder<FundValuationLine> builder)
@@ -98,6 +98,14 @@ public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValua
         builder.HasOne<PricingError>()
             .WithMany()
             .HasForeignKey(line => line.PricingErrorId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(line => new { line.FundValuationId, line.FundTaxQuarterId })
+            .IsUnique()
+            .HasFilter("[FundTaxQuarterId] IS NOT NULL");
+        builder.HasOne<FundTaxQuarter>()
+            .WithMany()
+            .HasForeignKey(line => line.FundTaxQuarterId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CorporateActionEntitlement>()

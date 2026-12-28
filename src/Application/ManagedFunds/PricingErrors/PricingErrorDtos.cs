@@ -89,10 +89,11 @@ public sealed record PricingErrorFirmPaymentDto(
 
 public sealed record PricingErrorProposalDto(string Outcome, string Reason, PersonRefDto ProposedBy, DateTimeOffset ProposedAt);
 
-/// <summary>Fund-pricing-errors R43: an instruction that was dealt at a price of the error, as dealt and at the correct
-/// price.</summary>
+/// <summary>Fund-pricing-errors R43: a deal at a price of the error, as dealt and at the correct price. <c>Kind</c> is that of the
+/// instruction, or <c>TaxCancellation</c> or <c>TaxIssue</c>, which name a tax line in the place of an instruction (fund-tax
+/// R42).</summary>
 public sealed record PricingErrorDealDto(
-    Guid DealingInstructionId,
+    Guid? DealingInstructionId,
     DateOnly PricingDay,
     string Kind,
     string? Form,
@@ -109,7 +110,8 @@ public sealed record PricingErrorDealDto(
     decimal UnitsShort,
     decimal CashShort,
     decimal Loss,
-    Guid CompensationLineId);
+    Guid CompensationLineId,
+    Guid? FundTaxLineId);
 
 /// <summary>Fund-pricing-errors R43: what one account is owed, or gained. <c>ExpectedRemedy</c> is what the line would get now;
 /// <c>Settled</c> is set on a line that was paid by a settlement.</summary>

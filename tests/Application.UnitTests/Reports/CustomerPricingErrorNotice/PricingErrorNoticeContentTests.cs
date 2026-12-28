@@ -137,6 +137,29 @@ public class PricingErrorNoticeContentTests
         ]);
     }
 
+    /// <summary>Fund-tax R33: units that tax moved have no instruction, so the notice says what they were for.</summary>
+    [Test]
+    public void UnitsThatTaxMoved_AreRows_WithTheTaxInTheirWords()
+    {
+        var tax = SamsApplication with { Kind = null, RequestedAmount = null };
+        var content = PricingErrorNoticeReport.Build(
+            Sam() with
+            {
+                Deals =
+                [
+                    tax with { DealKind = PricingErrorDealKind.TaxCancellation, Units = 155.8912m, Amount = 172.40m, CorrectUnits = 156.6561m, CorrectAmount = 172.40m, Loss = -0.84m },
+                    tax with { DealKind = PricingErrorDealKind.TaxIssue, Units = 37.9781m, Amount = 42m, CorrectUnits = 38.1644m, CorrectAmount = 42m, Loss = 0.21m }
+                ]
+            },
+            GeneratedAt);
+
+        Table(content).Rows.ShouldBe(
+        [
+            ["2027-06-08", "Units cancelled for tax of 172.40 NZD", "1.1059", "1.1005", "155.8912 units", "156.6561 units", "0.84 NZD in your favour"],
+            ["2027-06-08", "Units issued for a tax credit of 42.00 NZD", "1.1059", "1.1005", "37.9781 units", "38.1644 units", "0.21 NZD"]
+        ]);
+    }
+
     /// <summary>A Tenant that has set no name is printed by its own, and a figure with more decimals than the fund has now keeps
     /// them.</summary>
     [Test]

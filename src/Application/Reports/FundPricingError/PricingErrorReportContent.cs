@@ -23,7 +23,7 @@ public sealed record PricingErrorReportSources(
     string Cause,
     DateOnly FoundOn,
     IReadOnlyList<PricingErrorReportDay> Days,
-    int DealCount,
+    int InstructionCount,
     IReadOnlyList<PricingErrorReportLine> Lines,
     decimal MinimumCompensationAmount,
     decimal FundLoss,
@@ -38,7 +38,8 @@ public sealed record PricingErrorReportSources(
     PricingErrorReportDecision? Approved,
     DateTimeOffset? AppliedAt,
     DateOnly? CorrectedOn,
-    string? PreventionSteps);
+    string? PreventionSteps,
+    int TaxEntryCount = 0);
 
 public sealed record PricingErrorReportDay(
     DateOnly Date, int PriceDecimals, decimal PublishedPrice, decimal CorrectPrice, decimal ErrorPercent, decimal PricedNetAssetValue,

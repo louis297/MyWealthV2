@@ -72,6 +72,15 @@ public class PricingErrorReportContentTests
     private static string[] Row(PricingErrorReportContent content, int number, string label) =>
         [.. Table(content, number).Rows.Single(row => row[0] == label).Skip(1)];
 
+    /// <summary>Fund-tax R33: an account whose units moved for tax sent no instruction.</summary>
+    [TestCase(1, "1 account had units cancelled for tax, or issued for a tax credit, at these prices.")]
+    [TestCase(3, "3 accounts had units cancelled for tax, or issued for a tax credit, at these prices.")]
+    public void EntriesForTax_AreCountedApartFromTheInstructions(int entries, string sentence) =>
+        Texts(PricingErrorReport.Build(Applied() with { TaxEntryCount = entries }, GeneratedAt), 4).ShouldBe(
+        [
+            "5 instructions to buy or to redeem units were dealt at these prices.", sentence, "The fund has one class of units."
+        ]);
+
     [Test]
     public void TheExample_IsPrintedInTheOrderOfTheRegulation()
     {

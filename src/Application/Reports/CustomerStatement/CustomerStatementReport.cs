@@ -242,7 +242,7 @@ public static class CustomerStatementReport
             texts.Add("Investment result before advisory fees is what your holdings and your cash earned or lost: changes of prices and of exchange rates, and income, less brokerage and tax kept by other countries.");
             if (result.Amounts.WithholdingTax > 0m)
             {
-                texts.Add("Tax withheld for you from interest and dividends (RWT and NRWT) is part of Paid out: it was taken from your income for Inland Revenue.");
+                texts.Add("Tax withheld for you from interest and dividends (RWT and NRWT), and units cancelled for the tax of a managed fund, are part of Paid out: they were taken for Inland Revenue.");
             }
 
             if (result.Flows.Any(flow => flow.Effect == LegEffect.Internal))
@@ -438,7 +438,7 @@ public static class CustomerStatementReport
                 blocks.Add(new StatementTable(["", "Amount"],
                 [
                     ["Income received, before tax", Amount(amounts.Income)],
-                    ["Tax withheld for you (RWT and NRWT)", Amount(amounts.WithholdingTax)],
+                    ["Tax withheld for you (RWT, NRWT and the tax of a managed fund)", Amount(amounts.WithholdingTax)],
                     ["Tax kept by other countries", Amount(amounts.ForeignTax)]
                 ]));
             }
@@ -610,6 +610,9 @@ public static class CustomerStatementReport
                         $"{Plain(issued.Units)} units of {compensation.ManagedFundName} ({transaction.Security.FirstOrDefault()?.Symbol}), at no cost");
                 case "UnitCompensation" when transaction.PricingErrorCompensation is { } owed:
                     return ("Compensation for a pricing error", owed.ManagedFundName);
+                case "UnitIssue" or "UnitCancellation" when transaction is { FundTax: { } line, UnitDealing: { } moved }:
+                    return (transaction.Type == "UnitIssue" ? "Units issued for a tax credit" : "Units cancelled for tax",
+                        $"{Plain(moved.Units)} units of {line.ManagedFundName} ({transaction.Security.FirstOrDefault()?.Symbol}) at {Plain(moved.UnitPrice)}, quarter to {Day(line.To)}");
                 case "UnitIssue" or "UnitCancellation" when transaction.UnitDealing is { } deal:
                     var symbol = transaction.Security.FirstOrDefault()?.Symbol;
                     return (transaction.Type == "UnitIssue" ? "Units issued" : "Units redeemed",

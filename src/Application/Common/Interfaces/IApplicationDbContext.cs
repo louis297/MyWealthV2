@@ -119,6 +119,16 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxSettings> FundTaxSettings { get; }
 
+    DbSet<InvestorRateNotice> InvestorRateNotices { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundAttribution> FundAttributions { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundAttributionLine> FundAttributionLines { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxQuarter> FundTaxQuarters { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxLine> FundTaxLines { get; }
+
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes { get; }
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines { get; }

@@ -90,6 +90,13 @@ public sealed class TransactionDto
     /// null.</summary>
     public TransactionPricingErrorPaymentDto? PricingErrorPayment { get; init; }
 
+    /// <summary>Fund-tax R42: the tax line behind units that were cancelled for tax or issued for a tax credit; otherwise
+    /// null.</summary>
+    public TransactionFundTaxDto? FundTax { get; init; }
+
+    /// <summary>Fund-tax R42: the quarter whose tax the fund paid Inland Revenue, or was refunded; otherwise null.</summary>
+    public TransactionFundTaxPaymentDto? FundTaxPayment { get; init; }
+
     /// <summary>Backdated entries R31: on a Transaction that caused a ledger replay, the number of legs it restated;
     /// otherwise null.</summary>
     public TransactionLedgerReplayDto? LedgerReplay { get; init; }
@@ -186,6 +193,13 @@ public sealed record TransactionPricingErrorCompensationDto(
 
 /// <summary>Fund-pricing-errors R44: the firm's payment into the fund for a pricing error.</summary>
 public sealed record TransactionPricingErrorPaymentDto(Guid ManagedFundId, Guid PricingErrorId);
+
+/// <summary>Fund-tax R42: the tax of an Account for a quarter of a managed fund, on the Transaction that moved its units.</summary>
+public sealed record TransactionFundTaxDto(
+    Guid ManagedFundId, string ManagedFundName, Guid FundTaxQuarterId, Guid FundTaxLineId, int TaxYear, DateOnly From, DateOnly To, string Outcome);
+
+/// <summary>Fund-tax R42: the quarter behind what a fund paid Inland Revenue, or was refunded.</summary>
+public sealed record TransactionFundTaxPaymentDto(Guid ManagedFundId, Guid FundTaxQuarterId);
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>
 public sealed class TransactionExecutionDto

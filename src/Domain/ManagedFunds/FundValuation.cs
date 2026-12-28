@@ -126,6 +126,9 @@ public class FundValuationLine
     /// <summary>The pricing error of a <see cref="FundValuationLineKind.CompensationReceivable"/> line.</summary>
     public int? PricingErrorId { get; private set; }
 
+    /// <summary>Fund-tax R27: the quarter whose tax the fund owes Inland Revenue, or is owed by it.</summary>
+    public int? FundTaxQuarterId { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
 
     public decimal Amount { get; private set; }
@@ -149,9 +152,11 @@ public class FundValuationLine
     public static FundValuationLineSide SideOf(FundValuationLineKind kind) => kind switch
     {
         FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable
-            or FundValuationLineKind.ApplicationsReceivable or FundValuationLineKind.CompensationReceivable => FundValuationLineSide.Asset,
+            or FundValuationLineKind.ApplicationsReceivable or FundValuationLineKind.CompensationReceivable
+            or FundValuationLineKind.TaxReceivable => FundValuationLineSide.Asset,
         FundValuationLineKind.RedemptionsPayable or FundValuationLineKind.ManagementFeePayable
-            or FundValuationLineKind.ExpensePayable or FundValuationLineKind.CompensationPayable => FundValuationLineSide.Liability,
+            or FundValuationLineKind.ExpensePayable or FundValuationLineKind.CompensationPayable
+            or FundValuationLineKind.TaxPayable => FundValuationLineSide.Liability,
         _ => throw new DomainException("Unknown fund valuation line kind.")
     };
 
@@ -209,6 +214,24 @@ public class FundValuationLine
             error.TenantId, FundValuationLineKind.CompensationReceivable, accountId, error.Currency, error.FirmPaymentAmount,
             new FundLineFold(FundValuationLineStatus.Counted, null, error.FirmPaymentAmount));
         line.PricingErrorId = error.Id;
+        return line;
+    }
+
+    /// <summary>Fund-tax R27: the tax of <paramref name="quarter"/> that the fund owes Inland Revenue, or is owed by it, and that has
+    /// not left or reached the account of the fund in its base currency, <paramref name="accountId"/>.</summary>
+    public static FundValuationLine ForTax(FundTaxQuarter quarter, int accountId, string baseCurrency)
+    {
+        ArgumentNullException.ThrowIfNull(quarter);
+        if (quarter.TaxPayable is not { } payable || payable == 0m)
+        {
+            throw new DomainException("Tax is owed for a quarter that is applied and has an amount to pay.");
+        }
+
+        var amount = Math.Abs(payable);
+        var line = New(
+            quarter.TenantId, payable > 0m ? FundValuationLineKind.TaxPayable : FundValuationLineKind.TaxReceivable, accountId, baseCurrency, amount,
+            new FundLineFold(FundValuationLineStatus.Counted, null, amount));
+        line.FundTaxQuarterId = quarter.Id;
         return line;
     }
 

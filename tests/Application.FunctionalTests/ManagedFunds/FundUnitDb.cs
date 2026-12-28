@@ -41,6 +41,16 @@ internal static class FundUnitDb
         return unit;
     }
 
+    /// <summary>The places of a unit from the first day on, as if the firm had always had them.</summary>
+    public static async Task SetUnitDecimalsAsync(Guid fundId, int decimals)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.UnitPricingSettings.IgnoreQueryFilters()
+            .Where(row => db.ManagedFunds.IgnoreQueryFilters().Any(fund => fund.Id == row.ManagedFundId && fund.PublicId == fundId))
+            .ExecuteUpdateAsync(row => row.SetProperty(settings => settings.UnitDecimals, decimals));
+    }
+
     /// <summary>Units issued to an Account at a price of 1, on a line of the register and, unless <paramref name="holding"/> is
     /// false, by the Transaction that pays for them and gives the Account the holding.</summary>
     public static async Task IssueAsync(Guid fundId, Guid accountId, DateOnly day, decimal units, bool holding = true) =>

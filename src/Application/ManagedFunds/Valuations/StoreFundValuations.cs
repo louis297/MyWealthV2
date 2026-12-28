@@ -44,7 +44,8 @@ public class StoreFundValuations(
             {
                 InstructionsDealt = done.InstructionsDealt + dealt.Dealt,
                 InstructionsRejected = done.InstructionsRejected + dealt.Rejected,
-                PricingErrorsApplied = done.PricingErrorsApplied + dealt.PricingErrorsApplied
+                PricingErrorsApplied = done.PricingErrorsApplied + dealt.PricingErrorsApplied,
+                TaxLinesApplied = done.TaxLinesApplied + dealt.TaxLinesApplied
             };
             if (dealt.Failure is not null)
             {
@@ -118,7 +119,8 @@ public class StoreFundValuations(
                         .. await builder.OfAccountsAsync(valuations, token),
                         .. await builder.OfDividendsAsync(token),
                         .. await builder.OfSettlementsAsync(token),
-                        .. await builder.OfPricingErrorsAsync(token)
+                        .. await builder.OfPricingErrorsAsync(token),
+                        .. await builder.OfTaxAsync(token)
                     ];
 
                     var charges = await AccrueFundCharges.ReadAsync(

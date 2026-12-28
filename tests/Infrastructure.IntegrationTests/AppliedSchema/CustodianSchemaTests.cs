@@ -184,7 +184,7 @@ public class CustodianSchemaTests
     }
 
     [Test]
-    public async Task SourceKind10_NeedsASourcePublicId_And18Violates()
+    public async Task SourceKind10_NeedsASourcePublicId_And20Violates()
     {
         (await RunAsync($"""
             {World()}
@@ -201,7 +201,7 @@ public class CustodianSchemaTests
 
         var eighteen = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
-            {InsertTransaction(18, "NEWID()")}
+            {InsertTransaction(20, "NEWID()")}
             """));
         eighteen.Number.ShouldBe(547);
         eighteen.Message.ShouldContain("CK_Transactions_SourceKind");

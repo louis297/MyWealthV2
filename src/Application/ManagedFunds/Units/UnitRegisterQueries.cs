@@ -131,7 +131,9 @@ public class GetUnitRegisterLinesQueryHandler(IApplicationDbContext db, ICurrent
                 PricingErrorId = (from compensation in db.PricingErrorCompensationLines.IgnoreQueryFilters()
                                   join error in db.PricingErrors.IgnoreQueryFilters() on compensation.PricingErrorId equals error.Id
                                   where compensation.Id == line.PricingErrorCompensationLineId
-                                  select (Guid?)error.PublicId).SingleOrDefault()
+                                  select (Guid?)error.PublicId).SingleOrDefault(),
+                TaxLineId = db.FundTaxLines.IgnoreQueryFilters()
+                    .Where(tax => tax.Id == line.FundTaxLineId).Select(tax => (Guid?)tax.PublicId).SingleOrDefault()
             };
         if (request.AccountId is { } accountId)
         {
@@ -155,7 +157,7 @@ public class GetUnitRegisterLinesQueryHandler(IApplicationDbContext db, ICurrent
             .Select(row => new UnitRegisterLineDto(
                 row.line.PublicId, row.account.PublicId, row.account.Name, row.customer.PublicId, row.customer.Name,
                 row.line.Date, row.line.Kind.ToString(), row.line.Units, row.line.RecordedAt, row.line.Reason.ToString(),
-                row.InstructionId, row.TransactionId, row.PricingErrorId))
+                row.InstructionId, row.TransactionId, row.PricingErrorId, row.TaxLineId))
             .ToListAsync(cancellationToken);
         return new PagedList<UnitRegisterLineDto>
         {

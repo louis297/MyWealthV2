@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
+using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Interest.TaxProfiles;
 
 namespace MyWealthV2.Web.Endpoints;
 
-/// <summary>Interest-run §8: the Customer tax profile, a sub-resource of <c>/users/customers/{customerId}</c>.</summary>
+/// <summary>Interest-run §8: the Customer tax profile, a sub-resource of <c>/users/customers/{customerId}</c>, with its investor rate
+/// notices (docs/features/fund-tax.md §8).</summary>
 public class TaxProfiles : IEndpointGroup
 {
     public static string RoutePrefix => "/users/customers";
@@ -21,10 +23,12 @@ public class TaxProfiles : IEndpointGroup
     {
         groupBuilder.MapGet(GetCustomerTaxProfile, "{customerId:guid}/tax-profile").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPut(SetCustomerTaxProfile, "{customerId:guid}/tax-profile").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(GetInvestorRateNotices, "{customerId:guid}/tax-profile/investor-rate-notices").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(RecordInvestorRateNotice, "{customerId:guid}/tax-profile/investor-rate-notices").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's tax profile")]
-    [EndpointDescription("Tax residency, IRD number held and the chosen RWT rate, with the withholding they give. A Customer with nothing saved reads as not provided.")]
+    [EndpointDescription("Tax residency, IRD number held and the chosen RWT rate, with the withholding they give, and the rate for the income of a managed fund: the latest notice, the rates a notice may have, and what a quarter that ended today would use. A Customer with nothing saved reads as not provided.")]
     public static async Task<Ok<TaxProfileDto>> GetCustomerTaxProfile(ISender sender, Guid customerId) =>
         TypedResults.Ok(await sender.Send(new GetCustomerTaxProfileQuery(customerId)));
 
@@ -35,5 +39,21 @@ public class TaxProfiles : IEndpointGroup
         command.Path = customerId;
         await sender.Send(command);
         return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List a customer's investor rate notices")]
+    [EndpointDescription("Returns a paged list of the rates the Customer told the firm for the income of a multi-rate PIE, the latest day first (fund-tax R37).")]
+    public static async Task<Ok<PagedList<InvestorRateNoticeDto>>> GetInvestorRateNotices(
+        ISender sender, Guid customerId, int page = 1, int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetInvestorRateNoticesQuery(customerId, page, pageSize)));
+
+    [EndpointSummary("Record an investor rate notice")]
+    [EndpointDescription("Records the rate a Customer told the firm, with the day they told it. A notice is never changed: a new one is recorded. The tax profile and its rowVersion do not move (fund-tax R5).")]
+    public static async Task<Created<CreatedInvestorRateNoticeDto>> RecordInvestorRateNotice(
+        ISender sender, Guid customerId, RecordInvestorRateNoticeCommand command)
+    {
+        command.Path = customerId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"/users/customers/{customerId}/tax-profile/investor-rate-notices", new CreatedInvestorRateNoticeDto(id));
     }
 }

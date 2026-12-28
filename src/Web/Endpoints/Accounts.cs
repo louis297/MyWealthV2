@@ -12,6 +12,7 @@ using MyWealthV2.Application.Accounts.Queries.GetAccountCashBalance;
 using MyWealthV2.Application.Accounts.Queries.GetAccounts;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Interest.Accruals;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.Common.Security;
 using Microsoft.AspNetCore.Http.HttpResults;
 using MyWealthV2.Application.Accounts.Queries.GetAccountHoldings;
@@ -55,6 +56,7 @@ public class Accounts : IEndpointGroup
         groupBuilder.MapGet(GetPerformance, "{id}/performance").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAccountPortfolio, "{id}/portfolio").RequireAuthorization(ReadPortfolio);
         groupBuilder.MapGet(GetDepositInstructions, "{id}/deposit-instructions").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetAccountFundTaxLines, "{id:guid}/fund-tax-lines").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetInterestAccruals, "{id:guid}/interest-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAdvisoryFeeAccruals, "{id:guid}/advisory-fee-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAccountAdvisoryFeeSchedule, "{id:guid}/advisory-fee-schedule").RequireAuthorization(Policies.AccountsRead);
@@ -317,4 +319,9 @@ public class Accounts : IEndpointGroup
     [EndpointDescription("Proposes a rebalance of the account towards its portfolio's targets. Nothing is traded until a person confirms it at POST /rebalances/{id}/confirm (rebalances R10).")]
     public static async Task<Ok<RebalanceProposalDto>> RebalanceAccount(ISender sender, Guid id) =>
         TypedResults.Ok(await sender.Send(new RebalanceAccountCommand { AccountId = id }));
+
+    [EndpointSummary("List what an account was taxed on by managed funds")]
+    [EndpointDescription("Returns a paged list of the tax lines of the account in the quarters that are applied, the latest quarter first (fund-tax R41).")]
+    public static async Task<Ok<PagedList<AccountFundTaxLineDto>>> GetAccountFundTaxLines(ISender sender, Guid id, int page = 1, int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetAccountFundTaxLinesQuery(id, page, pageSize)));
 }

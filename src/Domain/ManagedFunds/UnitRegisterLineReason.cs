@@ -11,5 +11,11 @@ public enum UnitRegisterLineReason
 
     /// <summary>An account that got too little by a pricing error was issued units at no cost
     /// (docs/features/fund-pricing-errors.md R27).</summary>
-    PricingErrorCompensation = 2
+    PricingErrorCompensation = 2,
+
+    /// <summary>Units were cancelled for the tax of a quarter (docs/features/fund-tax.md R23).</summary>
+    Tax = 3,
+
+    /// <summary>Units were issued for a tax credit of a quarter (docs/features/fund-tax.md R23).</summary>
+    TaxCredit = 4
 }

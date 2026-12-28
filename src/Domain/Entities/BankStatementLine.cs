@@ -96,6 +96,9 @@ public class BankStatementLine : BaseAuditableEntity
     /// <summary>The pricing error for which the firm paid this money into the fund (fund-pricing-errors R33).</summary>
     public int? PricingErrorId { get; private set; }
 
+    /// <summary>The fund tax quarter whose tax this money paid, or refunded (fund-tax R29).</summary>
+    public int? FundTaxQuarterId { get; private set; }
+
     /// <summary>Migration-batches R13: the migration batch this receipt funds, while it is matched to one.</summary>
     public int? MigrationBatchId { get; private set; }
 
@@ -230,6 +233,12 @@ public class BankStatementLine : BaseAuditableEntity
             // Fund-pricing-errors R33: it accepts no action.
             throw new StatementLineStatusException("This line is the firm's payment for a pricing error and cannot be unmatched.");
         }
+
+        if (MatchMethod == StatementLineMatchMethod.FundTaxPayment)
+        {
+            // Fund-tax R29: a wrong record is corrected by an adjustment.
+            throw new StatementLineStatusException("This line is the tax of a managed fund and cannot be unmatched.");
+        }
     }
 
     /// <summary>The platform matched it by its deposit reference (R17).</summary>
@@ -313,6 +322,25 @@ public class BankStatementLine : BaseAuditableEntity
         EnsureStatus("matched", BankStatementLineStatus.Received);
         SetMatch(null, null, StatementLineMatchMethod.PricingErrorPayment, at);
         PricingErrorId = pricingErrorId;
+    }
+
+    /// <summary>Fund-tax R29: whether this line can be the payment of <paramref name="taxPayable"/> to Inland Revenue, or its refund when
+    /// that is below 0: a payment out that no payment of the platform explains, or a transfer in that returns nothing. The amount is not
+    /// read.</summary>
+    public bool CanPayFundTax(decimal taxPayable) =>
+        Status == BankStatementLineStatus.Unmatched
+        && (taxPayable > 0m
+            ? Direction == BankLineDirection.Debit && UnmatchedReason == Enums.UnmatchedReason.UnknownPayment
+            : Direction == BankLineDirection.Credit && Kind == StatementLineKind.Transfer && ReturnOfOutsideId is null);
+
+    /// <summary>Fund-tax R29: a person recorded this line as the tax of a managed fund for a quarter; its entry is posted on the
+    /// account of the fund.</summary>
+    public void MatchToFundTax(int accountId, int transactionId, int fundTaxQuarterId, int byUserId, DateTimeOffset at)
+    {
+        EnsureStatus("matched", BankStatementLineStatus.Unmatched);
+        SetMatch(accountId, transactionId, StatementLineMatchMethod.FundTaxPayment, at);
+        FundTaxQuarterId = fundTaxQuarterId;
+        Record(StatementLineAction.Matched, null, byUserId, at);
     }
 
     /// <summary>Fund-charges R28: the debit line of a fund charge payment; its <c>Fee</c> is posted.</summary>
