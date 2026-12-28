@@ -90,4 +90,17 @@ internal static class FundTaxFixtures
         quarter.MarkApplied(Monday, Price, RunId + 1, At.AddDays(3));
         return quarter;
     }
+
+    /// <summary>B and C alone, applied: Inland Revenue owes the fund their two credits, 51.87.</summary>
+    public static FundTaxQuarter AppliedCredits()
+    {
+        var quarter = WorkedOut(inputs: [.. Inputs().Where(input => input.AccountId is B or C)]);
+        foreach (var line in quarter.Lines)
+        {
+            Apply(line, UnitsWithE[line.AccountId]);
+        }
+
+        quarter.MarkApplied(Monday, Price, RunId + 1, At.AddDays(3));
+        return quarter;
+    }
 }

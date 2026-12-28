@@ -215,6 +215,10 @@ public class FundValuationLine
         return line;
     }
 
+    /// <summary>Fund-tax R27: the tax of <paramref name="quarter"/> that the fund owes Inland Revenue, or is owed by it, and that has
+    /// not left or reached the account of the fund in its base currency, <paramref name="accountId"/>.</summary>
+    public static FundValuationLine ForTax(FundTaxQuarter quarter, int accountId, string baseCurrency) => new();
+
     /// <summary>Fund-charges R18, R19: the management fee that <paramref name="fund"/> has accrued and not paid,
     /// <paramref name="payable"/>, in its base currency. <c>null</c> when it is 0.</summary>
     public static FundValuationLine? ForManagementFee(ManagedFund fund, decimal payable)

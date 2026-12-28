@@ -25,5 +25,13 @@ public enum FundValuationLineKind
 
     /// <summary>What the fund owes former unit holders for a pricing error and has not left the fund account; a liability
     /// (docs/features/fund-pricing-errors.md R34).</summary>
-    CompensationPayable = 7
+    CompensationPayable = 7,
+
+    /// <summary>What the fund owes Inland Revenue for the tax of a quarter and has not left the fund account; a liability
+    /// (docs/features/fund-tax.md R27).</summary>
+    TaxPayable = 8,
+
+    /// <summary>What Inland Revenue owes the fund for the credits of a quarter and has not reached the fund account; an asset
+    /// (docs/features/fund-tax.md R27).</summary>
+    TaxReceivable = 9
 }
