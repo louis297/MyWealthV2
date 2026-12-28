@@ -28,13 +28,14 @@ public sealed record PricingErrorNoticeSources(
     CompensationRemedy? Remedy,
     DateTimeOffset? BookedAt);
 
-/// <summary>A deal of the line, as it was dealt and at the correct price.</summary>
+/// <summary>A deal of the line, as it was dealt and at the correct price. <c>Kind</c> and the three fields after it are those of the
+/// instruction; units that tax cancelled or issued have none (fund-tax R33).</summary>
 public sealed record PricingErrorNoticeDeal(
     DateOnly PricingDay,
     int PriceDecimals,
     decimal PublishedPrice,
     decimal CorrectPrice,
-    DealingInstructionKind Kind,
+    DealingInstructionKind? Kind,
     RedemptionForm? Form,
     decimal? RequestedUnits,
     decimal? RequestedAmount,
@@ -42,7 +43,8 @@ public sealed record PricingErrorNoticeDeal(
     decimal Amount,
     decimal CorrectUnits,
     decimal CorrectAmount,
-    decimal Loss);
+    decimal Loss,
+    PricingErrorDealKind DealKind = PricingErrorDealKind.Instruction);
 
 /// <summary>Builds the content of a Pricing Error Notice from what was read (docs/features/fund-pricing-errors.md R38). It forms no
 /// figure: it prints those of the line and of its deals.</summary>
@@ -112,6 +114,7 @@ public static class PricingErrorNoticeReport
 
     private static string Instruction(PricingErrorNoticeSources sources, PricingErrorNoticeDeal deal) => (deal.Kind, deal.Form) switch
     {
+        (null, _) => string.Empty,
         (DealingInstructionKind.Application, _) => $"Application of {Money(sources, deal.RequestedAmount!.Value)}",
         (_, RedemptionForm.All) => "Redemption of all units",
         (_, RedemptionForm.Amount) => $"Redemption of {Money(sources, deal.RequestedAmount!.Value)}",

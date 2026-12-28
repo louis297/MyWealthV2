@@ -57,7 +57,11 @@ public class PricingErrorDeal
 
     internal static PricingErrorDeal From(PricingErrorDay day, WorkedDeal worked, UnitPricingSettings settings, int moneyDecimals)
     {
-        var instruction = worked.Instruction;
+        if (worked.Instruction is not { } instruction)
+        {
+            return new PricingErrorDeal { TenantId = day.TenantId, Day = day };
+        }
+
         if (instruction.TenantId != day.TenantId || instruction.PricingDay != day.Date)
         {
             throw new DomainException("A deal of a pricing error is an instruction that was dealt at the price of its day.");
@@ -85,7 +89,11 @@ public class PricingErrorDeal
     internal static (DealFigures Correct, DealDifference Difference) Compare(
         WorkedDeal worked, decimal correctPrice, UnitPricingSettings settings, int moneyDecimals)
     {
-        var instruction = worked.Instruction;
+        if (worked.Instruction is not { } instruction)
+        {
+            return default;
+        }
+
         var again = instruction.WorkOutAgain(correctPrice, settings, worked.HeldBefore, moneyDecimals);
         var correct = again is null ? default : new DealFigures(again.Units, again.Amount);
         var dealt = new DealFigures(instruction.Units!.Value, instruction.Amount!.Value);

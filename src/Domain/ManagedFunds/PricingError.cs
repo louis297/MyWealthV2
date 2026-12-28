@@ -321,7 +321,7 @@ public class PricingError : BaseAuditableEntity
             var day = PricingErrorDay.From(TenantId, worked);
             _days.Add(day);
             dealsOfAccounts.AddRange(worked.Deals.Select(deal =>
-                (deal.Instruction.AccountId, PricingErrorDeal.From(day, deal, worked.Settings, working.MoneyDecimals))));
+                (deal.AccountId, PricingErrorDeal.From(day, deal, worked.Settings, working.MoneyDecimals))));
         }
 
         _deals.AddRange(dealsOfAccounts.Select(deal => deal.Deal));

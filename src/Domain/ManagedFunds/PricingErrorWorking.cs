@@ -5,9 +5,31 @@ namespace MyWealthV2.Domain.ManagedFunds;
 /// <summary>What a person writes of a pricing error, beside its days (docs/features/fund-pricing-errors.md R9).</summary>
 public sealed record PricingErrorTerms(string Cause, DateOnly FoundOn, string? NoticeText = null);
 
-/// <summary>A deal of a day of a pricing error: the instruction, and the units its Account held just before the deal
-/// (docs/features/fund-pricing-errors.md R14, R15).</summary>
-public sealed record WorkedDeal(DealingInstruction Instruction, decimal HeldBefore);
+/// <summary>A deal of a day of a pricing error, and the units its Account held just before it (docs/features/fund-pricing-errors.md R14,
+/// R15): an instruction that was dealt, or the units that tax cancelled or issued (docs/features/fund-tax.md R33).</summary>
+public sealed record WorkedDeal
+{
+    public WorkedDeal(DealingInstruction instruction, decimal heldBefore)
+    {
+        ArgumentNullException.ThrowIfNull(instruction);
+        (Instruction, HeldBefore) = (instruction, heldBefore);
+    }
+
+    /// <summary>Fund-tax R33: a line whose units were cancelled or issued; no other line is a deal.</summary>
+    public WorkedDeal(FundTaxLine taxLine)
+    {
+        ArgumentNullException.ThrowIfNull(taxLine);
+        (TaxLine, HeldBefore) = (taxLine, taxLine.HeldBefore ?? 0m);
+    }
+
+    public DealingInstruction? Instruction { get; }
+
+    public FundTaxLine? TaxLine { get; }
+
+    public decimal HeldBefore { get; }
+
+    public int AccountId => Instruction?.AccountId ?? TaxLine!.AccountId;
+}
 
 /// <summary>
 /// What a day of a pricing error is worked out from (docs/features/fund-pricing-errors.md R10 to R19): its published price, the
