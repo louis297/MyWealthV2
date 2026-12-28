@@ -5,13 +5,17 @@ using MyWealthV2.Domain.Entities;
 namespace MyWealthV2.Application.Interest.TaxProfiles;
 
 /// <summary>Interest-run R8: the tax profile item. Due-diligence-entities R38: with the rates the Customer may
-/// choose, lowest first.</summary>
+/// choose, lowest first. Fund-tax R37: with the latest investor rate notice, the rates a notice may have, and what a quarter of a
+/// managed fund that ended today would use.</summary>
 public sealed record TaxProfileDto(
     string TaxResidency,
     bool IrdNumberHeld,
     decimal? RwtRatePercent,
     IReadOnlyList<decimal> RwtRates,
     WithholdingDto Withholding,
+    InvestorRateDto? InvestorRate,
+    IReadOnlyList<decimal> InvestorRates,
+    FundTaxRateDto FundTaxRate,
     TaxProfileUpdatedByDto? UpdatedBy,
     DateTimeOffset? UpdatedAt,
     string? RowVersion)
@@ -29,6 +33,9 @@ public sealed record TaxProfileDto(
             shown.RwtRatePercent,
             WithholdingRates.RatesFor(holderKind),
             new WithholdingDto(withholding.Kind.ToString(), withholding.RatePercent, withholding.Basis.ToString()),
+            null,
+            [],
+            new FundTaxRateDto(0m, string.Empty),
             profile is null ? null : updatedBy,
             profile?.UpdatedAt,
             profile is null ? null : Convert.ToBase64String(profile.RowVersion ?? []));
@@ -36,5 +43,11 @@ public sealed record TaxProfileDto(
 }
 
 public sealed record WithholdingDto(string Kind, decimal RatePercent, string Basis);
+
+/// <summary>Fund-tax R37: what the Customer notified last.</summary>
+public sealed record InvestorRateDto(decimal RatePercent, DateOnly NotifiedOn);
+
+/// <summary>Fund-tax R6, R37: the rate of a quarter, and why.</summary>
+public sealed record FundTaxRateDto(decimal RatePercent, string Basis);
 
 public sealed record TaxProfileUpdatedByDto(Guid Id, string Name);
