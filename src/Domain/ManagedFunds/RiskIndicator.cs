@@ -22,15 +22,49 @@ public sealed record RiskIndicator(
     int? Category, decimal? AnnualisedStandardDeviationPercent, int Weeks, DateOnly From, DateOnly To, RiskIndicatorBasis Basis,
     IReadOnlyList<DateOnly> PriceDays)
 {
-    /// <summary>The indicator of a fund that has a price on or before <paramref name="quarterEnd"/>.</summary>
-    public static RiskIndicator Of(FundPriceSeries prices, DateOnly quarterEnd) => new(0, 0m, -1, default, default, default, []);
+    public const int FullWeeks = 260;
+    public const int LeastWeeks = 52;
 
-    public static decimal WeeklyReturn(decimal earlier, decimal later) => 0m;
+    private const int WeeksInAYear = 52;
+    private const int DaysInAWeek = 7;
+
+    /// <summary>Schedule 4 clause 6(1)(b) of the Financial Markets Conduct Regulations 2014: the least annualised standard deviation of
+    /// the categories 2 to 7. They change only with an amendment to the spec.</summary>
+    public static IReadOnlyList<double> Bands { get; } = [0.005, 0.02, 0.05, 0.10, 0.15, 0.25];
+
+    /// <summary>The indicator of a fund that has a price on or before <paramref name="quarterEnd"/>.</summary>
+    public static RiskIndicator Of(FundPriceSeries prices, DateOnly quarterEnd)
+    {
+        ArgumentNullException.ThrowIfNull(prices);
+        var first = prices.FirstPriceDay is { } day && day <= quarterEnd
+            ? day
+            : throw new DomainException("A managed fund has no risk indicator before its first price day.");
+        var weeks = Math.Min((quarterEnd.DayNumber - first.DayNumber) / DaysInAWeek, FullWeeks);
+        var points = Enumerable.Range(0, weeks + 1).Select(week => prices.PriceOf(quarterEnd.AddDays(-DaysInAWeek * week))).ToList();
+        var (from, days) = (quarterEnd.AddDays(-DaysInAWeek * weeks), points.Select(point => point.Date).Distinct().ToList());
+        if (weeks < LeastWeeks)
+        {
+            return new RiskIndicator(null, null, weeks, from, quarterEnd, RiskIndicatorBasis.NotAvailable, days);
+        }
+
+        var deviation = AnnualisedStandardDeviation([.. points.Zip(points.Skip(1), (later, earlier) => WeeklyReturn(earlier.Price, later.Price))]);
+        return new RiskIndicator(
+            CategoryOf(deviation), decimal.Round((decimal)(deviation * 100d), 2, MidpointRounding.AwayFromZero), weeks, from, quarterEnd,
+            weeks == FullWeeks ? RiskIndicatorBasis.FundReturns : RiskIndicatorBasis.FundReturnsShort, days);
+    }
+
+    public static decimal WeeklyReturn(decimal earlier, decimal later) => decimal.Round((later / earlier) - 1m, 10, MidpointRounding.AwayFromZero);
 
     /// <summary>R26: of two returns or more, as a fraction.</summary>
-    public static double AnnualisedStandardDeviation(IReadOnlyList<decimal> returns) => 0d;
+    public static double AnnualisedStandardDeviation(IReadOnlyList<decimal> returns)
+    {
+        ArgumentNullException.ThrowIfNull(returns);
+        var mean = returns.Sum() / returns.Count;
+        var squares = returns.Sum(value => (value - mean) * (value - mean));
+        return Math.Sqrt((double)(WeeksInAYear * squares / (returns.Count - 1)));
+    }
 
     /// <summary>The category, from 1 to 7, that a <paramref name="deviation"/>, a fraction that is not rounded, falls in: a bound belongs
     /// to the category above it.</summary>
-    public static int CategoryOf(double deviation) => 0;
+    public static int CategoryOf(double deviation) => Bands.Count(least => deviation >= least) + 1;
 }
