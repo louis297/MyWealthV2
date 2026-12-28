@@ -83,6 +83,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(StateFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPut(ChangeFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapDelete(DeleteFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPut(SetFundIrdNumber, "{id}/tax-settings/ird-number").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundIncomes, "{id}/income").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundIncomeByDate, "{id}/income/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributions, "{id}/attributions").RequireAuthorization(Policies.ManagedFundsRead);
@@ -564,6 +565,15 @@ public class ManagedFunds : IEndpointGroup
     [EndpointSummary("Change the pending tax settings of a managed fund")]
     [EndpointDescription("States another day in the place of one that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]
     public static async Task<NoContent> ChangeFundTaxSettings(ISender sender, Guid id, ChangeFundTaxSettingsCommand command)
+    {
+        command.FundId = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Set the IRD number of a managed fund")]
+    [EndpointDescription("Writes the number on the tax settings of the fund, pending or in effect, or removes it with null. It must pass the check digit. TenantAdmin only (fund-tax-statements R7).")]
+    public static async Task<NoContent> SetFundIrdNumber(ISender sender, Guid id, SetFundIrdNumberCommand command)
     {
         command.FundId = id;
         await sender.Send(command);

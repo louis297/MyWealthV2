@@ -76,10 +76,9 @@ public class FundTaxSettings : BaseAuditableEntity
         }
     }
 
-    /// <summary>Fund-tax-statements R7: writes the IRD number of the fund, or takes it away.</summary>
-    public void SetIrdNumber(IrdNumber? number)
-    {
-    }
+    /// <summary>Fund-tax-statements R7: writes the IRD number of the fund, or takes it away. Allowed in every state: the number is no part
+    /// of what the settings state, so the day and who stated it stay.</summary>
+    public void SetIrdNumber(IrdNumber? number) => IrdNumber = number;
 
     /// <summary>R5: the refusal of a day for <paramref name="fund"/>, or none.</summary>
     public static string? Refusal(ManagedFund fund, DateOnly multiRatePieFrom, DateOnly today)
