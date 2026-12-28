@@ -78,6 +78,33 @@ public sealed record FundReturn(
         var (opening, closing) = (inputs.Prices.PriceOf(openingDay), inputs.Prices.PriceOf(to));
         return new FundReturn(
             start, to, dayCount, opening, closing, FundReturnFigure.Between(opening.Price, closing.Price, dayCount),
-            FundReturnAfterTax.None(FundReturnTaxStatus.Ok));
+            TaxedReturn(inputs.Tax, opening, closing, openingDay, to, statedOn ?? to));
+    }
+
+    /// <summary>R12, R13.</summary>
+    private static FundReturnAfterTax TaxedReturn(
+        FundTaxHistory? tax, FundPriceOfDay opening, FundPriceOfDay closing, DateOnly openingDay, DateOnly to, DateOnly statedOn)
+    {
+        if (tax is null || tax.MultiRatePieFrom > statedOn)
+        {
+            return FundReturnAfterTax.None(FundReturnTaxStatus.NoTaxSettings);
+        }
+
+        // A period that ends before the first day of income waits for none.
+        if (tax.MultiRatePieFrom <= to && !(tax.AttributedThrough >= to))
+        {
+            return FundReturnAfterTax.None(FundReturnTaxStatus.NotAttributed);
+        }
+
+        var holder = ModelUnitHolder.Walk(openingDay, to, tax.Days, tax.AppliedQuarters);
+        var value = ModelUnitHolder.Round((holder.Units * closing.Price) - holder.AccruedTax);
+        var firstDay = openingDay.AddDays(1);
+        return new FundReturnAfterTax(
+            FundReturnTaxStatus.Ok,
+            FundReturnFigure.Between(opening.Price, value, to.DayNumber - openingDay.DayNumber),
+            tax.MultiRatePieFrom > firstDay ? tax.MultiRatePieFrom : firstDay,
+            tax.Days.Count(day => !day.Complete && day.Date > openingDay && day.Date <= to),
+            holder.Units,
+            holder.AccruedTax);
     }
 }
