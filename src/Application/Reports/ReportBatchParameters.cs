@@ -75,12 +75,19 @@ public static class ReportBatchParameters
             days.First, days.Last, JsonSerializer.Serialize(new BatchSnapshot(days.First, days.Last), Options));
     }
 
-    /// <summary>R8: the snapshot of the execution of one Customer, the one a request for that Customer would store.</summary>
-    public static string ExecutionSnapshot(string batchSnapshotJson, Guid customerId)
+    /// <summary>R7: the two days of the snapshot of a batch.</summary>
+    public static (DateOnly From, DateOnly To) Days(string batchSnapshotJson)
     {
         var batch = JsonSerializer.Deserialize<BatchSnapshot>(batchSnapshotJson, Options)
                     ?? throw new InvalidOperationException("The snapshot of a batch is empty.");
-        return JsonSerializer.Serialize(new ExecutionSnapshotRow(customerId, batch.From, batch.To), Options);
+        return (batch.From, batch.To);
+    }
+
+    /// <summary>R8: the snapshot of the execution of one Customer, the one a request for that Customer would store.</summary>
+    public static string ExecutionSnapshot(string batchSnapshotJson, Guid customerId)
+    {
+        var (from, to) = Days(batchSnapshotJson);
+        return JsonSerializer.Serialize(new ExecutionSnapshotRow(customerId, from, to), Options);
     }
 
     private static (string Name, SchedulePeriod Period) ReadSchedule(JsonElement parameters)

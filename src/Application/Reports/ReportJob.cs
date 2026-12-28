@@ -170,17 +170,17 @@ public sealed class ReportJob(
     /// </summary>
     private async Task QueueBatchAsync(ReportSchedule schedule, Report report)
     {
-        var requests = registry.FindBatch(report.Code);
+        var requests = registry.FindPeriodBatch(report.Code);
         if (requests is null)
         {
             return;
         }
 
-        ReportBatchBinding run;
+        string snapshotJson;
         try
         {
             var parameters = JsonSerializer.Deserialize<JsonElement>(schedule.ParametersJson);
-            run = requests.BatchRunSnapshot(parameters, LedgerDay.Of(time.GetUtcNow()));
+            snapshotJson = requests.BatchRunSnapshot(parameters, LedgerDay.Of(time.GetUtcNow()));
         }
         catch (ValidationException)
         {
@@ -191,7 +191,7 @@ public sealed class ReportJob(
             return;
         }
 
-        var batch = ReportBatch.Queue(schedule.TenantId, report.Id, ReportTriggerKinds.Scheduled, run.SnapshotJson, triggeredByUserId: null, schedule.Id);
+        var batch = ReportBatch.Queue(schedule.TenantId, report.Id, ReportTriggerKinds.Scheduled, snapshotJson, triggeredByUserId: null, schedule.Id);
         batch.CreatedBy = "system";
         db.ReportBatches.Add(batch);
         await db.SaveChangesAsync(CancellationToken.None);

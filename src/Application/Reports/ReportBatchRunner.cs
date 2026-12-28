@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
@@ -13,7 +11,6 @@ namespace MyWealthV2.Application.Reports;
 /// </summary>
 public sealed class ReportBatchRunner(
     IApplicationDbContext db,
-    BatchCustomers customers,
     IReportRequestsRegistry registry,
     ReportJob reports,
     ITenantIdAccessor tenantIds,
@@ -72,9 +69,7 @@ public sealed class ReportBatchRunner(
         var report = await db.Reports.AsNoTracking().SingleAsync(row => row.Id == batch.ReportId);
         var requests = registry.FindBatch(report.Code)
                        ?? throw new InvalidOperationException($"The report {report.Code} takes no batch.");
-        var (from, to) = Days(batch.ParametersJson);
-
-        foreach (var customer in await customers.ForAsync(batch.TenantId, batch.ReportId, from, to, CancellationToken.None))
+        foreach (var customer in await requests.BatchCustomersAsync(batch.TenantId, batch.ReportId, batch.ParametersJson, CancellationToken.None))
         {
             var execution = ReportExecution.Queue(
                 batch.TenantId,
@@ -108,14 +103,5 @@ public sealed class ReportBatchRunner(
 
         batch.FailStart(exception.Message, time.GetUtcNow());
         await store.SaveChangesAsync(CancellationToken.None);
-    }
-
-    /// <summary>The two days of the snapshot of a batch, <c>{ from, to }</c> (R5).</summary>
-    private static (DateOnly From, DateOnly To) Days(string parametersJson)
-    {
-        using var document = JsonDocument.Parse(parametersJson);
-        DateOnly Day(string name) => DateOnly.ParseExact(
-            document.RootElement.GetProperty(name).GetString() ?? string.Empty, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return (Day("from"), Day("to"));
     }
 }

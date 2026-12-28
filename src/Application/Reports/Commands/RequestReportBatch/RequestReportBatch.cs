@@ -7,7 +7,6 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
-using MyWealthV2.Domain.Valuations;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -26,8 +25,7 @@ public class RequestReportBatchCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     IReportScheduler scheduler,
-    IReportRequestsRegistry registry,
-    TimeProvider time)
+    IReportRequestsRegistry registry)
     : IRequestHandler<RequestReportBatchCommand, Guid>
 {
     public async Task<Guid> Handle(RequestReportBatchCommand request, CancellationToken cancellationToken)
@@ -58,13 +56,9 @@ public class RequestReportBatchCommandHandler(
             throw new NotFoundException("Report", request.ReportId);
         }
 
-        // R5: the parameters and the clock.
-        var binding = requests.BindBatch(request.Parameters, LedgerDay.Of(time.GetUtcNow()));
-
-        // R6: an ended valuation run of the Tenant through the last day of the batch.
-        await TenantValuation.EnsureValuedThroughAsync(db, tenantId, binding.To, cancellationToken);
-
-        var batch = ReportBatch.Queue(tenantId, report.Id, ReportTriggerKinds.Manual, binding.SnapshotJson, personId);
+        // R5, R6, fund-tax-statements R18: the parameters, the clock and what the report's own batch rests on.
+        var snapshotJson = await requests.BindBatchAsync(request.Parameters, tenantId, cancellationToken);
+        var batch = ReportBatch.Queue(tenantId, report.Id, ReportTriggerKinds.Manual, snapshotJson, personId);
         db.ReportBatches.Add(batch);
         await db.SaveChangesAsync(cancellationToken);
         scheduler.EnqueueBatch(batch.PublicId);

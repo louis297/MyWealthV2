@@ -15,7 +15,8 @@ namespace MyWealthV2.Application.Reports.CustomerStatement;
 public sealed class CustomerStatementReportRequests(
     IApplicationDbContext db,
     TimeProvider time,
-    ICustomerPerformance performance) : IBatchReportRequests
+    ICustomerPerformance performance,
+    PeriodBatches batches) : IPeriodBatchReportRequests
 {
     public string Code => CustomerStatementBinder.Code;
 
@@ -72,12 +73,19 @@ public sealed class CustomerStatementReportRequests(
             : null;
     }
 
-    public ReportBatchBinding BindBatch(JsonElement parameters, DateOnly today) => ReportBatchParameters.Bind(parameters, today);
+    public bool ReadsChoice => true;
+
+    public Task<string> BindBatchAsync(JsonElement parameters, int tenantId, CancellationToken cancellationToken) =>
+        batches.BindAsync(parameters, tenantId, cancellationToken);
+
+    public Task<IReadOnlyList<BatchCustomer>> BatchCustomersAsync(
+        int tenantId, int reportId, string batchSnapshotJson, CancellationToken cancellationToken) =>
+        batches.CustomersAsync(tenantId, reportId, batchSnapshotJson, cancellationToken);
 
     public string BindBatchSchedule(JsonElement parameters) => ReportBatchParameters.BindSchedule(parameters);
 
-    public ReportBatchBinding BatchRunSnapshot(JsonElement scheduleParameters, DateOnly runDay) =>
-        ReportBatchParameters.RunSnapshot(scheduleParameters, runDay);
+    public string BatchRunSnapshot(JsonElement scheduleParameters, DateOnly runDay) =>
+        ReportBatchParameters.RunSnapshot(scheduleParameters, runDay).SnapshotJson;
 
     public string ExecutionSnapshot(string batchSnapshotJson, Guid customerId) =>
         ReportBatchParameters.ExecutionSnapshot(batchSnapshotJson, customerId);

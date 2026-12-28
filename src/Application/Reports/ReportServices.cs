@@ -91,6 +91,7 @@ public static class ReportServices
         services.AddScoped<ReportJob>();
         services.AddScoped<ReportEventExecutions>();
         services.AddScoped<BatchCustomers>();
+        services.AddScoped<PeriodBatches>();
         services.AddScoped<ReportBatchRunner>();
         return services;
     }
