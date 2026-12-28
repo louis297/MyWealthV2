@@ -8,7 +8,7 @@ namespace MyWealthV2.Application.Reports.Charts;
 /// report PDF"). Each chart is an SVG document whose user unit is one point. It reads no clock, no store and no font file:
 /// the text is drawn by the SVG in Lato, and the width of a label is reckoned at 0.6 of the text size a character.
 /// </summary>
-public static class ReportChart
+public static partial class ReportChart
 {
     // The measures of R31, in points.
     public const double TextSize = 7.5;
