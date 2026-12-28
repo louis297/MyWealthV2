@@ -131,6 +131,12 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.InlandRevenueFile> InlandRevenueFiles { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundUpdateSettings> FundUpdateSettings { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundTargetInvestmentMix> FundTargetInvestmentMixes { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundUpdateRelease> FundUpdateReleases { get; }
+
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes { get; }
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines { get; }

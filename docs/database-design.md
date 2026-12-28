@@ -1265,7 +1265,7 @@ Feature spec: [features/fund-update.md](features/fund-update.md) §6. Script `01
 - `FundUpdateReleases` — the released executions, never deleted. `QuarterEnd` (CHECK a quarter end), `ReportExecutionId`, who released it and when, `ReplacedAt`, and the four columns of a withdrawal (CHECK all or none; not with `ReplacedAt`). A filtered unique index on `(ManagedFundId, QuarterEnd)`: one current release.
 - `Reports` — the row `fund-update`.
 
-All FKs with `TenantId`; RESTRICT, except the rows of the settings and of a mix, which go with their parent. No back-fill. A return, a figure and a risk indicator are worked out on the read, and no table holds one.
+All FKs RESTRICT and with `TenantId`. No back-fill. A return, a figure and a risk indicator are worked out on the read, and no table holds one.
 
 ## 12. Still not a schema decision
 

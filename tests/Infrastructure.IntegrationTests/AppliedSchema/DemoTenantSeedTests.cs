@@ -159,7 +159,7 @@ public class DemoTenantSeedTests
         (await RowsOf2027Async()).ShouldBe(rowsOf2027);
         (await TaxAttributesAsync(provider, "other")).ShouldBe(["VTI|US|2027 Attributing |someone"]);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
-            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; instruments categorised 0, already categorised 18; reports 0 granted, 19 existing; firm details kept");
+            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; instruments categorised 0, already categorised 18; reports 0 granted, 20 existing; firm details kept");
     }
 
     // Demo-catalog-tax-years R5, R7, R11: the whole demo tenant as the earlier seed wrote it, then a second run.
@@ -186,9 +186,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(3);
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; instruments categorised 0, already categorised 18; reports 0 granted, 19 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; instruments categorised 0, already categorised 18; reports 0 granted, 20 existing; firm details kept");
         summaries[2].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; instruments categorised 0, already categorised 18; reports 0 granted, 19 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; instruments categorised 0, already categorised 18; reports 0 granted, 20 existing; firm details kept");
     }
 
     // Orders §9.1: the demo tenant this run creates gets the broker connection `simulator` when the host has it.
@@ -373,7 +373,7 @@ public class DemoTenantSeedTests
             after[code].ShouldBe(id);
         before.Keys.ShouldNotContain("customer-income-summary");
         _logs.Entries.ShouldContain(entry =>
-            entry.Level == LogLevel.Information && entry.Message.EndsWith("reports 1 granted, 18 existing; firm details kept"));
+            entry.Level == LogLevel.Information && entry.Message.EndsWith("reports 1 granted, 19 existing; firm details kept"));
     }
 
     [Test]
@@ -493,9 +493,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(2);
         summaries[0].ShouldBe(
-            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; instruments categorised 18, already categorised 0; reports 19 granted, 0 existing; firm details set");
+            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; instruments categorised 18, already categorised 0; reports 20 granted, 0 existing; firm details set");
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; instruments categorised 0, already categorised 18; reports 0 granted, 19 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; instruments categorised 0, already categorised 18; reports 0 granted, 20 existing; firm details kept");
     }
 
     /// <summary>Customer-statement R37: the firm details the demo seed sets.</summary>

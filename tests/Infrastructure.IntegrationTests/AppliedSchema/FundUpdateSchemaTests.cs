@@ -22,17 +22,33 @@ public class FundUpdateSchemaTests
             .Select(script => script.Name)
             .ShouldContain(Script);
 
-    /// <summary>§6: RESTRICT, except the rows that belong to a parent.</summary>
-    [TestCase(0, "FK_FundKeyPersonnel_Tenants_TenantId,FK_FundTargetInvestmentMixes_ManagedFunds_TenantId_ManagedFundId,FK_FundTargetInvestmentMixes_Tenants_TenantId,FK_FundTargetInvestmentMixes_Users_TenantId_CreatedByUserId,FK_FundTargetInvestmentMixRows_Tenants_TenantId,FK_FundUpdateReleases_ManagedFunds_TenantId_ManagedFundId,FK_FundUpdateReleases_ReportExecutions_TenantId_ReportExecutionId,FK_FundUpdateReleases_Tenants_TenantId,FK_FundUpdateReleases_Users_TenantId_ReleasedByUserId,FK_FundUpdateReleases_Users_TenantId_WithdrawnByUserId,FK_FundUpdateSettings_ManagedFunds_TenantId_ManagedFundId,FK_FundUpdateSettings_Tenants_TenantId,FK_FundUpdateSettings_Users_TenantId_UpdatedByUserId")]
-    [TestCase(1, "FK_FundKeyPersonnel_FundUpdateSettings_TenantId_FundUpdateSettingsId,FK_FundTargetInvestmentMixRows_FundTargetInvestmentMixes_TenantId_FundTargetInvestmentMixId")]
-    public async Task TheForeignKeys_AreRestrictOrCascade(int deleteAction, string names)
+    /// <summary>§6: every FK is RESTRICT, as every tenant key is (<see cref="TenantCompositeKeysSchemaTests"/>).</summary>
+    [Test]
+    public async Task TheForeignKeys_AreRestrict()
     {
-        var rows = await ScratchSchemaDatabase.ReadAsync(SchemaDatabaseSetup.ConnectionString, $"""
+        var rows = await ScratchSchemaDatabase.ReadAsync(SchemaDatabaseSetup.ConnectionString, """
             SELECT [name] FROM sys.foreign_keys
             WHERE ([name] LIKE N'FK[_]FundUpdate%' OR [name] LIKE N'FK[_]FundKeyPersonnel%' OR [name] LIKE N'FK[_]FundTargetInvestment%')
-                AND [delete_referential_action] = {deleteAction};
+                AND [delete_referential_action] = 0 AND [update_referential_action] = 0;
             """);
-        rows.Select(row => (string)row[0]).ShouldBe(names.Split(','), ignoreOrder: true);
+        rows.Select(row => (string)row[0]).ShouldBe(
+        [
+            "FK_FundKeyPersonnel_FundUpdateSettings_TenantId_FundUpdateSettingsId",
+            "FK_FundKeyPersonnel_Tenants_TenantId",
+            "FK_FundTargetInvestmentMixes_ManagedFunds_TenantId_ManagedFundId",
+            "FK_FundTargetInvestmentMixes_Tenants_TenantId",
+            "FK_FundTargetInvestmentMixes_Users_TenantId_CreatedByUserId",
+            "FK_FundTargetInvestmentMixRows_FundTargetInvestmentMixes_TenantId_FundTargetInvestmentMixId",
+            "FK_FundTargetInvestmentMixRows_Tenants_TenantId",
+            "FK_FundUpdateReleases_ManagedFunds_TenantId_ManagedFundId",
+            "FK_FundUpdateReleases_ReportExecutions_TenantId_ReportExecutionId",
+            "FK_FundUpdateReleases_Tenants_TenantId",
+            "FK_FundUpdateReleases_Users_TenantId_ReleasedByUserId",
+            "FK_FundUpdateReleases_Users_TenantId_WithdrawnByUserId",
+            "FK_FundUpdateSettings_ManagedFunds_TenantId_ManagedFundId",
+            "FK_FundUpdateSettings_Tenants_TenantId",
+            "FK_FundUpdateSettings_Users_TenantId_UpdatedByUserId"
+        ], ignoreOrder: true);
     }
 
     [TestCase("[StatedRiskCategory] = 0, [StatedRiskBasis] = N'x'", "CK_FundUpdateSettings_StatedRiskCategory")]
@@ -181,7 +197,13 @@ public class FundUpdateSchemaTests
 
         (await db.ReadAsync("SELECT (SELECT [StatedRiskCategory] FROM [FundUpdateSettings]), [Category], [PercentValue] FROM [FundTargetInvestmentMixRows];"))
             .Single().ShouldBe([(byte)6, (byte)9, (byte)99]);
-        await db.ExecuteAsync("DELETE FROM [FundUpdateSettings]; DELETE FROM [FundTargetInvestmentMixes];");
+        await using (var context = OpenDb(db.ConnectionString))
+        {
+            context.Remove(await context.Set<FundUpdateSettings>().IgnoreQueryFilters().Include(row => row.KeyPersonnel).SingleAsync());
+            context.Remove(await context.Set<FundTargetInvestmentMix>().IgnoreQueryFilters().Include(row => row.Rows).SingleAsync());
+            await context.SaveChangesAsync();
+        }
+
         (await db.ReadAsync("SELECT (SELECT COUNT(*) FROM [FundKeyPersonnel]), (SELECT COUNT(*) FROM [FundTargetInvestmentMixRows]);"))
             .Single().ShouldBe([0, 0]);
     }
