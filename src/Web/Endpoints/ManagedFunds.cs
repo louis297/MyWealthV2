@@ -97,6 +97,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundTaxYears, "{id}/tax-years").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundTaxYearUnitHolders, "{id}/tax-years/{taxYear}/unit-holders").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(RecordFundTaxPayment, "{id}/tax-quarters/{quarterId}/record-payment").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(MakeFundExitNotices, "{id}/tax-quarters/{quarterId}/exit-notices").RequireAuthorization(Policies.ManagedFundsManage);
@@ -702,6 +704,23 @@ public class ManagedFunds : IEndpointGroup
         string? missing = null,
         Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundTaxYearUnitHoldersQuery(id, taxYear, page, pageSize, accountId, missing, tenantId)));
+
+    [EndpointSummary("Make a file for Inland Revenue")]
+    [EndpointDescription("Returns the return of an applied quarter, or the annual reconciliation or the investor certificates of a final tax year, as a file in Inland Revenue's layout, and records that it was made. The certificates name the unit holders with their IRD numbers. The platform files nothing. TenantAdmin only (fund-tax-statements R33 to R39).")]
+    public static async Task<IResult> MakeInlandRevenueFile(ISender sender, HttpResponse response, Guid id, MakeInlandRevenueFileCommand command)
+    {
+        command.FundId = id;
+        var file = await sender.Send(command);
+        response.Headers.CacheControl = "no-store";
+        response.Headers.XContentTypeOptions = "nosniff";
+        return Results.File(file.Content, file.ContentType, file.FileName);
+    }
+
+    [EndpointSummary("List the files made for Inland Revenue")]
+    [EndpointDescription("Returns a paged list of the files that were made of the fund, the newest first: what each held, its hash, who made it and when. It does not say that a file was filed. Filters: kind (comma-separated) and taxYear (fund-tax-statements R39).")]
+    public static async Task<Ok<PagedList<InlandRevenueFileDto>>> GetInlandRevenueFiles(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, string? kind = null, string? taxYear = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetInlandRevenueFilesQuery(id, page, pageSize, kind, taxYear, tenantId)));
 
     [EndpointSummary("Release a held tax quarter")]
     [EndpointDescription("Has a quarter with a day that is not complete applied as it was worked out, with a reason. The next run applies it. TenantAdmin only (fund-tax R18).")]
