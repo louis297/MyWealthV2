@@ -296,7 +296,7 @@ public class FundTaxRouteTests : TestBase
         Fields(items[0]).ShouldBe(
         [
             "accountId", "accountName", "customerId", "customerName", "kindOfHolder", "units", "taxResidency", "irdNumberHeld", "becameUnitHolderOn",
-            "irdNumberDueBy", "irdNumberOverdue", "investorRate", "fundTaxRate"
+            "irdNumberDueBy", "irdNumberOverdue", "investorRate", "fundTaxRate", "rateNotifiedInTaxYear", "rateLastNotifiedOn", "irdNumberStored"
         ]);
         var (c, d) = (items[0], items[1]);
         (c.GetProperty("accountId").GetGuid(), Number(c, "units"), FundHttp.Text(c, "kindOfHolder"), FundHttp.Text(c, "taxResidency"))
