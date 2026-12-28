@@ -125,6 +125,13 @@ public class SetCustomerTaxProfileCommandHandler(
                 throw new ConcurrencyException();
             }
 
+            // Fund-tax-statements R5: the firm holds the number that the platform stores.
+            if (profile.RefusalOfHeld(irdNumberHeld) is { } heldRefusal)
+            {
+                throw new Common.Exceptions.ValidationException(
+                    [new FluentValidation.Results.ValidationFailure(nameof(request.IrdNumberHeld), heldRefusal)]);
+            }
+
             profile.Set(residency, irdNumberHeld, request.RwtRatePercent, by, at, holderKind);
         }
 
