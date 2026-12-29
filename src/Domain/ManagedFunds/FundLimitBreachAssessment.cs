@@ -92,6 +92,38 @@ public sealed record LimitBreachStatement(
     /// <summary>Why this cannot be said of <paramref name="breach"/>, with the field; <c>null</c> when it can.</summary>
     public (string Field, string Message)? RefusalFor(FundLimitBreach breach, DateOnly today)
     {
+        ArgumentNullException.ThrowIfNull(breach);
+        var policy = Outcome is LimitBreachOutcome.Material or LimitBreachOutcome.NotMaterial;
+        if (!Enum.IsDefined(Outcome) || policy != (breach.Group == FundLimitGroup.InvestmentPolicy))
+        {
+            return (nameof(Outcome), breach.Group == FundLimitGroup.InvestmentPolicy ? InvestmentPolicyOutcomeMessage : PieRequirementOutcomeMessage);
+        }
+
+        if (AwareOn < breach.FirstDay || AwareOn > today)
+        {
+            return (nameof(AwareOn), AwareOnMessage);
+        }
+
+        if (ReportedOn < AwareOn || ReportedOn > today)
+        {
+            return (nameof(ReportedOn), ReportedOnMessage);
+        }
+
+        foreach (var (field, text, optional, maxLength) in new[]
+                 {
+                     (nameof(Cause), Cause, false, FundLimitBreachAssessment.TextMaxLength),
+                     (nameof(Reason), Reason, false, FundLimitBreachAssessment.TextMaxLength),
+                     (nameof(CorrectionSteps), CorrectionSteps, true, FundLimitBreachAssessment.TextMaxLength),
+                     (nameof(PreventionSteps), PreventionSteps, true, FundLimitBreachAssessment.TextMaxLength),
+                     (nameof(Timeframe), Timeframe, true, FundLimitBreachAssessment.TimeframeMaxLength)
+                 })
+        {
+            if (!(optional ? FundLimitText.IsOptional(text, maxLength) : FundLimitText.Is(text, maxLength)))
+            {
+                return (field, FundLimitText.Message(field, maxLength));
+            }
+        }
+
         return null;
     }
 }

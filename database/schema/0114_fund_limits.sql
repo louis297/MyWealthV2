@@ -101,6 +101,8 @@ CREATE TABLE [FundLimitBreaches] (
     [FirstMeasured] decimal(9, 4) NULL,
     [LastMeasured] decimal(9, 4) NULL,
     [PeakMeasured] decimal(9, 4) NULL,
+    -- How far the peak was from the range of its day, which need not be the range of the first day.
+    [PeakDistance] decimal(9, 4) NULL,
     [NetAssetValueOnFirstDay] decimal(18, 4) NULL,
     [FoundAt] datetimeoffset NOT NULL,
     [RecordedByUserId] int NULL,
@@ -129,10 +131,11 @@ CREATE TABLE [FundLimitBreaches] (
     CONSTRAINT [CK_FundLimitBreaches_Status] CHECK ([Status] BETWEEN 0 AND 2),
     CONSTRAINT [CK_FundLimitBreaches_Source] CHECK (
         ([Source] = 0 AND [Kind] IS NOT NULL AND [LastDay] IS NOT NULL AND [FirstMeasured] IS NOT NULL AND [LastMeasured] IS NOT NULL
-            AND [PeakMeasured] IS NOT NULL AND [Title] IS NULL AND [Description] IS NULL AND [RecordedByUserId] IS NULL AND [RecordedByName] IS NULL)
+            AND [PeakMeasured] IS NOT NULL AND [PeakDistance] IS NOT NULL AND [Title] IS NULL AND [Description] IS NULL AND [RecordedByUserId] IS NULL AND [RecordedByName] IS NULL)
         OR ([Source] = 1 AND [Kind] IS NULL AND [MinValue] IS NULL AND [MaxValue] IS NULL AND [FirstMeasured] IS NULL AND [LastMeasured] IS NULL
-            AND [PeakMeasured] IS NULL AND [Title] IS NOT NULL AND [Description] IS NOT NULL AND [RecordedByUserId] IS NOT NULL
+            AND [PeakMeasured] IS NULL AND [PeakDistance] IS NULL AND [Title] IS NOT NULL AND [Description] IS NOT NULL AND [RecordedByUserId] IS NOT NULL
             AND [RecordedByName] IS NOT NULL)),
+    CONSTRAINT [CK_FundLimitBreaches_PeakDistance] CHECK ([PeakDistance] >= 0),
     CONSTRAINT [CK_FundLimitBreaches_LastDay] CHECK (
         ([LastDay] IS NULL AND [Status] <> 1) OR ([LastDay] IS NOT NULL AND [LastDay] >= [FirstDay])),
     -- BackInside and LimitRemoved by a check, ByPerson by a person.

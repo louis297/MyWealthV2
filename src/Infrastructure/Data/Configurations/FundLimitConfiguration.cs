@@ -79,7 +79,6 @@ public class FundLimitBreachConfiguration : IEntityTypeConfiguration<FundLimitBr
     {
         builder.ToTable("FundLimitBreaches");
         builder.Ignore(breach => breach.CurrentAssessment);
-        builder.Ignore(breach => breach.PeakDistance);
         builder.Property(breach => breach.PublicId).IsRequired();
         builder.Property(breach => breach.Source).HasColumnType("tinyint").HasConversion<byte>().IsRequired();
         builder.Property(breach => breach.Group).HasColumnName("LimitGroup").HasColumnType("tinyint").HasConversion<byte>().IsRequired();
@@ -96,6 +95,7 @@ public class FundLimitBreachConfiguration : IEntityTypeConfiguration<FundLimitBr
         builder.Property(breach => breach.FirstMeasured).HasColumnType("decimal(9,4)");
         builder.Property(breach => breach.LastMeasured).HasColumnType("decimal(9,4)");
         builder.Property(breach => breach.PeakMeasured).HasColumnType("decimal(9,4)");
+        builder.Property(breach => breach.PeakDistance).HasColumnType("decimal(9,4)");
         builder.Property(breach => breach.NetAssetValueOnFirstDay).HasColumnType("decimal(18,4)");
         builder.Property(breach => breach.RecordedByName).HasMaxLength(200);
         builder.Property(breach => breach.WithdrawnReason).HasMaxLength(FundLimitBreach.WithdrawnReasonMaxLength);
