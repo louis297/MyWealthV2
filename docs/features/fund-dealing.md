@@ -655,7 +655,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-The forms, the instructions and the settlements are [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md), the Customer's view is [customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md), and the counts of a run are [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), all accepted and landed 2026-12-27; each names the prefixes its BFF gains. The compensation lines of a dealing settlement and the unit dealing detail of a compensation are drawn by [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted 2026-12-29, not landed). What follows is what this slice did.
+The forms, the instructions and the settlements are [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md), the Customer's view is [customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md), and the counts of a run are [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), all accepted and landed 2026-12-27; each names the prefixes its BFF gains. The compensation lines of a dealing settlement and the unit dealing detail of a compensation are drawn by [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29). What follows is what this slice did.
 
 None in this slice. The forms to enter an application and a redemption, the list of instructions, the settlements of a fund and the Customer's view of units and confirmations are MF6 (roadmap MF6, Q19). The routes of this slice are called from Scalar and from tests.
 
@@ -884,4 +884,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) accepted: R37, a pointer. No rule changed. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R1, R43, the released fund updates under `/dealing-funds` and one field more. No dealing changes. Accepted 2026-12-29, landed 2026-12-29 |
 | 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R8, R13, two pointers. No rule changed. Accepted 2026-12-29, landed 2026-12-29 |
-| 2026-12-29 | [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) accepted: §9, a pointer to the fields of a pricing error that the file draws. No rule changed. Not landed |
+| 2026-12-29 | [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) accepted: §9, a pointer to the fields of a pricing error that the file draws. No rule changed. Landed 2026-12-29 |

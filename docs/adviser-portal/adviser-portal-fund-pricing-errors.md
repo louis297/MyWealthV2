@@ -41,7 +41,7 @@ It adds, under the tab **Unit prices** of the page of a fund: the **price check*
 
 It needs **no server change**. Its routes are under `/managed-funds`, which [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1 put on the allow-list of the BFF; `/reports`, `/transactions` and `/statement-lines` are proxied today. It needs one small change to a shared component of the portal, the page tabs (point 1).
 
-**Status is `accepted`** (2026-12-29), not landed. It is a build contract. Its fourteen points were confirmed as recommended ("Points confirmed"). It is built after the three Adviser Portal cuts of MF6, which have landed, and before or after the other eight specs of §9.1.
+**Status is `accepted`** (2026-12-29), landed 2026-12-29. Its fourteen points were confirmed as recommended ("Points confirmed"). What building it found is in "Found while building". It is built after the three Adviser Portal cuts of MF6, which have landed, and before or after the other eight specs of §9.1.
 
 Nothing on a page of this cut says that an error the platform records is a pricing error under the Act, that a difference is or is not material, that a person was restored, or that a notice or a report is the one a regulation asks for (fund-pricing-errors §11; roadmap P9). A page says what the platform measured, what the firm stated, and what two people of the firm decided.
 
@@ -373,7 +373,7 @@ A section, folded shut, read when it is opened. A table from the deals call, in 
 | PE28 | `features/managedFunds/FundSettingsTab.test.tsx`, `PricingSettingsFormPage.test.tsx`, `UnitSetupPage.test.tsx` |
 | PE29–PE32 | `features/transactions/TransactionDetailPage.test.tsx`, `TransactionsListPage.test.tsx`, `transactionLabels.test.ts` |
 | PE33–PE35 | `features/managedFunds/DealingSettlementPage.test.tsx`, `FundDealingTab.test.tsx`, `FundValuationPage.test.tsx`, `UnitRegisterTab.test.tsx` |
-| PE36 | `features/statementLines/StatementLines.test.tsx`, `statementLineLabels.test.ts`; `features/bankReconciliations/bankReconciliationLabels.test.ts` |
+| PE36 | `features/statementLines/StatementLines.test.tsx`, `statementLineLabels.test.ts`; `features/bankReconciliations/bankReconciliationLabels.test.ts`, `BankReconciliations.test.tsx` |
 | PE37 | `features/reports/ReportsPage.test.tsx`, `reportLabels.test.ts` |
 | PE38 | `app/complianceOfficer.test.tsx`, and the tests of the pages named |
 | PE39 | `features/pricingErrors/pricingErrorWords.test.ts`, which reads the sources of the feature |
@@ -423,6 +423,16 @@ All fourteen were confirmed as recommended on 2026-12-29, with the acceptance. E
 - **The follow-up and a payment recorded outside the platform are taken on a Closed fund**, and the other writes are not. Read from the code; no fund is closed while an error is open (R45), so only the follow-up of a settled or not material error meets it.
 - **The sentence under the withdrawable cash of an account says "from sales settles later"** for all unsettled cash. The money of a redemption already made that loose, and a compensation counts in the same figure. This file does not change it.
 
+### Found while building
+
+- **A price check is never read from the cache.** It carries no cache tag, and each page that shows one asks again when it opens, since the form says "a price check made now". A write on a pricing error reads the pages of the fund again and sends no second check.
+- **A ComplianceOfficer reads "Notice: Made"** for a notice that is made. A TenantAdmin and an Adviser have the download there, and the role has no download (point 10), so without a word a made notice would look like none.
+- **Two lines of the Dashboard open `/managed-funds`**: Unit prices held, and Pricing errors. When the call of the funds fails, both say "Not loaded".
+- **After a 409 on a payment made outside the platform** the page says "Another person changed this line. The lines are shown as they are now." and reads the lines again.
+- **The firm's payment is a `TransferIn`.** On its bank receipt the link to the Transaction reads "Firm's payment", as that of a fund charge reads "Fund charge".
+- **The dead link "Instruction" is gone for every deal with no instruction**, also for one of the tax of a fund (FT33 of [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md)). Such a deal shows no sentence in its place until that cut writes one.
+- **The sentence over the dealing settlements of a fund names the applications and the redemptions only.** A compensation is moved by a payment of its own too. The sentence is of [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md), and this file does not change it.
+
 ---
 
 ## Still open
@@ -438,7 +448,7 @@ All fourteen were confirmed as recommended on 2026-12-29, with the acceptance. E
 
 ## Changes to other docs
 
-Made when this file was accepted (2026-12-29). The rows of the landing are made with the code.
+Made when this file was accepted (2026-12-29). When it landed, the notes of those docs that said "not landed" were changed.
 
 | Doc | Change |
 | --- | --- |
@@ -464,3 +474,4 @@ Made when this file was accepted (2026-12-29). The rows of the landing are made 
 | --- | --- |
 | 2026-12-29 | Written, for review. Fourteen points wait for confirmation |
 | 2026-12-29 | Accepted. The fourteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the words of a notice, the filter For of History, and a tax deal with no link. Not landed |
+| 2026-12-29 | Landed. "Found while building" added. No row changed |
