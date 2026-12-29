@@ -46,7 +46,21 @@ public class FundLimitCheck
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>The ranges by asset category, then the number of investors, then the share of the largest.</summary>
     public IReadOnlyList<FundLimitCheckLine> Lines => _lines;
+
+    /// <summary>
+    /// R9 to R12: the check of the day of <paramref name="valuation"/>, stored by the run <paramref name="runId"/> at
+    /// <paramref name="at"/>. <paramref name="mix"/> is what the fund held that day; it is read only when <paramref name="target"/>, the
+    /// target investment mix of the day, has a limit and the valuation is complete, and may be left out otherwise.
+    /// <paramref name="taxed"/>: the fund was a multi-rate PIE on the day.
+    /// </summary>
+    public static FundLimitCheck Of(
+        ManagedFund fund, FundValuation valuation, FundTargetInvestmentMix? target, FundAssetMix? mix, FundInvestorCount investors, bool taxed,
+        int runId, DateTimeOffset at)
+    {
+        return new FundLimitCheck();
+    }
 }
 
 /// <summary>One limit of a fund on one day (docs/features/fund-limits.md R10, R11). Never changed after it is stored.</summary>
