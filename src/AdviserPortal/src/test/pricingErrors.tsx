@@ -107,3 +107,25 @@ export const appliedError = (overrides: Record<string, unknown> = {}) =>
 
 export const notMaterialError = (overrides: Record<string, unknown> = {}) =>
   approvedError({ status: "NotMaterial", settled: true, proposal: proposal({ outcome: "NotMaterial", reason: "It is a rounding." }), ...overrides });
+
+export const linesCall = `${errorPath}/compensation-lines`;
+export const dealsCall = `${errorPath}/deals`;
+
+/** A trade document of the server: its state, and the run that made it. */
+export const notice = (status: string) => ({ executionId: `x-${status}`, status });
+
+/** fund-pricing-errors R43: a line of an account that got too little, not applied yet. */
+export const compensationLine = (overrides: Record<string, unknown> = {}) => ({
+  id: "l-1", accountId: "a-1", accountName: "Taylor custodial NZD", customerId: "c-1", customerName: "Taylor Reid", position: "Disadvantaged",
+  loss: 14.65, units: 13.311, amount: 14.65, belowMinimum: false, remedy: null as string | null, expectedRemedy: "Payment" as string | null,
+  transactionId: null as string | null, dealingSettlementId: null as string | null, settled: null as boolean | null, appliedAt: null as string | null,
+  paidOutside: null as unknown, documents: { notice: null as unknown }, rowVersion: "AAAL", ...overrides,
+});
+
+/** fund-pricing-errors R43: an application that was dealt at a price of the error. */
+export const deal = (overrides: Record<string, unknown> = {}) => ({
+  dealingInstructionId: "i-1" as string | null, pricingDay: "2026-12-21", kind: "Application", form: null as string | null, accountId: "a-2",
+  accountName: "Sam custodial NZD", customerId: "c-2", customerName: "Sam Patel", publishedPrice: 1.1059, correctPrice: 1.1005, units: 18084.8177,
+  amount: 20000, correctUnits: 18173.5574, correctAmount: 20000, unitsShort: 88.7397, cashShort: 0, loss: 97.66, compensationLineId: "l-2",
+  fundTaxLineId: null as string | null, ...overrides,
+});
