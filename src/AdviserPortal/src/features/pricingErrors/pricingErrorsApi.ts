@@ -18,6 +18,31 @@ export type UnitPriceCheck = {
   pricingErrorId: string | null;
 };
 
+/** fund-pricing-errors R7: a line as it was stored and as it is now. A line on one side only has 0 on the other. */
+export type UnitPriceCheckLine = {
+  kind: string;
+  side: string;
+  accountId: string | null;
+  accountName: string | null;
+  currency: string;
+  storedAmount: number;
+  checkedAmount: number;
+  /** Null on a line that is not counted. */
+  storedValue: number | null;
+  checkedValue: number | null;
+  difference: number;
+};
+
+/** fund-pricing-errors R7: the check of one day with its lines. */
+export type UnitPriceDayCheck = UnitPriceCheck & {
+  managedFundId: string;
+  unitsOnIssue: number;
+  priceDecimals: number;
+  storedNetAssetValue: number;
+  checkedAt: string;
+  lines: UnitPriceCheckLine[];
+};
+
 const fundPath = (fundId: string) => `/managed-funds/${fundId}`;
 
 type OfFund<T = object> = { fundId: string } & T;
@@ -30,7 +55,11 @@ export const pricingErrorsApi = api.injectEndpoints({
       query: ({ fundId, from, to }) => `${fundPath(fundId)}/unit-price-checks${query({ from, to })}`,
       providesTags: ["ManagedFund"],
     }),
+    getUnitPriceDayCheck: builder.query<UnitPriceDayCheck, OfFund<{ date: string }>>({
+      query: ({ fundId, date }) => `${fundPath(fundId)}/unit-price-checks/${date}`,
+      providesTags: ["ManagedFund"],
+    }),
   }),
 });
 
-export const { useGetUnitPriceChecksQuery } = pricingErrorsApi;
+export const { useGetUnitPriceChecksQuery, useGetUnitPriceDayCheckQuery } = pricingErrorsApi;

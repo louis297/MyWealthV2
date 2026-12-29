@@ -6,21 +6,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isNotFound } from "@/features/dueDiligence/problems";
 import { accruedText } from "@/features/fundCharges/fundChargeText";
+import { valuationKindWords } from "@/features/managedFunds/fundValuationText";
 import { useMoney, waitsClass } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { type FundValuationLine, useGetFundValuationQuery } from "@/features/managedFunds/managedFundsApi";
 import { addDays } from "@/shared/time/days";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
-
-const kindWords: Record<string, string> = {
-  Account: "Account",
-  DividendReceivable: "Dividend not yet paid",
-  ApplicationsReceivable: "Applications not yet paid in",
-  RedemptionsPayable: "Redemptions not yet paid",
-  ManagementFeePayable: "Management fee not yet paid",
-  ExpensePayable: "Expense not yet paid",
-};
 
 const lineStatusWords: Record<string, string> = {
   NoRate: "No exchange rate",
@@ -32,7 +24,7 @@ type LineProps = { line: FundValuationLine; day: string; base: string; amount: (
 /** What a line is, with the detail of its kind under it (FU13). */
 function What({ line, day, base, amount }: LineProps) {
   const details: ReactNode[] = [];
-  let what: ReactNode = kindWords[line.kind] ?? line.kind;
+  let what: ReactNode = valuationKindWords[line.kind] ?? line.kind;
   if (line.kind === "Account" && line.accountId) {
     what = <Link to={`/accounts/${line.accountId}/valuation?date=${day}`} className={recordLinkClass}>{line.accountName}</Link>;
     details.push(`Cash ${amount(line.cash ?? 0, line.currency)}, holdings ${amount(line.holdingsValue ?? 0, line.currency)}`);
@@ -56,7 +48,7 @@ function What({ line, day, base, amount }: LineProps) {
   if (line.kind === "ExpensePayable" && line.fundExpenseId) {
     what = (
       <Link to={`${base}/charges/expenses/${line.fundExpenseId}`} className={recordLinkClass}>
-        {`${kindWords.ExpensePayable}: ${line.fundExpenseName}`}
+        {`${valuationKindWords.ExpensePayable}: ${line.fundExpenseName}`}
       </Link>
     );
   }
