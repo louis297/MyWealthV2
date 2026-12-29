@@ -1269,7 +1269,7 @@ Feature spec: [features/fund-update.md](features/fund-update.md) §6. Script `01
 
 All FKs RESTRICT and with `TenantId`. No back-fill. A return, a figure and a risk indicator are worked out on the read, and no table holds one.
 
-### 11.56 Fund limits (accepted 2026-12-29, not landed)
+### 11.56 Fund limits (accepted 2026-12-29, landed 2026-12-29)
 
 Feature spec: [features/fund-limits.md](features/fund-limits.md) §6. Script `0114_fund_limits.sql`; it runs after the script of §11.55. It adds four tables:
 
@@ -1497,7 +1497,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
 | 2026-12-28 | `0112` | Fund tax statements (§11.54): table `InlandRevenueFiles`; an IRD number on `CustomerTaxProfiles` and on `FundTaxSettings`; three `Reports` rows. No back-fill. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
 | 2026-12-29 | `0113` | Fund update (§11.55): tables `FundUpdateSettings`, `FundKeyPersonnel`, `FundTargetInvestmentMixes`, `FundTargetInvestmentMixRows` and `FundUpdateReleases`; one `Reports` row. No back-fill. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-update.md](features/fund-update.md)) |
-| 2026-12-29 | `0114` | Fund limits (§11.56): tables `FundLimitChecks`, `FundLimitCheckLines`, `FundLimitBreaches` and `FundLimitBreachAssessments`; columns on `FundTargetInvestmentMixRows`, `FundTaxSettings`, `ManagedFunds` and `ValuationRuns`; one `Reports` row. No back-fill. Accepted 2026-12-29, not landed ([features/fund-limits.md](features/fund-limits.md)) |
+| 2026-12-29 | `0114` | Fund limits (§11.56): tables `FundLimitChecks`, `FundLimitCheckLines`, `FundLimitBreaches` and `FundLimitBreachAssessments`; columns on `FundTargetInvestmentMixRows`, `FundTaxSettings`, `ManagedFunds` and `ValuationRuns`; one `Reports` row. No back-fill. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-limits.md](features/fund-limits.md)) |
 
 ---
 

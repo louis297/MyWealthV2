@@ -46,7 +46,7 @@ A check stops nothing. No order, application or redemption is refused, no price 
 
 New: the tables `FundLimitChecks`, `FundLimitCheckLines`, `FundLimitBreaches` and `FundLimitBreachAssessments`, columns on four tables and one catalog row (one script); a step of the valuation run; the routes of §8; one problem code; seven glossary terms. No permission, Transaction type, posting, line of a fund valuation, domain event, port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list, a seed or the simulator.
 
-**Status is `accepted`** (2026-12-29; not landed). The thirty-one points of §11 were confirmed as recommended. "Found at acceptance" in §11 lists what the check against the code corrected.
+**Status is `accepted`** (2026-12-29), landed 2026-12-29. It is a build contract. Where the code and its tests are: §13. The thirty-one points of §11 were confirmed as recommended. "Found at acceptance" in §11 lists what the check against the code corrected, and "Found while building" what the build did.
 
 Nothing in this spec says that a fund is a registered scheme or a PIE, that a range of the platform is a limit of the fund's statement of investment policy and objectives, that a breach the platform lists is a limit break of section 167 of the Financial Markets Conduct Act 2013, that a fund which the platform shows inside its limits meets the Income Tax Act 2007, or that a document the platform makes is the report that the Regulations ask of a manager (roadmap P9). §11 names what was read and what was not, and which tests of the law the platform does not measure.
 
@@ -384,7 +384,7 @@ Update [database-design.md](../database-design.md) in the same change. Do not ad
 | Query | `GetFundLimitBreaches`, `GetFundLimitBreachById` (new) | list envelope, item | R1, R32 |
 | Query | `GetFundPieRequirements` (new) | list envelope | R1, R20 to R22, R33 |
 | Command | `StateFundLastPieDay` (new) | none | R1, R24 |
-| Service | `FundIncomeStep`, `FundAttributionStep`, the quarters of a fund, `FundTaxYear` (existing) | stop at the last PIE day | R25 |
+| Service | `WorkOutFundIncome`, `AttributeFundIncome`, `WorkOutFundTaxQuarter`, `FundTaxYear` (existing) | stop at the last PIE day | R25 |
 | Service | `FundReturn`, `FundUpdateQuarter`, `FundUpdateFigures` (existing) | the earlier of a last day and the last PIE day; the note `TaxTo` | R25 |
 | Service | `LimitBreachReportRequests`, `LimitBreachReport`, `LimitBreachPdf`, `LimitBreachReportGenerator` (new) | the PDF | R26 to R30 |
 | Query | `GetManagedFunds`, `GetManagedFundById`, `GetFundTaxSettings` (existing) | the new fields | R34 |
@@ -566,29 +566,9 @@ Pages that exist show what they already show. The form of a target mix in no pag
 
 ## 10. Tests
 
-The feature partition is `ManagedFunds`. The change touches the valuation run, so the partition `Valuations` runs with it, and the report pipeline, so `Reports` does. The change touches `database/schema/`, so all of `Infrastructure.IntegrationTests` runs. The simulator and the portals do not change.
+What is tested, and where, is in §13. The feature partition is `ManagedFunds`. The change touches the valuation run and the report pipeline, so the partitions `Valuations` and `Reports` run with it. The simulator and the portals do not change.
 
-The example of §1.1 is in the future. The Domain tests hold its figures as they stand. The functional tests replay it on the `FundTaxWorld` of MF9, moved to its dates, with fund valuations, stored valuations and register lines stored through the Domain with the figures of §1.1.
-
-| Layer | Fixture | Proves |
-| --- | --- | --- |
-| Domain.UnitTests | `ManagedFunds/FundTargetInvestmentMixTests` (existing, more cases) | R5: a range with both ends; one end; `min` above `percent`; `percent` above `max`; a `percent` of 0 with and without a range; the six rows of §1.1 |
-| Domain.UnitTests | `ManagedFunds/FundInvestorCountTests` | R11, R12: the three days of §1.1; a Customer with two Accounts is one investor; a share of exactly 20% is `Inside` and one unit decimal more is `Outside`; no unit on issue; the investors at exactly 5% |
-| Domain.UnitTests | `ManagedFunds/FundLimitCheckTests` | R10, R11: the eight lines of 2028-05-08; a category the mix does not have reads 0.00; `measured` at `min` and at `max` is `Inside`; an incomplete valuation and a total of 0 give `NotChecked` with their reasons; no investor line when the fund is not taxed, and none after the last PIE day; `complete`; `unknownPercent` |
-| Domain.UnitTests | `ManagedFunds/FundLimitBreachTests` | R15 to R18: open, continue and end over the six days of §1.1, with `peakMeasured` 50.70 and 4 days; a `NotChecked` day leaves it; `LimitRemoved`; a second breach after an end; record, end and withdraw; a measured breach refuses both; each outcome against each group; an assessment of a withdrawn breach |
-| Domain.UnitTests | `ManagedFunds/PieQuarterEndsTests` | R20 to R22: the five quarter ends of §1.1; `NotRemedied` when A still holds too much on 2028-12-31; a different requirement failing on the next quarter end is `FirstQuarter` again; `Excepted`; a recorded breach as a requirement; the quarter that starts on the day `multiRatePieFrom` plus 6 months plus 1 day, and the day after |
-| Domain.UnitTests | `ManagedFunds/FundTaxSettingsTests` (existing, more cases) | R24: a last day of today, of a day to come, before today, before `multiRatePieFrom`; changed and taken away while it has not passed; ended |
-| Domain.UnitTests | `ManagedFunds/FundReturnTests`, `FundUpdateFiguresTests` (existing, more cases) | R25: no tax in a stretch after the last PIE day; `NotAttributed` reads the earlier day; the note `TaxTo` |
-| Application.UnitTests | `Reports/LimitBreach/` | R28 to R30: the text of the PDF for the quarter of §1.1; no breach; a breach that is `Open`; a recorded breach; a breach that is not assessed and one that is not material; each note by its condition; a refusal when the quarter is not checked |
-| Application.FunctionalTests | `ManagedFunds/FundLimitStepTests` | R8, R9, R13 to R15: a run stores one check per day through `dealtThrough` and no more on a second run; the breach of §1.1 opens and ends over two runs; the three counts; a fund with no unit is skipped; a fund whose price is held is checked through the day it is dealt for; a new asset category of an Instrument changes no stored check; an order of the fund that takes it further outside is placed |
-| Application.FunctionalTests | `ManagedFunds/FundLimitCheckRouteTests` | R1, R31: the list with its filters; the item of §1.1 with its lines and `largeInvestors`; each 400; a day with no check → 404; a ComplianceOfficer and a SystemAdmin read; an Adviser → 403; another Tenant → 404 |
-| Application.FunctionalTests | `ManagedFunds/FundLimitBreachRouteTests` | R17, R18, R32, R34: record, end, withdraw; each 400; a stale `rowVersion`; two assessments, the second current; the list by each filter; the counts on the fund; a ComplianceOfficer → 403 on each write; a breach of another fund → 404; another Tenant → 404 |
-| Application.FunctionalTests | `ManagedFunds/FundTargetInvestmentMixRouteTests` (existing, more cases) | R5: a row with a range written and read; each 400; a row in effect with a range → 409 |
-| Application.FunctionalTests | `ManagedFunds/FundPieRequirementsRouteTests` | R20 to R23, R33: the quarter ends of §1.1; an `ExceptionApplies` assessment turns a past quarter end to `Excepted`; `NotRemedied` changes no tax settings; a fund with no tax settings → an empty page |
-| Application.FunctionalTests | `ManagedFunds/FundLastPieDayTests` | R24, R25: the write and each refusal; `fund_tax_settings_ended`; a run stores no income and no attribution after the day; the last quarter has its `to` on the day, is worked out and is applied on the next pricing day; the fund tax year is final with it; no investor line after it and the open breaches end with `LimitRemoved`; the figures of a quarter end after it are ready |
-| Application.FunctionalTests | `Reports/LimitBreachReportTests` | R26, R27: the request by a TenantAdmin; each 400; an Adviser → 403; a schedule → 404; a quarter that stops being checked between the request and the generation cannot happen, so the refusal is proved in the unit test only |
-| Infrastructure.IntegrationTests | `AppliedSchema/FundLimitsSchemaTests`, `TenantCompositeKeysSchemaTests` | §6: the four tables, the checks, the filtered index, the new columns with their checks, and the catalog row |
-| Application.FunctionalTests | `ManagedFunds/CountedOnceTests` (existing) | R37: nothing MF1 to MF11 give has changed for a fund with no range and no last PIE day |
+The example of §1.1 is in the future. The Domain tests hold its figures as they stand, and so do the unit tests of the report. The functional tests replay the week of 8 May 2028 on `FundLimitWorld`, five years early, with real runs of 2023-05-05 to 2023-05-12: days with the same weekdays. Two Customers hold its units there, so a holding of the example has other shares. The quarter ends of a PIE are replayed six years early on checks that are stored through the Domain, because a run of every day of a year takes too long, and the last PIE day on `FundTaxWorld` of MF9.
 
 ---
 
@@ -717,11 +697,22 @@ The check against the code corrected these places. No point of the list above ch
 - **A Customer has a kind only on their due diligence record** (R31). Without one the read says `null`.
 - **A body with no `multiRatePieTo` could have been read as `null`** (R24), which takes the day away. It is refused, as a body with no `irdNumber` is.
 
+### Found while building
+
+- **The peak of a breach needs its distance stored** (R16). The peak is the day furthest from the range of that day, and a firm can change the range while a breach is open. The measure alone does not say how far it was, so `PeakDistance` stands beside it. No read gives it.
+- **The figures of a body are numbers** (§8.1), as on every other route. The samples had them as text.
+- **A day on which a range cannot be checked for its valuation has no `mixTotal` and no `unknownPercent`** (R12). Both are `null` there: a total that leaves an asset out would read as one that does not.
+- **A breach that is withdrawn before anyone ended it has no `days`** (R16). It has no last day, and it counts nowhere.
+- **A row with a `percent` of 0 and no range is refused with the words on the range** (R5). It is the range that is missing.
+- **The days by which the Act asks for the payment and the adjustment were counted from the last day of a month** (R25; [fund-tax.md](fund-tax.md) R30). The last quarter can end inside one. They are the last day of the month after its `to` and of the second month after it, as that rule words it.
+- **"1 breach" and "1 day"** (R30). The two notes with a count have a form for one.
+- **The heading "Notes" could be the last line of a page** (R29). The layout that this report shares with others does not keep a heading with what follows it. The Limit Breach Report now asks it to; the reports before it are as they were.
+
 ---
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-29), except the rows marked "With the code" and "At the landing".
+Each doc was changed in place when this spec was accepted (2026-12-29); the rows marked "With the code" and "At the landing" followed when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -753,24 +744,25 @@ Each doc was changed in place when this spec was accepted (2026-12-29), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Each behaviour is a red commit and a green commit. The tree compiles after every commit.
+Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless a path is given, on `FundLimitWorld` with `FundLimitHttp`. The Application code is in `src/Application/ManagedFunds/Limits/` and the Domain code in `src/Domain/ManagedFunds/` unless a path is given. The Domain tests are in `tests/Domain.UnitTests/ManagedFunds/`, on `FundLimitFixtures`.
 
-1. The script and the mapping: the four tables, the new columns and the catalog row (§6).
-2. A range on a row of a target investment mix, written and read (R5).
-3. The investors of a day (R11, R12).
-4. The check of a day and its lines (R10 to R12).
-5. A measured breach: open, continue, end (R15, R16).
-6. The limit step of the valuation run, with its counts (R8, R9, R13, R14).
-7. The reads of the checks (R31).
-8. A recorded breach, its end and its withdrawal (R17).
-9. An assessment, and the reads of the breaches with the counts on the fund (R18, R19, R32, R34).
-10. The quarter ends of a PIE (R20 to R23, R33).
-11. The last PIE day: the write (R24).
-12. What the last PIE day ends: the income, the attribution, the quarters, the tax year, the investor lines and the returns (R25).
-13. The Limit Breach Report: the request, the generator and the PDF (R26 to R30).
-14. Land: the docs of §12, [function-plan.md](../function-plan.md) §3, and this spec without its test plan and its commits.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script and the mapping (§6) | `database/schema/0114_fund_limits.sql`; `src/Infrastructure/Data/Configurations/FundLimitConfiguration.cs`; `src/Infrastructure/Data/DemoCatalog.cs` | integration `AppliedSchema/FundLimitsSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| A range on a row of the target mix (R5) | `FundTargetInvestmentMix.cs`, `MixLimitRange.cs`; `../Updates/FundTargetInvestmentMixCommands.cs` | unit `FundTargetInvestmentMixTests.cs`; functional `FundTargetInvestmentMixRouteTests.cs` |
+| The numbers of the Act, and the investors of a day (R6, R11, R12) | `PieRequirements.cs`, `FundInvestorCount.cs` | unit `FundInvestorCountTests.cs` |
+| The check of a day (R10 to R12) | `FundLimitCheck.cs`, `FundLimitKind.cs`; `FundLimitCheckReader.cs` | unit `FundLimitCheckTests.cs` |
+| Breaches and assessments (R15 to R18) | `FundLimitBreach.cs`, `FundLimitBreachAssessment.cs`, `FundLimitText.cs` | unit `FundLimitBreachTests.cs` |
+| The limit step (R8, R9, R13, R14) | `FundLimitStep.cs`; `src/Application/Valuations/Runs/RunValuations.cs` | unit `ManagedFundLimitsCheckedThroughTests.cs`; functional `FundLimitStepTests.cs` |
+| The reads of the checks (R31) | `FundLimitCheckQueries.cs`, `FundLimitDtos.cs` | functional `FundLimitCheckRouteTests.cs` |
+| Recorded breaches, assessments, and their reads (R17 to R19, R32, R34) | `FundLimitBreachCommands.cs`, `AssessFundLimitBreach.cs`, `FundLimitBreachQueries.cs`, `FundLimitReader.cs` | functional `FundLimitBreachRouteTests.cs`, `FundLimitAssessmentRouteTests.cs` |
+| The quarter ends of a PIE (R20 to R23, R33) | `PieQuarterEnds.cs`; `GetFundPieRequirements.cs` | unit `PieQuarterEndsTests.cs`; functional `FundPieRequirementsRouteTests.cs` |
+| The last PIE day (R24) | `FundTaxSettings.cs`; `../Income/StateFundLastPieDay.cs`; `src/Application/Common/Exceptions/FundTaxSettingsEndedProblem.cs` | unit `FundTaxSettingsTests.cs`; functional `FundLastPieDayRouteTests.cs` |
+| What it ends (R25) | `FundTaxRules.cs`, `FundTaxYear.cs`, `FundReturn.cs`, `ModelUnitHolder.cs`, `FundUpdateQuarter.cs`, `FundUpdateFigures.cs`; `../Income/WorkOutFundIncome.cs`, `../Tax/AttributeFundIncome.cs`, `../Tax/WorkOutFundTaxQuarter.cs`, `../Tax/UnitHolderTaxSummaries.cs`, `../Tax/FundTaxYearText.cs` | unit `FundTaxRulesTests.cs`, `FundTaxYearTests.cs`, `ModelUnitHolderTests.cs`, `FundUpdateFiguresTests.cs`, `FundUpdateQuarterTests.cs`; functional `FundLastPieDayTests.cs` |
+| The Limit Breach Report (R26 to R30) | `src/Application/Reports/LimitBreach/`, `src/Application/Reports/FundQuarterParameters.cs` | unit `tests/Application.UnitTests/Reports/LimitBreach/`; functional `Reports/LimitBreachReportTests.cs` |
+| What stays as it was (R37) | — | functional `CountedOnceTests.cs` |
 
 ---
 
@@ -780,3 +772,4 @@ Each behaviour is a red commit and a green commit. The tree compiles after every
 | --- | --- |
 | 2026-12-29 | Written for review (managed fund roadmap MF12) |
 | 2026-12-29 | Accepted. The thirty-one points of §11 confirmed as recommended; the docs of §12 changed. "Found at acceptance" added to §11: R17, R24, R25, R30, R31, §6, §8.2 and §9.1 |
+| 2026-12-29 | Landed. "Found while building" added to §11. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |
