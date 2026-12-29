@@ -1,4 +1,4 @@
-import { F, fund, unit } from "@/test/managedFunds";
+import { F, fund, fundAccountId, unit } from "@/test/managedFunds";
 
 // adviser-portal-fund-pricing-errors "Tests": the reads of the price check and of the pricing errors of a fund.
 
@@ -24,3 +24,19 @@ export const check = (overrides: Record<string, unknown> = {}) => ({
 /** fund-pricing-errors R7: a day whose check gives the published price. */
 export const sameCheck = (overrides: Record<string, unknown> = {}) =>
   check({ checkedPrice: 1.1059, checkedNetAssetValue: 1107560, differencePercent: 0, reachesThreshold: false, ...overrides });
+
+export const checkDay = "2026-12-22";
+export const dayPath = `${checksPath}/${checkDay}`;
+export const dayCall = `${checksCall}/${checkDay}`;
+
+/** fund-pricing-errors R7: a line of the day, as it was stored and as it is now. */
+export const checkLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "Account", side: "Asset", accountId: fundAccountId, accountName: "Example Balanced Fund NZD", currency: "NZD", storedAmount: 724310.2,
+  checkedAmount: 718910.2, storedValue: 724310.2, checkedValue: 718910.2, difference: -5400, ...overrides,
+});
+
+/** fund-pricing-errors R7: the check of one day. Its price has 5 decimals, so that a page that ignores `priceDecimals` shows it. */
+export const dayCheck = (overrides: Record<string, unknown> = {}) => ({
+  ...check(), managedFundId: "f", unitsOnIssue: 1001508.1781, priceDecimals: 5, storedNetAssetValue: 1107561, checkedAt: "2026-12-29T09:00:31Z",
+  lines: [checkLine()], ...overrides,
+});
