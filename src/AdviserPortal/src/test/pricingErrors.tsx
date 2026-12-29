@@ -12,7 +12,7 @@ export const errorPath = `${errorsPath}/${errorId}`;
 
 /** The fund with a unit whose fields `overrides` change. */
 export const fundWithUnit = (overrides: Record<string, unknown> = {}, ofFund: Record<string, unknown> = {}) =>
-  fund({ unit: { ...unit, openPricingErrors: 0, ...overrides }, ...ofFund });
+  fund({ unit: { ...unit, ...overrides }, ...ofFund });
 
 /** fund-pricing-errors R7: a day whose price would differ now. */
 export const check = (overrides: Record<string, unknown> = {}) => ({

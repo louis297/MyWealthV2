@@ -4,7 +4,7 @@ import { chooseOption } from "@/test/chooseOption";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, json } from "@/test/fees";
 import { filterBar } from "@/test/fieldWidths";
-import { F, fund, pathOf, queriesTo, renderFund, tableRows, unitPrice } from "@/test/managedFunds";
+import { F, fund, pathOf, queriesTo, renderFund, tableRows, unit, unitPrice } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 
 const path = `${F}/unit-prices`;
@@ -67,11 +67,11 @@ describe("The table of the unit prices (adviser-portal-managed-funds FU18)", () 
 
     const table = await screen.findByRole("table", { name: "Unit prices" });
     expect(tableRows(table)).toEqual([
-      ["Pricing day", "Status", "Price", "Worked out", "Move", "Net asset value", "Units on issue", "Why it was held"],
-      ["2026-12-24", "Held", "", "1.1000", "+5.77%", "1,304,000.52", "1,250,000.5000", "The price moved more than the limit.The net asset value of this day leaves something out."],
-      ["2026-12-23", "Published", "1.0400", "1.0500", "-0.12%", "1,304,000.52", "1,250,000.5000", ""],
-      ["2026-12-22", "No price for this day", "", "", "", "1,304,000.52", "1,250,000.5000", "No price above 0 was worked out."],
-      ["2026-12-21", "Published", "1.0385", "", "+0.31%", "1,304,000.52", "1,250,000.5000", ""],
+      ["Pricing day", "Status", "Price", "Worked out", "Move", "Net asset value", "Units on issue", "Why it was held", "Pricing error"],
+      ["2026-12-24", "Held", "", "1.1000", "+5.77%", "1,304,000.52", "1,250,000.5000", "The price moved more than the limit.The net asset value of this day leaves something out.", ""],
+      ["2026-12-23", "Published", "1.0400", "1.0500", "-0.12%", "1,304,000.52", "1,250,000.5000", "", ""],
+      ["2026-12-22", "No price for this day", "", "", "", "1,304,000.52", "1,250,000.5000", "No price above 0 was worked out.", ""],
+      ["2026-12-21", "Published", "1.0385", "", "+0.31%", "1,304,000.52", "1,250,000.5000", "", ""],
     ]);
     expect(numericColumns(table)).toEqual(numericOnly(["Price", "Worked out", "Move", "Net asset value", "Units on issue"]));
     expect(within(table).getByRole("link", { name: "2026-12-24" })).toHaveAttribute("href", `${path}/2026-12-24`);
@@ -99,5 +99,49 @@ describe("The table of the unit prices (adviser-portal-managed-funds FU18)", () 
     expect(await screen.findByText("No pricing day of this fund is priced yet.")).toBeInTheDocument();
     await router.navigate(`${path}?status=Held`);
     expect(await screen.findByText("No pricing day matches these filters.")).toBeInTheDocument();
+  });
+});
+
+describe("The pricing errors on the tab Unit prices (adviser-portal-fund-pricing-errors PE2, PE25)", () => {
+  const error = { id: "e-1", status: "Proposed", correctPrice: 1.1005, errorPercent: 0.49 };
+  const mark = "Some of these prices are named in a pricing error. A published price is never changed; the correct price is on the pricing error.";
+
+  it.each([
+    [0, "Pricing errors"],
+    [2, "Pricing errors2 open"],
+  ])("links to the pricing errors, with the %s open ones, and to the check of past prices", async (openPricingErrors, words) => {
+    renderFund(path, { [F]: fund({ unit: { ...unit, openPricingErrors } }), [path]: prices([published("2026-12-24", 1.0432)]) }, officer());
+
+    const errors = await screen.findByRole("link", { name: "Pricing errors" });
+    expect(errors).toHaveAttribute("href", `${F}/pricing-errors`);
+    expect(errors.parentElement?.textContent).toBe(words);
+    expect(screen.getByRole("link", { name: "Check past prices" })).toHaveAttribute("href", `${F}/price-checks`);
+  });
+
+  it("shows neither link for a fund with no unit", async () => {
+    renderFund(path, { [F]: fund({ unit: null }) });
+
+    await screen.findByText("This fund has no unit, so it has no price.");
+    expect(screen.queryByRole("link", { name: "Pricing errors" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Check past prices" })).not.toBeInTheDocument();
+  });
+
+  it("shows the correct price, the difference and the status of a day of an error, as a link to it", async () => {
+    renderFund(path, { [path]: prices([{ ...published("2026-12-24", 1.1059), pricingError: error }, published("2026-12-23", 1.04)]) });
+
+    const table = await screen.findByRole("table", { name: "Unit prices" });
+    const words = "Correct price 1.1005 (+0.49%)Proposed, waits for a second person";
+    expect(tableRows(table).map((cells) => cells.at(-1))).toEqual(["Pricing error", words, ""]);
+    expect(within(table).getByRole("link", { name: /^Correct price/ })).toHaveAttribute("href", `${F}/pricing-errors/e-1`);
+  });
+
+  it.each([
+    ["one of its prices is named in an error", error, 1],
+    ["none is", null, 0],
+  ])("marks the chart when %s", async (_when, pricingError, marks) => {
+    renderFund(path, { [path]: prices([], [published("2026-12-24", 1.0432), { ...published("2026-12-23", 1.04), pricingError }]) });
+
+    await screen.findByRole("slider", { name: /Unit price/ });
+    expect(screen.queryAllByText(mark)).toHaveLength(marks);
   });
 });

@@ -54,6 +54,7 @@ export const unit = {
   unitsOnIssue: 1250000.5,
   dealtThrough: "2026-12-24",
   waitingInstructions: 0,
+  openPricingErrors: 0,
 };
 
 /** managed-funds R8: the fund read by itself. */
@@ -155,7 +156,7 @@ export const valuation = (overrides: Record<string, unknown> = {}) => ({
 /** fund-units R42: a unit price record as the list has it. */
 export const unitPrice = (overrides: Record<string, unknown> = {}) => ({
   date: "2026-12-23", status: "Published", basis: "NetAssetValue", currency: "NZD", price: 1.0432, workedOutPrice: 1.0432, netAssetValue: 1304000.52,
-  unitsOnIssue: 1250000.5, movePercent: 0.31, holdReasons: [] as string[], ...overrides,
+  unitsOnIssue: 1250000.5, movePercent: 0.31, holdReasons: [] as string[], pricingError: null, ...overrides,
 });
 
 /** fund-units R43: the record of one day. Its price has 5 decimals, so that a page that ignores `priceDecimals` shows it. */

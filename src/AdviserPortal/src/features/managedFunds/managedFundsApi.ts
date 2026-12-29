@@ -2,7 +2,8 @@ import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
 /** fund-units R41: the unit of a fund. `heldDate` is the day whose price is held, `dealtThrough` the last day whose
- * instructions are dealt, and `waitingInstructions` how many wait for a price (fund-dealing R45). */
+ * instructions are dealt, `waitingInstructions` how many wait for a price (fund-dealing R45), and `openPricingErrors` how many
+ * pricing errors still wait for something (fund-pricing-errors R44). */
 export type ManagedFundUnit = {
   instrumentId: string;
   symbol: string;
@@ -13,6 +14,7 @@ export type ManagedFundUnit = {
   unitsOnIssue: number;
   dealtThrough: string | null;
   waitingInstructions: number;
+  openPricingErrors: number;
 };
 
 export type ManagedFundAccount = { id: string; currency: string; name: string; status: string };
@@ -123,6 +125,9 @@ export type FundValuationLine = {
 /** fund-valuation R26: one day with its lines. */
 export type FundValuation = FundValuationSummary & { managedFundId: string; lines: FundValuationLine[]; valuedAt: string };
 
+/** fund-pricing-errors R44: the pricing error that names the day of a unit price. */
+export type UnitPricePricingError = { id: string; status: string; correctPrice: number; errorPercent: number };
+
 /** fund-units R42: a row of the list of unit prices. */
 export type UnitPriceSummary = {
   date: string;
@@ -135,6 +140,7 @@ export type UnitPriceSummary = {
   unitsOnIssue: number;
   movePercent: number | null;
   holdReasons: string[];
+  pricingError: UnitPricePricingError | null;
 };
 
 type PersonRef = { id: string; name: string };

@@ -267,3 +267,40 @@ describe("A stated value (adviser-portal-managed-funds FU22, FU23, FU25)", () =>
     expect(screen.getByText("Checked")).toBeInTheDocument();
   });
 });
+
+describe("A pricing error on a unit price (adviser-portal-fund-pricing-errors PE25)", () => {
+  const error = { id: "e-1", status: "Applied", correctPrice: 1.0382, errorPercent: 0.48 };
+  const check = () => screen.queryByRole("link", { name: "Check this day" })?.getAttribute("href") ?? null;
+  const record = () => screen.queryByRole("link", { name: "Record a pricing error for this day" })?.getAttribute("href") ?? null;
+  const form = `${F}/pricing-errors/new?days=${day}`;
+
+  it("says what the firm states the price should have been, and links to the error", async () => {
+    renderFund(path, { [path]: unitPriceRecord({ pricingError: error }) });
+
+    await heading();
+    expect(screen.getByRole("heading", { name: "Pricing error" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "A pricing error names this day: Applied. The price your firm states the day should have had is 1.03820 NZD; the published price differs from it by +0.48%. The published price stays as it is.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the pricing error" })).toHaveAttribute("href", `${F}/pricing-errors/e-1`);
+    expect([check(), record()]).toEqual([`${F}/price-checks/${day}`, null]);
+  });
+
+  it.each([
+    ["a TenantAdmin, on a published and dealt day", feeUser(), {}, {}, true, true],
+    ["a TenantAdmin, on a day priced from a stated value", feeUser(), { basis: "StatedValue" }, {}, true, true],
+    ["a TenantAdmin, on a day with the launch price", feeUser(), { basis: "Launch" }, {}, false, false],
+    ["a TenantAdmin, on a day with no price", feeUser(), { status: "NotPriced", price: null }, {}, false, false],
+    ["a TenantAdmin, on a day that is not dealt yet", feeUser(), {}, { unit: { ...unit, dealtThrough: "2026-12-22" } }, true, false],
+    ["a TenantAdmin, of a Closed fund", feeUser(), {}, { status: "Closed", isActive: false }, true, false],
+    ["a ComplianceOfficer", officer(), {}, {}, true, false],
+  ])("offers the check and the record of an error by the rule: %s", async (_who, me, ofPrice, ofFund, checks, records) => {
+    renderFund(path, { [F]: fund(ofFund), [path]: unitPriceRecord(ofPrice) }, me);
+
+    await heading();
+    expect([check(), record()]).toEqual([checks ? `${F}/price-checks/${day}` : null, records ? form : null]);
+    expect(screen.queryByRole("heading", { name: "Pricing error" })).not.toBeInTheDocument();
+  });
+});
