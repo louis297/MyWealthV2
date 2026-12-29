@@ -62,21 +62,88 @@ export type PricingErrorSummary = {
   enteredAt: string;
 };
 
+type PersonRef = { id: string; name: string };
+
+/** fund-pricing-errors R42: a day of a pricing error, as the server worked it out. */
+export type PricingErrorDay = {
+  date: string;
+  publishedPrice: number;
+  basis: string;
+  pricedNetAssetValue: number;
+  unitsOnIssue: number;
+  priceDecimals: number;
+  correctNetAssetValue: number;
+  correctPrice: number;
+  errorPercent: number;
+  thresholdPercent: number;
+  reachesThreshold: boolean;
+  /** Below 0 for a day whose value was too low. */
+  overstatement: number;
+  managementFeeExcess: number;
+  dealCount: number;
+};
+
+/** fund-pricing-errors R42. Three figures are null until the error is applied. */
+export type PricingErrorTotals = {
+  disadvantagedCount: number;
+  advantagedCount: number;
+  unaffectedCount: number;
+  belowMinimumCount: number;
+  compensation: number;
+  belowMinimumAmount: number;
+  unitsIssued: number | null;
+  amountPaid: number | null;
+  amountOutsidePlatform: number | null;
+  fundLoss: number;
+  managementFeeExcess: number;
+  minimumCompensationAmount: number;
+};
+
+/** fund-pricing-errors R42: a pricing error read by itself. `allowed` names the steps it takes now. */
+export type PricingError = PricingErrorSummary & {
+  managedFundId: string;
+  cause: string;
+  noticeText: string | null;
+  days: PricingErrorDay[];
+  totals: PricingErrorTotals;
+  firmPayment: { amount: number; reference: string; status: string; receivedAt: string | null; transactionId: string | null };
+  proposal: { outcome: string; reason: string; proposedBy: PersonRef; proposedAt: string } | null;
+  approvedBy: PersonRef | null;
+  approvedAt: string | null;
+  enteredBy: PersonRef;
+  appliedDay: string | null;
+  appliedAt: string | null;
+  correctedOn: string | null;
+  preventionSteps: string | null;
+  allowed: string[];
+  rowVersion: string;
+};
+
+/** fund-pricing-errors R12: the body of a pricing error, sent whole. An empty field is null, and the server says at the field what
+ * it asks. */
+export type PricingErrorBody = {
+  cause: string;
+  foundOn: string | null;
+  noticeText: string | null;
+  days: { date: string | null; correctNetAssetValue: number | null }[];
+};
+
 const fundPath = (fundId: string) => `/managed-funds/${fundId}`;
 
 type OfFund<T = object> = { fundId: string } & T;
+type OfError<T = object> = OfFund<{ errorId: string } & T>;
 
-/** adviser-portal-fund-pricing-errors "Calls". A write to a pricing error changes the fund, its prices and its checks, so every
- * read has the tag of the fund. */
+const errorPath = ({ fundId, errorId }: OfError) => `${fundPath(fundId)}/pricing-errors/${errorId}`;
+
+/** adviser-portal-fund-pricing-errors "Calls". A write to a pricing error changes the fund and its prices, so a read of one has the
+ * tag of the fund. A price check has none: it values each day again (R5), and a page asks for it each time it opens. */
 export const pricingErrorsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getUnitPriceChecks: builder.query<{ items: UnitPriceCheck[] }, OfFund<{ from: string; to: string }>>({
       query: ({ fundId, from, to }) => `${fundPath(fundId)}/unit-price-checks${query({ from, to })}`,
-      providesTags: ["ManagedFund"],
     }),
     getUnitPriceDayCheck: builder.query<UnitPriceDayCheck, OfFund<{ date: string }>>({
       query: ({ fundId, date }) => `${fundPath(fundId)}/unit-price-checks/${date}`,
-      providesTags: ["ManagedFund"],
     }),
     getPricingErrors: builder.query<
       PagedList<PricingErrorSummary>,
@@ -85,7 +152,26 @@ export const pricingErrorsApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${fundPath(fundId)}/pricing-errors${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getPricingError: builder.query<PricingError, OfError>({
+      query: (ids) => errorPath(ids),
+      providesTags: ["ManagedFund"],
+    }),
+    recordPricingError: builder.mutation<{ id: string }, OfFund<{ body: PricingErrorBody }>>({
+      query: ({ fundId, body }) => ({ url: `${fundPath(fundId)}/pricing-errors`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
+    changePricingError: builder.mutation<void, OfError<{ body: PricingErrorBody & { rowVersion: string } }>>({
+      query: ({ body, ...ids }) => ({ url: errorPath(ids), method: "PUT", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
   }),
 });
 
-export const { useGetUnitPriceChecksQuery, useGetUnitPriceDayCheckQuery, useGetPricingErrorsQuery } = pricingErrorsApi;
+export const {
+  useGetUnitPriceChecksQuery,
+  useGetUnitPriceDayCheckQuery,
+  useGetPricingErrorsQuery,
+  useGetPricingErrorQuery,
+  useRecordPricingErrorMutation,
+  useChangePricingErrorMutation,
+} = pricingErrorsApi;

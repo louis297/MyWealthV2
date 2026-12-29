@@ -2,6 +2,7 @@ import type { StatusTone } from "@/components/portal";
 import type { ManagedFundUnit } from "@/features/managedFunds/managedFundsApi";
 import type { PricingErrorSummary, UnitPriceCheck } from "@/features/pricingErrors/pricingErrorsApi";
 import { formatAmount } from "@/shared/format/money";
+import { addDays } from "@/shared/time/days";
 
 // adviser-portal-fund-pricing-errors "Dates, amounts and words". Every figure is a field of a read; nothing is worked out here.
 
@@ -40,6 +41,11 @@ export const thresholdText = (percent: number) => `${formatAmount(percent, 2)}%`
 /** Null on a check that leaves something out. */
 export const reachesWords = (reaches: boolean | null) =>
   reaches === null ? null : reaches ? "At or above the threshold" : "Below the threshold";
+
+/** fund-pricing-errors R7: a check covers at most 31 days, so its last day is at most 30 days after its first. */
+const daysAfterTheFirst = 30;
+export const lastDayOfACheck = (from: string) => addDays(from, daysAfterTheFirst);
+export const firstDayOfACheck = (to: string) => addDays(to, -daysAfterTheFirst);
 
 type Comparison = Pick<UnitPriceCheck, "publishedPrice" | "checkedPrice">;
 

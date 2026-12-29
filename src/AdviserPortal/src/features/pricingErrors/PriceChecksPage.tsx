@@ -12,12 +12,16 @@ import type { ManagedFundUnit } from "@/features/managedFunds/managedFundsApi";
 import { NoUnit } from "@/features/managedFunds/NoUnit";
 import { basisWords } from "@/features/managedFunds/unitPriceText";
 import { type UnitPriceCheck, useGetUnitPriceChecksQuery } from "@/features/pricingErrors/pricingErrorsApi";
-import { canBeInAnError, differenceText, differs, isDealt, notDealtSentence } from "@/features/pricingErrors/pricingErrorText";
+import {
+  canBeInAnError,
+  differenceText,
+  differs,
+  firstDayOfACheck,
+  isDealt,
+  lastDayOfACheck,
+  notDealtSentence,
+} from "@/features/pricingErrors/pricingErrorText";
 import { Threshold } from "@/features/pricingErrors/Threshold";
-import { addDays } from "@/shared/time/days";
-
-/** fund-pricing-errors R7: a check covers at most 31 days, so the last day is at most 30 days after the first. */
-const daysAfterTheFirst = 30;
 
 /** PE3: what the server would refuse, in its words. */
 function refusalsOf(from: string, to: string): Problems {
@@ -30,7 +34,7 @@ function refusalsOf(from: string, to: string): Problems {
   }
   if (from && to && from > to) {
     fields.From = ["From must not be after To."];
-  } else if (from && to && to > addDays(from, daysAfterTheFirst)) {
+  } else if (from && to && to > lastDayOfACheck(from)) {
     fields.To = ["A check covers at most 31 days."];
   }
   return { fields, general: [] };
@@ -185,7 +189,7 @@ function RangeCheck({ unit }: { unit: ManagedFundUnit }) {
     { skip: !isAsked, refetchOnMountOrArgChange: true },
   );
   const last = unit.pricedThrough;
-  const start = isAsked ? { from, to } : { from: last ? addDays(last, -daysAfterTheFirst) : "", to: last ?? "" };
+  const start = isAsked ? { from, to } : { from: last ? firstDayOfACheck(last) : "", to: last ?? "" };
 
   function onCheck(nextFrom: string, nextTo: string) {
     if (nextFrom === from && nextTo === to) {

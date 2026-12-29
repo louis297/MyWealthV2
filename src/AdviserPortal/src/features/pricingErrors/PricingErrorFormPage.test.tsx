@@ -136,6 +136,19 @@ describe("The form opened from a price check (adviser-portal-fund-pricing-errors
     expect(queriesTo(requests, checksCall)).toHaveLength(calls);
   });
 
+  it("asks for no second check when the error is saved", async () => {
+    const { requests, router } = renderFund(`${fresh}?days=2026-12-22`, {
+      [F]: fundWithUnit(), [checksCall]: { items: [check()] }, [`POST ${errorsPath}`]: () => json({ id: errorId }, 201), [errorPath]: pricingError(),
+    });
+
+    await form();
+    click("Save");
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(errorPath));
+    await waitFor(() => expect(queriesTo(requests, F).length).toBeGreaterThan(1));
+    expect(queriesTo(requests, checksCall)).toHaveLength(1);
+  });
+
   it("shows no correct price and no deal before the save", async () => {
     const { requests } = renderFund(`${fresh}?days=2026-12-22`, { [F]: fundWithUnit(), [checksCall]: { items: [check()] } });
 
