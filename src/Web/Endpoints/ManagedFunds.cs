@@ -11,6 +11,7 @@ using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Limits;
 using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
@@ -110,6 +111,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundUpdateFigures, "{id}/fund-updates/{quarterEnd}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundUpdate, "{id}/fund-updates/{quarterEnd}/release").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(WithdrawFundUpdate, "{id}/fund-updates/{quarterEnd}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundLimitChecks, "{id}/limit-checks").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundLimitCheckByDate, "{id}/limit-checks/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -599,6 +602,24 @@ public class ManagedFunds : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("List the limit checks of a managed fund")]
+    [EndpointDescription("Returns a paged list of the stored fund limit checks, the latest day first, with how many limits were outside their range. Filters: from, to (yyyy-MM-dd) and outsideOnly (fund-limits R31).")]
+    public static async Task<Ok<PagedList<FundLimitCheckSummaryDto>>> GetFundLimitChecks(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? from = null,
+        string? to = null,
+        string? outsideOnly = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundLimitChecksQuery(id, page, pageSize, from, to, outsideOnly, tenantId)));
+
+    [EndpointSummary("Get the limit check of a managed fund on one day")]
+    [EndpointDescription("Returns a line for each limit of the day, with the breach of one that was outside, and the customers who held 5% of the units or more. A day that is not checked is 404 (fund-limits R31).")]
+    public static async Task<Ok<FundLimitCheckDto>> GetFundLimitCheckByDate(ISender sender, Guid id, string date, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundLimitCheckByDateQuery(id, date, tenantId)));
 
     [EndpointSummary("Delete the pending tax settings of a managed fund")]
     [EndpointDescription("Deletes the settings of a day that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]

@@ -437,21 +437,21 @@ The check of a day (`GET /managed-funds/{id}/limit-checks/2028-05-08`), with fou
   "managedFundId": "…",
   "date": "2028-05-08",
   "complete": true,
-  "unitsOnIssue": "812400.0000",
+  "unitsOnIssue": 812400.0000,
   "investorCount": 9,
-  "largestInvestorPercent": "49.2204",
+  "largestInvestorPercent": 49.2206,
   "investorsAtFivePercent": 4,
-  "mixTotal": "872640.00",
-  "unknownPercent": "0.00",
+  "mixTotal": 872640.00,
+  "unknownPercent": 0.00,
   "targetMix": { "id": "…", "effectiveFrom": "2028-04-17" },
   "lines": [
-    { "kind": "MixRange", "group": "InvestmentPolicy", "category": "CashAndCashEquivalents", "measured": "12.22", "min": 5, "max": 20, "status": "Inside", "reason": null, "breachId": null },
-    { "kind": "MixRange", "group": "InvestmentPolicy", "category": "AustralasianEquities", "measured": "50.19", "min": 35, "max": 50, "status": "Outside", "reason": null, "breachId": "…" },
-    { "kind": "MinimumInvestors", "group": "PieRequirement", "category": null, "measured": "9", "min": 20, "max": null, "status": "Outside", "reason": null, "breachId": "…" },
-    { "kind": "MaximumInvestorInterest", "group": "PieRequirement", "category": null, "measured": "49.2204", "min": null, "max": 20, "status": "Outside", "reason": null, "breachId": "…" }
+    { "kind": "MixRange", "group": "InvestmentPolicy", "category": "CashAndCashEquivalents", "measured": 12.22, "min": 5, "max": 20, "status": "Inside", "reason": null, "breachId": null },
+    { "kind": "MixRange", "group": "InvestmentPolicy", "category": "AustralasianEquities", "measured": 50.19, "min": 35, "max": 50, "status": "Outside", "reason": null, "breachId": "…" },
+    { "kind": "MinimumInvestors", "group": "PieRequirement", "category": null, "measured": 9, "min": 20, "max": null, "status": "Outside", "reason": null, "breachId": "…" },
+    { "kind": "MaximumInvestorInterest", "group": "PieRequirement", "category": null, "measured": 49.2206, "min": null, "max": 20, "status": "Outside", "reason": null, "breachId": "…" }
   ],
   "largeInvestors": [
-    { "customerId": "…", "customerName": "A", "kind": "Individual", "units": "399868.2100", "percent": "49.2204" }
+    { "customerId": "…", "customerName": "A", "kind": "Individual", "units": 399868.2100, "percent": 49.2206 }
   ]
 }
 ```
@@ -474,12 +474,12 @@ A breach (`GET /managed-funds/{id}/limit-breaches/{breachId}`):
   "firstDay": "2028-05-08",
   "lastDay": "2028-05-11",
   "days": 4,
-  "firstMeasured": "50.19",
-  "lastMeasured": "50.53",
-  "peakMeasured": "50.70",
+  "firstMeasured": 50.19,
+  "lastMeasured": 50.53,
+  "peakMeasured": 50.70,
   "min": 35,
   "max": 50,
-  "netAssetValueOnFirstDay": "871159.75",
+  "netAssetValueOnFirstDay": 871159.75,
   "currency": "NZD",
   "foundAt": "2028-05-10T02:31:07Z",
   "recordedBy": null,
@@ -518,8 +518,8 @@ A quarter end of a PIE (an item of `GET /managed-funds/{id}/pie-requirements`):
   "disregarded": false,
   "state": "FirstQuarter",
   "requirements": [
-    { "kind": "MinimumInvestors", "breachId": null, "title": null, "status": "Inside", "measured": "22", "min": 20, "max": null, "outcome": null, "state": "Met", "remedyBy": null },
-    { "kind": "MaximumInvestorInterest", "breachId": "…", "title": null, "status": "Outside", "measured": "21.4054", "min": null, "max": 20, "outcome": null, "state": "FirstQuarter", "remedyBy": "2028-12-31" }
+    { "kind": "MinimumInvestors", "breachId": null, "title": null, "status": "Inside", "measured": 22, "min": 20, "max": null, "outcome": null, "state": "Met", "remedyBy": null },
+    { "kind": "MaximumInvestorInterest", "breachId": "…", "title": null, "status": "Outside", "measured": 21.4054, "min": null, "max": 20, "outcome": null, "state": "FirstQuarter", "remedyBy": "2028-12-31" }
   ]
 }
 ```
