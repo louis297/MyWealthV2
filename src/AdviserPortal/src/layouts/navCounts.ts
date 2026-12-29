@@ -37,6 +37,9 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
   adjustments: canManageAdjustments,
 };
 
+/** The Open funds of the firm: the one call that gives the held unit prices of the nav and the open pricing errors of the Dashboard. */
+const openFunds = { enabledOnly: true, pageSize: 100 };
+
 /** One count: its number once the call has answered, or that the call failed. */
 export type NavCountState = { count: number | undefined; failed: boolean };
 
@@ -83,7 +86,7 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
   );
   // adviser-portal-managed-funds FU2: the Open funds, of which those with a held price are counted.
   const funds = useGetManagedFundsQuery(
-    { enabledOnly: true, pageSize: 100 },
+    openFunds,
     { skip: !navCountVisible.unitPricesHeld(role) },
   );
   // D103: the adjustments waiting for approval.
@@ -103,4 +106,13 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
     unitPricesHeld: { count: funds.data?.items.filter((fund) => fund.unit?.heldDate).length, failed: funds.isError },
     adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },
   };
+}
+
+/**
+ * adviser-portal-fund-pricing-errors PE27: the open pricing errors of the Open funds, a line of the Dashboard and the count of no nav
+ * item. It is read from the call of the held unit prices, and for the same person.
+ */
+export function useOpenPricingErrors(role: string | null | undefined): NavCountState {
+  const { data, isError } = useGetManagedFundsQuery(openFunds, { skip: !navCountVisible.unitPricesHeld(role) });
+  return { count: data?.items.reduce((sum, fund) => sum + (fund.unit?.openPricingErrors ?? 0), 0), failed: isError };
 }

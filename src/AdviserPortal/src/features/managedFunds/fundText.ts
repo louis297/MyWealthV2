@@ -1,5 +1,6 @@
 import type { StatusTone } from "@/components/portal";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import type { ManagedFund } from "@/features/managedFunds/managedFundsApi";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 
 // adviser-portal-managed-funds "Dates, amounts and words". Nothing is rounded here and nothing is worked out.
@@ -23,5 +24,11 @@ export function useMoney() {
 
 /** The text of something that waits for a person: the one tone of the pages of a fund. */
 export const waitsClass = "text-status-attention-foreground";
+
+/** adviser-portal-fund-pricing-errors PE26: how many pricing errors of a fund are open, and the list of them. Null with none. */
+export const openErrorsOf = (fund: Pick<ManagedFund, "id" | "unit">) =>
+  fund.unit && fund.unit.openPricingErrors > 0
+    ? { sentence: `${fund.unit.openPricingErrors} pricing error(s) are open.`, to: `/managed-funds/${fund.id}/pricing-errors?open=true` }
+    : null;
 
 export const noUnitSentence = "This fund has no unit, so it has no price.";
