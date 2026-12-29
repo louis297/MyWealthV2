@@ -25,6 +25,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-29 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2026-12-29 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
+| 2026-12-29 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | review | features |
 | 2026-12-29 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
 | 2026-12-29 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2026-12-29 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
