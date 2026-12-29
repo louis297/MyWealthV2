@@ -119,6 +119,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(EndFundLimitBreach, "{id}/limit-breaches/{breachId}/end").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(WithdrawFundLimitBreach, "{id}/limit-breaches/{breachId}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(AssessFundLimitBreach, "{id}/limit-breaches/{breachId}/assessments").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundPieRequirements, "{id}/pie-requirements").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -684,6 +685,12 @@ public class ManagedFunds : IEndpointGroup
         var assessmentId = await sender.Send(command);
         return TypedResults.Created($"/managed-funds/{id}/limit-breaches/{breachId}", new CreatedFundLimitBreachAssessmentDto(assessmentId));
     }
+
+    [EndpointSummary("List the quarter ends of a managed fund that is a multi-rate PIE")]
+    [EndpointDescription("Returns a paged list of the quarter ends, the latest first, with the state of each requirement: whether it was met, and whether a failure of the quarter end before was put right. It changes nothing: whether the fund is still a PIE, the firm decides (fund-limits R20 to R23, R33).")]
+    public static async Task<Ok<PagedList<PieQuarterEndDto>>> GetFundPieRequirements(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundPieRequirementsQuery(id, page, pageSize, tenantId)));
 
     [EndpointSummary("Delete the pending tax settings of a managed fund")]
     [EndpointDescription("Deletes the settings of a day that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]

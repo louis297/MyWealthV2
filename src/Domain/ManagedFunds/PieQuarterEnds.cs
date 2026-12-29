@@ -43,10 +43,59 @@ public static class PieQuarterEnds
         IEnumerable<FundLimitCheck> checks, IEnumerable<FundLimitBreach> recorded, DateOnly multiRatePieFrom, DateOnly? multiRatePieTo,
         DateOnly? limitsCheckedThrough)
     {
-        return [];
+        ArgumentNullException.ThrowIfNull(checks);
+        ArgumentNullException.ThrowIfNull(recorded);
+        var byDay = checks.ToDictionary(check => check.Date);
+        var requirements = recorded
+            .Where(row => row.Source == LimitBreachSource.Recorded && row.Group == FundLimitGroup.PieRequirement)
+            .OrderBy(row => row.FirstDay).ThenBy(row => row.Id)
+            .ToList();
+        var ends = new List<PieQuarterEnd>();
+        foreach (var quarterEnd in DaysOf(multiRatePieFrom, multiRatePieTo, limitsCheckedThrough))
+        {
+            var start = FundTaxRules.QuarterOf(quarterEnd).From;
+            var disregarded = PieRequirements.IsDisregarded(start, multiRatePieFrom);
+            var before = ends.Count == 0
+                ? []
+                : ends[^1].Requirements.Where(row => row.State is PieRequirementState.FirstQuarter or PieRequirementState.NotRemedied)
+                    .Select(row => row.Key).ToHashSet();
+            var lines = byDay.TryGetValue(quarterEnd, out var check) ? check.Lines.Where(line => line.Group == FundLimitGroup.PieRequirement) : [];
+            List<PieRequirementOfQuarter> found =
+            [
+                .. lines.OrderBy(line => line.Kind).Select(line => Read(line, line.Breach)),
+                .. requirements.Where(row => row.WasOutsideIn(quarterEnd, quarterEnd)).Select(row => Read(null, row))
+            ];
+            ends.Add(new PieQuarterEnd(
+                quarterEnd, start, disregarded, found.Select(row => row.State).DefaultIfEmpty(PieRequirementState.Met).Max(), found));
+
+            PieRequirementOfQuarter Read(FundLimitCheckLine? line, FundLimitBreach? breach)
+            {
+                var requirement = new PieRequirementOfQuarter(line, breach, PieRequirementState.Met, null);
+                return line?.Status switch
+                {
+                    FundLimitStatus.NotChecked => requirement with { State = PieRequirementState.NotChecked },
+                    FundLimitStatus.Inside => requirement,
+                    _ when breach?.CurrentAssessment?.Outcome == LimitBreachOutcome.ExceptionApplies => requirement with { State = PieRequirementState.Excepted },
+                    _ when disregarded => requirement with { State = PieRequirementState.Disregarded },
+                    _ when before.Contains(requirement.Key) => requirement with { State = PieRequirementState.NotRemedied },
+                    _ => requirement with { State = PieRequirementState.FirstQuarter, RemedyBy = EndAfter(quarterEnd) }
+                };
+            }
+        }
+
+        ends.Reverse();
+        return ends;
     }
 
     /// <summary>R20: the quarter ends from the first day as a PIE through the last day that is checked, and not after the last PIE day, the
     /// earliest first.</summary>
-    public static IEnumerable<DateOnly> DaysOf(DateOnly multiRatePieFrom, DateOnly? multiRatePieTo, DateOnly? limitsCheckedThrough) => [];
+    public static IEnumerable<DateOnly> DaysOf(DateOnly multiRatePieFrom, DateOnly? multiRatePieTo, DateOnly? limitsCheckedThrough)
+    {
+        for (var day = FundTaxRules.QuarterOf(multiRatePieFrom).To; day <= limitsCheckedThrough && !(day > multiRatePieTo); day = EndAfter(day))
+        {
+            yield return day;
+        }
+    }
+
+    private static DateOnly EndAfter(DateOnly quarterEnd) => FundTaxRules.QuarterOf(quarterEnd.AddDays(1)).To;
 }

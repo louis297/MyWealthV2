@@ -17,5 +17,5 @@ public static class PieRequirements
     public const int AssociateInterestPercent = 5;
 
     /// <summary>R21: a quarter that starts in the first six months of a PIE, or on the day after them, is disregarded.</summary>
-    public static bool IsDisregarded(DateOnly quarterStart, DateOnly multiRatePieFrom) => false;
+    public static bool IsDisregarded(DateOnly quarterStart, DateOnly multiRatePieFrom) => quarterStart <= multiRatePieFrom.AddMonths(6).AddDays(1);
 }

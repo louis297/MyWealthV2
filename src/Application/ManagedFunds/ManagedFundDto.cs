@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.ManagedFunds.Limits;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.ManagedFunds.Updates;
 
@@ -75,6 +76,9 @@ public class ManagedFundDto
 /// <summary>The fund read by itself: a list item has no bank account and no safekeeping account (R8).</summary>
 public sealed class ManagedFundDetailDto : ManagedFundDto
 {
+    /// <summary>Fund-limits R34: the state of the latest quarter end of a fund that is a multi-rate PIE; <c>null</c> for one with none.</summary>
+    public required PieRequirementsStateDto? PieRequirements { get; init; }
+
     /// <summary>R17: active and inactive.</summary>
     [JsonPropertyOrder(2)]
     public required IReadOnlyList<ManagedFundBankAccountDto> BankAccounts { get; init; }

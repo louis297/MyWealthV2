@@ -72,6 +72,7 @@ internal static class ManagedFundReader
             LimitsCheckedThrough = fund.LimitsCheckedThrough,
             OpenLimitBreaches = breaches.Open,
             UnassessedLimitBreaches = breaches.Unassessed,
+            PieRequirements = await PieQuarterEndReader.LatestAsync(db, fund, cancellationToken),
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
