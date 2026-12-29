@@ -41,6 +41,9 @@ public class ManagedFundDto
     /// <summary>The day from which the fund is a multi-rate PIE; <c>null</c> for a fund with no tax settings (fund-income R28).</summary>
     public required DateOnly? MultiRatePieFrom { get; init; }
 
+    /// <summary>The last day on which it is one, once the firm states it; <c>null</c> without one (fund-limits R34).</summary>
+    public required DateOnly? MultiRatePieTo { get; init; }
+
     /// <summary>The last day whose income is worked out; <c>null</c> before the first (fund-income R9, R28).</summary>
     public required DateOnly? IncomeThrough { get; init; }
 

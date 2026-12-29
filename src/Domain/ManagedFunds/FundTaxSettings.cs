@@ -15,6 +15,9 @@ public class FundTaxSettings : BaseAuditableEntity
 
     public const string CurrencyMessage = "The income of a fund is worked out for a fund in NZD only.";
     public const string AfterTodayMessage = "MultiRatePieFrom must be after today (UTC).";
+    public const string LastDayBeforeTodayMessage = "MultiRatePieTo cannot be before today (UTC).";
+    public const string LastDayBeforeFirstMessage = "MultiRatePieTo cannot be before MultiRatePieFrom.";
+    public const string FirstDayAfterLastMessage = "MultiRatePieFrom cannot be after MultiRatePieTo.";
     public const string BeforeStartDayMessage = "MultiRatePieFrom cannot be before the start day of the fund.";
     public const string ExistsMessage = "The fund already has tax settings.";
 
@@ -73,19 +76,39 @@ public class FundTaxSettings : BaseAuditableEntity
         }
 
         EnsurePending(today);
+        if (multiRatePieFrom > MultiRatePieTo)
+        {
+            throw new DomainException(FirstDayAfterLastMessage);
+        }
+
         Apply(fund, multiRatePieFrom, by, today, now);
     }
 
     /// <summary>Fund-limits R24: the last PIE day has passed, and what the settings state is fixed.</summary>
-    public bool HasEnded(DateOnly today) => false;
+    public bool HasEnded(DateOnly today) => MultiRatePieTo < today;
 
     /// <summary>Fund-limits R24: why <paramref name="day"/> cannot be the last PIE day; <c>null</c> when it can, and for no day.</summary>
-    public string? LastDayRefusal(DateOnly? day, DateOnly today) => null;
+    public string? LastDayRefusal(DateOnly? day, DateOnly today) =>
+        day < today ? LastDayBeforeTodayMessage : day < MultiRatePieFrom ? LastDayBeforeFirstMessage : null;
 
     /// <summary>Fund-limits R24: the firm states that the fund is a multi-rate PIE through <paramref name="day"/> and not after it, or takes
     /// that day away with <c>null</c>. Never after the last PIE day has passed.</summary>
     public void StateLastDay(DateOnly? day, int by, string byName, DateOnly today, DateTimeOffset now)
     {
+        if (HasEnded(today))
+        {
+            throw new FundTaxSettingsEndedException();
+        }
+
+        if (LastDayRefusal(day, today) is { } refusal)
+        {
+            throw new DomainException(refusal);
+        }
+
+        MultiRatePieTo = day;
+        LastDayStatedByUserId = day is null ? null : by;
+        LastDayStatedByName = day is null ? null : byName;
+        LastDayStatedAt = day is null ? null : now;
     }
 
     /// <summary>R5: the day is on or before <paramref name="today"/>.</summary>

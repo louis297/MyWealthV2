@@ -10,7 +10,8 @@ namespace MyWealthV2.Application.ManagedFunds.Income;
 
 /// <summary>Fund-income R28, fund-tax R42: the tax settings of a fund. <c>State</c> is <c>InEffect</c> or <c>Pending</c>. The attribution period and
 /// the calculation option are the same for every fund (R4) and are not stored. Fund-tax-statements R7, R48: the IRD number of the fund in
-/// full: every document of a unit holder has it.</summary>
+/// full: every document of a unit holder has it. Fund-limits R34: the last PIE day with who stated it, and <c>Ended</c> once it has
+/// passed.</summary>
 public sealed record FundTaxSettingsDto(
     Guid Id,
     DateOnly MultiRatePieFrom,
@@ -22,6 +23,10 @@ public sealed record FundTaxSettingsDto(
     FundIncomeWaitDto? WaitingFor,
     UnitPricePersonDto StatedBy,
     DateTimeOffset StatedAt,
+    DateOnly? MultiRatePieTo,
+    UnitPricePersonDto? LastDayStatedBy,
+    DateTimeOffset? LastDayStatedAt,
+    bool Ended,
     string? IrdNumber,
     string RowVersion);
 
@@ -49,13 +54,16 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
         var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
         var settings = await FundTaxSettingsReader.Of(db, fund).SingleOrDefaultAsync(cancellationToken)
                        ?? throw new NotFoundException("Fund tax settings", request.FundId);
-        var statedBy = await db.Users.IgnoreQueryFilters().AsNoTracking()
-            .Where(user => user.TenantId == fund.TenantId && user.Id == settings.StatedByUserId)
-            .Select(user => new UnitPricePersonDto(user.PublicId, user.Name))
-            .SingleAsync(cancellationToken);
+        var today = UnitPricingSettingsRules.Today(time);
+        var people = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(user => user.TenantId == fund.TenantId && (user.Id == settings.StatedByUserId || user.Id == settings.LastDayStatedByUserId))
+            .ToDictionaryAsync(user => user.Id, user => new UnitPricePersonDto(user.PublicId, user.Name), cancellationToken);
         return new FundTaxSettingsDto(
-            settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(UnitPricingSettingsRules.Today(time)) ? "InEffect" : "Pending",
-            "Day", "Quarterly", fund.IncomeThrough, fund.AttributedThrough, await WaitingForAsync(fund, settings, cancellationToken), statedBy, settings.StatedAt,
+            settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(today) ? "InEffect" : "Pending",
+            "Day", "Quarterly", fund.IncomeThrough, fund.AttributedThrough, await WaitingForAsync(fund, settings, cancellationToken),
+            people[settings.StatedByUserId], settings.StatedAt, settings.MultiRatePieTo,
+            settings.LastDayStatedByUserId is { } lastDayBy ? new UnitPricePersonDto(people[lastDayBy].Id, settings.LastDayStatedByName!) : null,
+            settings.LastDayStatedAt, settings.HasEnded(today),
             settings.IrdNumber?.Digits,
             Convert.ToBase64String(settings.RowVersion ?? []));
     }
@@ -88,10 +96,13 @@ internal static class FundTaxSettingsReader
         await db.FundTaxSettings.AsNoTracking().Where(row => row.ManagedFundId == fundId)
             .Select(row => (DateOnly?)row.MultiRatePieFrom).SingleOrDefaultAsync(cancellationToken);
 
-    /// <summary>R28: that day of each fund that has tax settings.</summary>
-    public static async Task<IReadOnlyDictionary<int, DateOnly>> PieDaysAsync(
+    /// <summary>R28, fund-limits R34: the first and the last PIE day of each fund that has tax settings.</summary>
+    public static async Task<IReadOnlyDictionary<int, FundPieDays>> PieDaysAsync(
         IApplicationDbContext db, IReadOnlyCollection<int> fundIds, CancellationToken cancellationToken) =>
         await db.FundTaxSettings.AsNoTracking()
             .Where(row => fundIds.Contains(row.ManagedFundId))
-            .ToDictionaryAsync(row => row.ManagedFundId, row => row.MultiRatePieFrom, cancellationToken);
+            .ToDictionaryAsync(row => row.ManagedFundId, row => new FundPieDays(row.MultiRatePieFrom, row.MultiRatePieTo), cancellationToken);
 }
+
+/// <summary>From which day a fund is a multi-rate PIE, and through which day when the firm states one.</summary>
+internal sealed record FundPieDays(DateOnly From, DateOnly? To);

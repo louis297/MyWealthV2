@@ -42,8 +42,9 @@ public class StateFundTaxSettingsCommandHandler(IApplicationDbContext db, ICurre
         var (by, id) = (FundChargeWrites.PersonId(currentUser), Guid.Empty);
         await FundChargeWrites.RunAsync(db, currentUser, request.FundId, async (fund, token) =>
         {
-            if (await db.FundTaxSettings.AsNoTracking().AnyAsync(row => row.ManagedFundId == fund.Id, token))
+            if (await db.FundTaxSettings.AsNoTracking().SingleOrDefaultAsync(row => row.ManagedFundId == fund.Id, token) is { } stated)
             {
+                FundTaxSettingsRules.EnsureNotEnded(stated, UnitPricingSettingsRules.Today(time));
                 throw ManagedFundRules.Error(string.Empty, FundTaxSettings.ExistsMessage);
             }
 
@@ -90,9 +91,15 @@ public class ChangeFundTaxSettingsCommandHandler(IApplicationDbContext db, ICurr
         FundChargeWrites.RunAsync(db, currentUser, request.FundId, async (fund, token) =>
         {
             var settings = await FundTaxSettingsRules.FindAsync(db, fund, token);
+            FundTaxSettingsRules.EnsureNotEnded(settings, UnitPricingSettingsRules.Today(time));
             FundChargeWrites.EnsureCurrent(settings.RowVersion, request.RowVersion);
             FundTaxSettingsRules.EnsurePending(settings, UnitPricingSettingsRules.Today(time));
             var (from, now) = (request.MultiRatePieFrom!.Value, time.GetUtcNow());
+            if (from > settings.MultiRatePieTo)
+            {
+                throw ManagedFundRules.Error(nameof(request.MultiRatePieFrom), FundTaxSettings.FirstDayAfterLastMessage);
+            }
+
             FundTaxSettingsRules.Write(fund, from, time, today =>
             {
                 settings.Change(fund, from, FundChargeWrites.PersonId(currentUser), today, now);
@@ -118,6 +125,7 @@ public class DeleteFundTaxSettingsCommandHandler(IApplicationDbContext db, ICurr
         FundChargeWrites.RunAsync(db, currentUser, request.FundId, async (fund, token) =>
         {
             var settings = await FundTaxSettingsRules.FindAsync(db, fund, token);
+            FundTaxSettingsRules.EnsureNotEnded(settings, UnitPricingSettingsRules.Today(time));
             FundTaxSettingsRules.EnsurePending(settings, UnitPricingSettingsRules.Today(time));
             db.FundTaxSettings.Remove(settings);
         }, cancellationToken);
@@ -130,6 +138,15 @@ internal static class FundTaxSettingsRules
     public static async Task<FundTaxSettings> FindAsync(IApplicationDbContext db, ManagedFund fund, CancellationToken cancellationToken) =>
         await db.FundTaxSettings.SingleOrDefaultAsync(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id, cancellationToken)
         ?? throw new NotFoundException("Fund tax settings", fund.PublicId);
+
+    /// <summary>409 <c>fund_tax_settings_ended</c> once the last PIE day has passed (fund-limits R24).</summary>
+    public static void EnsureNotEnded(FundTaxSettings settings, DateOnly today)
+    {
+        if (settings.HasEnded(today))
+        {
+            throw new FundTaxSettingsEndedProblem();
+        }
+    }
 
     /// <summary>409 <c>fund_tax_settings_in_effect</c> once the day of the settings has come.</summary>
     public static void EnsurePending(FundTaxSettings settings, DateOnly today)

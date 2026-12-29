@@ -86,6 +86,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPut(ChangeFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapDelete(DeleteFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPut(SetFundIrdNumber, "{id}/tax-settings/ird-number").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPut(StateFundLastPieDay, "{id}/tax-settings/last-day").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundIncomes, "{id}/income").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundIncomeByDate, "{id}/income/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributions, "{id}/attributions").RequireAuthorization(Policies.ManagedFundsRead);
@@ -691,6 +692,15 @@ public class ManagedFunds : IEndpointGroup
     public static async Task<Ok<PagedList<PieQuarterEndDto>>> GetFundPieRequirements(
         ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundPieRequirementsQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("State the last day on which a managed fund is a multi-rate PIE")]
+    [EndpointDescription("Writes multiRatePieTo, today or later, or takes it away with null. After that day the fund has no more taxed income, and every write of its tax settings except the IRD number is 409 fund_tax_settings_ended. TenantAdmin only (fund-limits R24).")]
+    public static async Task<NoContent> StateFundLastPieDay(ISender sender, Guid id, StateFundLastPieDayCommand command)
+    {
+        command.FundId = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 
     [EndpointSummary("Delete the pending tax settings of a managed fund")]
     [EndpointDescription("Deletes the settings of a day that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]
