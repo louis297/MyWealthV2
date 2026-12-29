@@ -1,9 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { formatInstant } from "@/shared/time/instant";
 import { officer } from "@/test/complianceOfficer";
-import { feeUser, problem } from "@/test/fees";
-import { F, renderFund, tableRows } from "@/test/managedFunds";
+import { feeUser, json, problem } from "@/test/fees";
+import { F, noContent, page, queriesTo, renderFund, requestsOf, sentTo, tableRows } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import {
   appliedError,
@@ -11,6 +11,7 @@ import {
   errorPath,
   errorsPath,
   fundWithUnit,
+  me,
   notMaterialError,
   pricingError,
   proposal,
@@ -19,7 +20,7 @@ import {
 
 const title = "Pricing error of 2026-12-21 to 2026-12-22";
 const heading = () => screen.findByRole("heading", { level: 2, name: new RegExp(`^${title}`) });
-const open = (error: unknown, me = feeUser(), ofFund = fundWithUnit()) => renderFund(errorPath, { [F]: ofFund, [errorPath]: error }, me);
+const open = (error: unknown, person = feeUser(), ofFund = fundWithUnit()) => renderFund(errorPath, { [F]: ofFund, [errorPath]: error }, person);
 const section = (name: string | RegExp) => within(screen.getByRole("heading", { name }).closest("section")!);
 const item = (label: string, name: string | RegExp) => section(name).getByText(label, { selector: "dt" }).parentElement?.querySelector("dd")?.textContent;
 
@@ -215,11 +216,267 @@ describe("The outcome, the follow-up and the report of a pricing error (adviser-
     ["a TenantAdmin, of a proposed error", feeUser(), proposedError({ proposal: proposal() }), 1],
     ["a TenantAdmin, of a draft", feeUser(), pricingError(), 0],
     ["a ComplianceOfficer, of a proposed error", officer(), proposedError(), 0],
-  ])("says where the report is asked for, to %s", async (_who, me, error, lines) => {
-    open(error, me);
+  ])("says where the report is asked for, to %s", async (_who, person, error, lines) => {
+    open(error, person);
 
     await heading();
     expect(screen.queryAllByText(/^The Pricing Error Report of this error is asked for on the Reports page\./)).toHaveLength(lines);
     expect(screen.queryAllByRole("link", { name: "Reports" }).map((link) => link.getAttribute("href"))).toEqual(lines ? ["/reports"] : []);
+  });
+});
+
+const actions = ["Edit", "Delete", "Propose the outcome", "Withdraw the proposal", "Approve"];
+/** The buttons and the links of the page itself: the header of the fund has an "Edit" of its own. */
+const ofThePage = (name: string) =>
+  [...screen.queryAllByRole("button", { name }), ...screen.queryAllByRole("link", { name })].filter((drawn) => !drawn.closest("[data-slot=fund-header]"));
+const offered = () => actions.filter((name) => ofThePage(name).length > 0);
+const every = ["Change", "Delete", "Propose", "Withdraw", "Approve"];
+const closed = fundWithUnit({}, { status: "Closed", isActive: false });
+const ask = async (name: string) => {
+  await heading();
+  fireEvent.click(screen.getByRole("button", { name }));
+  return within(await screen.findByRole("dialog"));
+};
+const second = "A second person approves an outcome you proposed.";
+
+describe("The actions on a pricing error (adviser-portal-fund-pricing-errors PE14, PE16)", () => {
+  it.each([
+    ["each that allowed names, to a TenantAdmin", feeUser(), proposedError({ allowed: every }), fundWithUnit(), actions],
+    ["no other", feeUser(), pricingError(), fundWithUnit(), ["Edit", "Delete", "Propose the outcome"]],
+    ["none when allowed names none", feeUser(), appliedError(), fundWithUnit(), []],
+    ["none on a Closed fund", feeUser(), proposedError({ allowed: every }), closed, []],
+    ["none to a ComplianceOfficer", officer(), proposedError({ allowed: every }), fundWithUnit(), []],
+  ])("offers %s", async (_what, person, error, ofFund, names) => {
+    open(error, person, ofFund);
+
+    await heading();
+    expect(offered()).toEqual(names);
+    expect(screen.queryByText(second)).not.toBeInTheDocument();
+  });
+
+  it("links to the form", async () => {
+    open(pricingError());
+
+    await heading();
+    expect(ofThePage("Edit").map((link) => link.getAttribute("href"))).toEqual([`${errorPath}/edit`]);
+  });
+
+  it("says to the person who proposed that a second one approves, and lets them withdraw", async () => {
+    open(proposedError({ proposal: proposal({ proposedBy: me }) }));
+
+    await heading();
+    expect(offered()).toEqual(["Withdraw the proposal"]);
+    expect(screen.getByText(second)).toBeInTheDocument();
+  });
+});
+
+describe("Propose the outcome (adviser-portal-fund-pricing-errors PE15)", () => {
+  const material = "Material: the accounts that got too little are compensated, and each is given a notice";
+  const notMaterial = "Not material: nobody is compensated and no notice is made";
+  const refusal = "Write what the notice tells a unit holder before the error is proposed as material.";
+
+  it("sends the outcome, the reason and the rowVersion", async () => {
+    const { requests } = renderFund(errorPath, { [F]: fundWithUnit(), [errorPath]: pricingError(), [`POST ${errorPath}/propose`]: noContent });
+
+    const dialog = await ask("Propose the outcome");
+    expect(
+      dialog.getByText(
+        "Another TenantAdmin must approve the outcome. The platform shows the size of each day beside the threshold of the fund; what that means is for your firm to say.",
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.queryByText(refusal)).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Propose the outcome" }));
+    expect(await dialog.findByText("Choose an outcome.")).toBeInTheDocument();
+    expect(dialog.getByText("Enter a reason.")).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("radio", { name: material }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: " Above the threshold. " } });
+    fireEvent.click(dialog.getByRole("button", { name: "Propose the outcome" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await sentTo(requests, "POST", `${errorPath}/propose`)).toEqual({ outcome: "Material", reason: "Above the threshold.", rowVersion: "AAAR" });
+  });
+
+  it("does not let Material be chosen before the notice is written", async () => {
+    open(pricingError({ noticeText: null }));
+
+    const dialog = await ask("Propose the outcome");
+    expect(dialog.getByRole("radio", { name: material })).toBeDisabled();
+    expect(dialog.getByRole("radio", { name: notMaterial })).toBeEnabled();
+    expect(dialog.getByText(refusal)).toBeInTheDocument();
+  });
+
+  it("shows a 400 at its field, or over the button", async () => {
+    renderFund(errorPath, {
+      [F]: fundWithUnit(),
+      [errorPath]: pricingError(),
+      [`POST ${errorPath}/propose`]: () => problem(400, { errors: { Outcome: ["No such outcome."], Reason: ["Too long."], NoticeText: [refusal] } }),
+    });
+
+    const dialog = await ask("Propose the outcome");
+    fireEvent.click(dialog.getByRole("radio", { name: notMaterial }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "A rounding." } });
+    fireEvent.click(dialog.getByRole("button", { name: "Propose the outcome" }));
+
+    expect(within((await dialog.findByText("No such outcome.")).closest("fieldset")!).getByRole("radio", { name: material })).toBeInTheDocument();
+    expect(dialog.getByText("Too long.")).toBeInTheDocument();
+    expect(dialog.getByText(refusal)).toBeInTheDocument();
+  });
+});
+
+describe("Approve (adviser-portal-fund-pricing-errors PE16)", () => {
+  it.each([
+    [
+      "Material", proposedError(), "Material", "Both days are above the threshold of the fund.",
+      "The next valuation run applies it: units are issued, money is credited, and a notice is made for each account that got too little. It cannot be undone.",
+    ],
+    [
+      "Not material", proposedError({ proposal: proposal({ outcome: "NotMaterial", reason: "It is a rounding." }) }), "Not material", "It is a rounding.",
+      "Nobody is compensated and no notice is made. The record stays, and its figures never change.",
+    ],
+  ])("shows what is approved once more: %s", async (_outcome, error, words, reason, sentence) => {
+    const { requests } = renderFund(errorPath, { [F]: fundWithUnit(), [errorPath]: error, [`POST ${errorPath}/approve`]: noContent });
+
+    const dialog = await ask("Approve");
+    const shown = (label: string) => dialog.getByText(label, { selector: "dt" }).parentElement?.querySelector("dd")?.textContent;
+    expect(["Outcome", "Reason", "Largest difference", "Owed to those who got too little", "The firm's payment"].map(shown)).toEqual([
+      words, reason, "+0.49%", "112.31 NZD", "239.30 NZD",
+    ]);
+    expect(dialog.getByText(sentence)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await sentTo(requests, "POST", `${errorPath}/approve`)).toEqual({ rowVersion: "AAAR" });
+  });
+
+  it("shows a refusal in the dialog", async () => {
+    renderFund(errorPath, {
+      [F]: fundWithUnit(),
+      [errorPath]: proposedError(),
+      [`POST ${errorPath}/approve`]: () => problem(400, { errors: { "": ["A pricing error is approved by a second person."] } }),
+    });
+
+    const dialog = await ask("Approve");
+    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+
+    expect(await dialog.findByText("A pricing error is approved by a second person.")).toBeInTheDocument();
+  });
+});
+
+describe("Withdraw and Delete (adviser-portal-fund-pricing-errors PE17)", () => {
+  it("asks once before it withdraws the proposal", async () => {
+    const { requests } = renderFund(errorPath, {
+      [F]: fundWithUnit(), [errorPath]: proposedError({ proposal: proposal({ proposedBy: me }) }), [`POST ${errorPath}/withdraw`]: noContent,
+    });
+
+    const dialog = await ask("Withdraw the proposal");
+    expect(dialog.getByText("The error becomes a draft again and the proposal is dropped.")).toBeInTheDocument();
+    expect(requestsOf(requests, "POST", `${errorPath}/withdraw`)).toHaveLength(0);
+    fireEvent.click(dialog.getByRole("button", { name: "Withdraw the proposal" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await sentTo(requests, "POST", `${errorPath}/withdraw`)).toEqual({ rowVersion: "AAAR" });
+  });
+
+  it("asks once before it deletes the draft, and opens the list", async () => {
+    const { requests, router } = renderFund(errorPath, {
+      [F]: fundWithUnit(), [errorPath]: pricingError(), [errorsPath]: page([]), [`DELETE ${errorPath}`]: noContent,
+    });
+
+    const dialog = await ask("Delete");
+    expect(screen.getByRole("dialog", { name: "Delete this draft?" })).toBeInTheDocument();
+    expect(dialog.getByText("Its days, deals and lines go with it.")).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(errorsPath));
+    expect(requestsOf(requests, "DELETE", errorPath)).toHaveLength(1);
+  });
+});
+
+describe("Write the follow-up (adviser-portal-fund-pricing-errors PE18)", () => {
+  const button = () => screen.queryByRole("button", { name: "Write the follow-up" });
+
+  it.each([
+    ["a draft", feeUser(), pricingError(), fundWithUnit(), true],
+    ["an applied error of a Closed fund", feeUser(), appliedError({ settled: true }), closed, true],
+    ["an error that is not material", feeUser(), notMaterialError(), fundWithUnit(), true],
+    ["a draft, to a ComplianceOfficer", officer(), pricingError(), fundWithUnit(), false],
+  ])("is offered on %s", async (_what, person, error, ofFund, shown) => {
+    open(error, person, ofFund);
+
+    await heading();
+    expect(button() !== null).toBe(shown);
+  });
+
+  it("starts with what is written, and sends null for an empty field", async () => {
+    const { requests } = renderFund(errorPath, {
+      [F]: fundWithUnit(), [errorPath]: appliedError({ correctedOn: "2026-12-27", preventionSteps: "The list is read." }), [`PUT ${errorPath}/follow-up`]: noContent,
+    });
+
+    const dialog = await ask("Write the follow-up");
+    expect(dialog.getByLabelText("Cause put right on (optional)")).toHaveValue("2026-12-27");
+    const steps = dialog.getByLabelText("What was done so that it does not happen again (optional)");
+    expect(steps).toHaveValue("The list is read.");
+    fireEvent.change(steps, { target: { value: " " } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await sentTo(requests, "PUT", `${errorPath}/follow-up`)).toEqual({ correctedOn: "2026-12-27", preventionSteps: null, rowVersion: "AAAR" });
+  });
+
+  it("shows a 400 at its field", async () => {
+    renderFund(errorPath, {
+      [F]: fundWithUnit(),
+      [errorPath]: pricingError(),
+      [`PUT ${errorPath}/follow-up`]: () => problem(400, { errors: { CorrectedOn: ["Before the first day."], PreventionSteps: ["Too long."] } }),
+    });
+
+    const dialog = await ask("Write the follow-up");
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(await dialog.findByText("Before the first day.")).toBeInTheDocument();
+    expect(dialog.getByText("Too long.")).toBeInTheDocument();
+  });
+});
+
+describe("After a step on a pricing error (adviser-portal-fund-pricing-errors PE19)", () => {
+  it("reads the error and the fund again", async () => {
+    let approved = false;
+    const { requests } = renderFund(errorPath, {
+      [F]: fundWithUnit(),
+      [errorPath]: () => json(approved ? approvedError() : proposedError()),
+      [`POST ${errorPath}/approve`]: () => {
+        approved = true;
+        return noContent();
+      },
+    });
+
+    const dialog = await ask("Approve");
+    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText("Approved, waits for the valuation run")).toBeInTheDocument();
+    expect(queriesTo(requests, F)).toHaveLength(2);
+    expect(requestsOf(requests, "GET", errorPath)).toHaveLength(2);
+  });
+
+  it.each([
+    ["Withdraw the proposal", "Withdraw the proposal", "POST", `${errorPath}/withdraw`],
+    ["Write the follow-up", "Save", "PUT", `${errorPath}/follow-up`],
+  ])("reads the error again after a 409 of %s, and says why", async (name, button, method, path) => {
+    let changed = false;
+    renderFund(errorPath, {
+      [F]: fundWithUnit(),
+      [errorPath]: () => json(changed ? approvedError() : proposedError()),
+      [`${method} ${path}`]: () => {
+        changed = true;
+        return problem(409, { code: "stale_row_version" });
+      },
+    });
+
+    const dialog = await ask(name);
+    fireEvent.click(dialog.getByRole("button", { name: button }));
+
+    expect(await screen.findByText("Another person changed this pricing error. It is shown as it is now.")).toBeInTheDocument();
+    expect(await screen.findByText("Approved, waits for the valuation run")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
