@@ -19,19 +19,19 @@ public sealed class FundInvestorCount
     public int Count => Investors.Count;
 
     /// <summary>The share of the units of the largest investor, with 4 decimals; <c>null</c> with no unit on issue.</summary>
-    public decimal? LargestPercent => null;
+    public decimal? LargestPercent => UnitsOnIssue > 0m ? PercentOf(Investors[0]) : null;
 
     /// <summary>R11: the largest investor holds more than <see cref="PieRequirements.MaximumInvestorInterestPercent"/> of the units.</summary>
-    public bool LargestIsAboveMaximum => false;
+    public bool LargestIsAboveMaximum => Count > 0 && Investors[0].Units * 100m > PieRequirements.MaximumInvestorInterestPercent * UnitsOnIssue;
 
     /// <summary>R12, R31: the investors with <see cref="PieRequirements.AssociateInterestPercent"/> of the units or more.</summary>
-    public IReadOnlyList<FundInvestor> Large => [];
+    public IReadOnlyList<FundInvestor> Large => [.. Investors.Where(row => row.Units * 100m >= PieRequirements.AssociateInterestPercent * UnitsOnIssue)];
 
     /// <summary>The share of the units of <paramref name="investor"/>, with 4 decimals.</summary>
     public decimal PercentOf(FundInvestor investor)
     {
         ArgumentNullException.ThrowIfNull(investor);
-        return 0m;
+        return decimal.Round(investor.Units / UnitsOnIssue * 100m, 4, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>The investors at the end of <paramref name="day"/>. <paramref name="accountCustomers"/> has the Customer of every Account
@@ -44,6 +44,13 @@ public sealed class FundInvestorCount
     {
         ArgumentNullException.ThrowIfNull(accountUnits);
         ArgumentNullException.ThrowIfNull(accountCustomers);
-        return new FundInvestorCount(0m, [new FundInvestor(0, 0m)]);
+        return new FundInvestorCount(
+            accountUnits.Values.Sum(),
+            [
+                .. accountUnits.GroupBy(row => accountCustomers[row.Key], row => row.Value)
+                    .Select(units => new FundInvestor(units.Key, units.Sum()))
+                    .Where(row => row.Units > 0m)
+                    .OrderByDescending(row => row.Units).ThenBy(row => row.CustomerId)
+            ]);
     }
 }
