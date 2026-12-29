@@ -3028,6 +3028,7 @@ describe("ReportsPage the Pricing Error Report (adviser-portal-fund-pricing-erro
     serve();
 
     await runReport(report.name);
+    await within(generateForm()).findByLabelText("Fund");
     await chooseOption("Fund", fundName, within(generateForm()));
     await within(generateForm()).findByLabelText("Pricing error");
     await chooseOption("Pricing error", "2026-12-15 · Applied, settled", within(generateForm()));
