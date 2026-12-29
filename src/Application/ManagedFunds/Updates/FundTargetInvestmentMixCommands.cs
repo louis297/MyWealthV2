@@ -35,7 +35,7 @@ public class AddFundTargetInvestmentMixCommandValidator : AbstractValidator<AddF
 {
     public AddFundTargetInvestmentMixCommandValidator()
     {
-        RuleFor(command => command.Rows).Must(FundTargetInvestmentMixRules.AreRows).WithMessage(FundTargetInvestmentMix.RowsMessage);
+        RuleFor(command => command.Rows).MustBeATargetMix();
         this.RefuseTenant(command => command.TenantId);
     }
 }
@@ -97,7 +97,7 @@ public class ChangeFundTargetInvestmentMixCommandValidator : AbstractValidator<C
 {
     public ChangeFundTargetInvestmentMixCommandValidator()
     {
-        RuleFor(command => command.Rows).Must(FundTargetInvestmentMixRules.AreRows).WithMessage(FundTargetInvestmentMix.RowsMessage);
+        RuleFor(command => command.Rows).MustBeATargetMix();
         RuleFor(command => command.RowVersion).NotEmpty();
         this.RefuseTenant(command => command.TenantId);
     }
@@ -147,14 +147,21 @@ internal static class FundTargetInvestmentMixRules
 {
     public const string DateTakenMessage = "The fund already has a target investment mix from this date.";
 
-    public static bool AreRows(IReadOnlyList<TargetInvestmentMixRowBody?>? rows) => FundTargetInvestmentMix.Refusal(Rows(rows)) is null;
+    /// <summary>R7, and fund-limits R5: 400 <c>errors.Rows</c> with the reason of the Domain.</summary>
+    public static void MustBeATargetMix<T>(this IRuleBuilder<T, IReadOnlyList<TargetInvestmentMixRowBody?>?> rule) => rule.Custom((rows, context) =>
+    {
+        if (FundTargetInvestmentMix.Refusal(Rows(rows)) is { } refusal)
+        {
+            context.AddFailure(refusal);
+        }
+    });
 
     /// <summary>The rows as the Domain takes them. A category that is not one of the nine by its exact name, and a percentage that is
     /// missing, become values that the Domain refuses.</summary>
     public static IReadOnlyList<TargetMixRowInput> Rows(IReadOnlyList<TargetInvestmentMixRowBody?>? rows) =>
     [
         .. (rows ?? []).Select(row => new TargetMixRowInput(
-            Enum.GetValues<AssetCategory>().FirstOrDefault(category => category.ToString() == row?.Category), row?.Percent ?? 0m))
+            Enum.GetValues<AssetCategory>().FirstOrDefault(category => category.ToString() == row?.Category), row?.Percent ?? -1m, row?.Min, row?.Max))
     ];
 
     /// <summary>The tracked row <paramref name="mixId"/> of the fund with its parts, else 404.</summary>

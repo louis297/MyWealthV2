@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using MyWealthV2.Application.FunctionalTests.Tenants;
-using MyWealthV2.Domain.ManagedFunds;
 using static MyWealthV2.Application.FunctionalTests.ManagedFunds.FundUpdateHttp;
 using static MyWealthV2.Application.FunctionalTests.ManagedFunds.PricingErrorHttp;
 
@@ -88,8 +87,8 @@ public class FundTargetInvestmentMixRouteTests : TestBase
 
         // A percentage that is missing is no percentage of 0.
         await FundHttp.ShouldRefuseAsync(
-            await PostMixAsync(world.Admin, world.FundId, MixBody(new { effectiveFrom = Today.AddDays(2), rows = new[] { Row("Cash", 100m), Row("Other", null, 0m, 2m) } })),
-            "Rows", FundTargetInvestmentMix.RowsMessage);
+            await PostMixAsync(world.Admin, world.FundId, MixBody(new { effectiveFrom = Today.AddDays(2), rows = new[] { Row("CashAndCashEquivalents", 100m), Row("Other", null, 0m, 2m) } })),
+            "Rows", message);
     }
 
     /// <summary>R8: a pending row is replaced and deleted. The fund keeps the mix of today.</summary>

@@ -23,7 +23,7 @@ public sealed record TargetInvestmentMixRowDto(string Category, int Percent, int
 {
     /// <summary>In the order of the asset categories.</summary>
     public static IReadOnlyList<TargetInvestmentMixRowDto> Of(FundTargetInvestmentMix mix) =>
-        [.. mix.Rows.OrderBy(row => row.Category).Select(row => new TargetInvestmentMixRowDto(row.Category.ToString(), row.Percent, null, null))];
+        [.. mix.Rows.OrderBy(row => row.Category).Select(row => new TargetInvestmentMixRowDto(row.Category.ToString(), row.Percent, row.Min, row.Max))];
 }
 
 public sealed record CreatedFundTargetInvestmentMixDto(Guid Id);

@@ -306,7 +306,7 @@ public static class FundUpdateReport
             blocks.Add(new FundUpdateSubheading("Target investment mix"));
             blocks.Add(_figures.TargetMix is { } target
                 ? new FundUpdateTable(
-                    null, [.. target.Rows.Select(row => (IReadOnlyList<string>)[TypeWords((FundAssetType)row.Category), Percent(row.Percent)])], LabelAndFigure)
+                    null, [.. target.Rows.Where(row => row.Percent > 0).Select(row => (IReadOnlyList<string>)[TypeWords((FundAssetType)row.Category), Percent(row.Percent)])], LabelAndFigure)
                 : new FundUpdateText(NotStated));
             var top = _figures.TopAssets;
             blocks.Add(new FundUpdateSubheading("Top 10 investments"));

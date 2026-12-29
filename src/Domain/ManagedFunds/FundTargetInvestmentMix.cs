@@ -51,16 +51,26 @@ public class FundTargetInvestmentMix : BaseEntity
     }
 
     /// <summary>Fund-limits R5: the rows that have a range, in the order of the asset categories.</summary>
-    public IReadOnlyList<FundTargetInvestmentMixRow> Limits => [];
+    public IReadOnlyList<FundTargetInvestmentMixRow> Limits => [.. _rows.Where(row => row.Range is not null).OrderBy(row => row.Category)];
 
     /// <summary>R7, and fund-limits R5: why <paramref name="rows"/> are no target mix; <c>null</c> when they are one.</summary>
-    public static string? Refusal(IReadOnlyList<TargetMixRowInput> rows) => AreRows(rows) ? null : RowsMessage;
+    public static string? Refusal(IReadOnlyList<TargetMixRowInput> rows) =>
+        !rows.All(HasRangeOrNone) ? RangeMessage
+        : rows.Count > 0
+            && rows.All(row => Enum.IsDefined(row.Category) && IsWholePercentage(row.Percent))
+            && rows.DistinctBy(row => row.Category).Count() == rows.Count
+            && rows.Sum(row => row.Percent) == 100m ? null
+        : RowsMessage;
 
-    private static bool AreRows(IReadOnlyList<TargetMixRowInput> rows) =>
-        rows.Count > 0
-        && rows.All(row => Enum.IsDefined(row.Category) && row.Percent is >= 1m and <= 100m && row.Percent == decimal.Truncate(row.Percent))
-        && rows.DistinctBy(row => row.Category).Count() == rows.Count
-        && rows.Sum(row => row.Percent) == 100m;
+    /// <summary>Both ends around the percentage, or neither beside a percentage that is not 0.</summary>
+    private static bool HasRangeOrNone(TargetMixRowInput row) => row switch
+    {
+        { Min: null, Max: null } => row.Percent != 0m,
+        { Min: { } min, Max: { } max } => IsWholePercentage(min) && IsWholePercentage(max) && min <= row.Percent && row.Percent <= max,
+        _ => false
+    };
+
+    private static bool IsWholePercentage(decimal value) => value is >= 0m and <= 100m && value == decimal.Truncate(value);
 
     /// <summary>R8: the first row, or one whose first day is on or before <paramref name="today"/>.</summary>
     public bool IsInEffect(DateOnly today) => EffectiveFrom is not { } from || from <= today;
@@ -122,7 +132,7 @@ public class FundTargetInvestmentMix : BaseEntity
                 _rows.Add(existing = FundTargetInvestmentMixRow.Of(TenantId, row.Category));
             }
 
-            existing.Set((int)row.Percent);
+            existing.Set(row);
         }
 
         _rows.Sort((left, right) => left.Category.CompareTo(right.Category));
@@ -158,9 +168,9 @@ public class FundTargetInvestmentMixRow : BaseEntity
     public int? Max { get; private set; }
 
     /// <summary>Fund-limits R5: the range; <c>null</c> on a row with none.</summary>
-    public MixLimitRange? Range => null;
+    public MixLimitRange? Range => Min is { } min && Max is { } max ? new MixLimitRange(min, max) : null;
 
     internal static FundTargetInvestmentMixRow Of(int tenantId, AssetCategory category) => new() { TenantId = tenantId, Category = category };
 
-    internal void Set(int percent) => Percent = percent;
+    internal void Set(TargetMixRowInput input) => (Percent, Min, Max) = ((int)input.Percent, (int?)input.Min, (int?)input.Max);
 }
