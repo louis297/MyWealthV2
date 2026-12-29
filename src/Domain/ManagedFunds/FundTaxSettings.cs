@@ -15,6 +15,9 @@ public class FundTaxSettings : BaseAuditableEntity
 
     public const string CurrencyMessage = "The income of a fund is worked out for a fund in NZD only.";
     public const string AfterTodayMessage = "MultiRatePieFrom must be after today (UTC).";
+    public const string LastDayBeforeTodayMessage = "MultiRatePieTo cannot be before today (UTC).";
+    public const string LastDayBeforeFirstMessage = "MultiRatePieTo cannot be before MultiRatePieFrom.";
+    public const string FirstDayAfterLastMessage = "MultiRatePieFrom cannot be after MultiRatePieTo.";
     public const string BeforeStartDayMessage = "MultiRatePieFrom cannot be before the start day of the fund.";
     public const string ExistsMessage = "The fund already has tax settings.";
 
@@ -34,6 +37,18 @@ public class FundTaxSettings : BaseAuditableEntity
     public int StatedByUserId { get; private set; }
 
     public DateTimeOffset StatedAt { get; private set; }
+
+    /// <summary>Fund-limits R24: the last PIE day, through which the firm states that the fund is a multi-rate PIE and not after it;
+    /// <c>null</c> while it states none.</summary>
+    public DateOnly? MultiRatePieTo { get; private set; }
+
+    /// <summary>With the two below, set with the last PIE day.</summary>
+    public int? LastDayStatedByUserId { get; private set; }
+
+    /// <summary>The name as it was then.</summary>
+    public string? LastDayStatedByName { get; private set; }
+
+    public DateTimeOffset? LastDayStatedAt { get; private set; }
 
     /// <summary>Fund-tax-statements R7: the number Inland Revenue gave the fund, when a person stored it. It is no part of the
     /// statement.</summary>
@@ -61,11 +76,46 @@ public class FundTaxSettings : BaseAuditableEntity
         }
 
         EnsurePending(today);
+        if (multiRatePieFrom > MultiRatePieTo)
+        {
+            throw new DomainException(FirstDayAfterLastMessage);
+        }
+
         Apply(fund, multiRatePieFrom, by, today, now);
+    }
+
+    /// <summary>Fund-limits R24: the last PIE day has passed, and what the settings state is fixed.</summary>
+    public bool HasEnded(DateOnly today) => MultiRatePieTo < today;
+
+    /// <summary>Fund-limits R24: why <paramref name="day"/> cannot be the last PIE day; <c>null</c> when it can, and for no day.</summary>
+    public string? LastDayRefusal(DateOnly? day, DateOnly today) =>
+        day < today ? LastDayBeforeTodayMessage : day < MultiRatePieFrom ? LastDayBeforeFirstMessage : null;
+
+    /// <summary>Fund-limits R24: the firm states that the fund is a multi-rate PIE through <paramref name="day"/> and not after it, or takes
+    /// that day away with <c>null</c>. Never after the last PIE day has passed.</summary>
+    public void StateLastDay(DateOnly? day, int by, string byName, DateOnly today, DateTimeOffset now)
+    {
+        if (HasEnded(today))
+        {
+            throw new FundTaxSettingsEndedException();
+        }
+
+        if (LastDayRefusal(day, today) is { } refusal)
+        {
+            throw new DomainException(refusal);
+        }
+
+        MultiRatePieTo = day;
+        LastDayStatedByUserId = day is null ? null : by;
+        LastDayStatedByName = day is null ? null : byName;
+        LastDayStatedAt = day is null ? null : now;
     }
 
     /// <summary>R5: the day is on or before <paramref name="today"/>.</summary>
     public bool IsInEffect(DateOnly today) => MultiRatePieFrom <= today;
+
+    /// <summary>Fund-limits R3: the fund is a multi-rate PIE on <paramref name="day"/>, as the firm states it.</summary>
+    public bool IsTaxedOn(DateOnly day) => MultiRatePieFrom <= day && !(MultiRatePieTo < day);
 
     /// <summary>R5: refuses the change and the delete of settings in effect.</summary>
     public void EnsurePending(DateOnly today)

@@ -79,6 +79,10 @@ public class ManagedFund : BaseAuditableEntity
     /// after <see cref="IncomeThrough"/>.</summary>
     public DateOnly? AttributedThrough { get; private set; }
 
+    /// <summary>Fund-limits R8: the last day a fund limit check is stored for; <c>null</c> before the first and on a fund with no
+    /// unit.</summary>
+    public DateOnly? LimitsCheckedThrough { get; private set; }
+
     /// <summary>Fund-units R3: the units of the fund are set up.</summary>
     public bool HasUnit => LaunchPrice is not null;
 
@@ -289,9 +293,10 @@ public class ManagedFund : BaseAuditableEntity
     /// <paramref name="settings"/> on, and never a day that is not valued.</summary>
     public void MarkIncomeWorkedOut(FundTaxSettings settings, DateOnly day)
     {
-        if (day != NextDayOfIncome(settings) || ValuedThrough is not { } valued || day > valued)
+        if (day != NextDayOfIncome(settings) || !settings.IsTaxedOn(day) || ValuedThrough is not { } valued || day > valued)
         {
-            throw new DomainException("The income of a managed fund is worked out one day at a time, and never for a day that is not valued.");
+            throw new DomainException(
+                "The income of a managed fund is worked out one day at a time, and never for a day that is not valued or is after its last PIE day.");
         }
 
         IncomeThrough = day;
@@ -308,12 +313,27 @@ public class ManagedFund : BaseAuditableEntity
     /// <paramref name="settings"/> on, and never a day whose income is not worked out.</summary>
     public void MarkAttributed(FundTaxSettings settings, DateOnly day)
     {
-        if (day != NextDayToAttribute(settings) || IncomeThrough is not { } worked || day > worked)
+        if (day != NextDayToAttribute(settings) || !settings.IsTaxedOn(day) || IncomeThrough is not { } worked || day > worked)
         {
             throw new DomainException("The income of a managed fund is attributed one day at a time, and never before it is worked out.");
         }
 
         AttributedThrough = day;
+    }
+
+    /// <summary>Fund-limits R8: the next day whose limits are to be checked.</summary>
+    public DateOnly NextDayToCheckLimits => LimitsCheckedThrough?.AddDays(1) ?? StartDate;
+
+    /// <summary>Fund-limits R8: the check of <paramref name="day"/> was written. Only the next day, and never a day that is not
+    /// dealt.</summary>
+    public void MarkLimitsChecked(DateOnly day)
+    {
+        if (!HasUnit || day != NextDayToCheckLimits || DealtThrough is not { } dealt || day > dealt)
+        {
+            throw new DomainException("The limits of a managed fund are checked one day at a time, and never for a day that is not dealt.");
+        }
+
+        LimitsCheckedThrough = day;
     }
 
     private void EnsureOwn(FundTaxSettings settings)

@@ -14,6 +14,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
 | 2026-12-29 | [Database design](database-design.md) | draft | . |
@@ -22,9 +23,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-29 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-29 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-29 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-29 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2026-12-29 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
+| 2026-12-29 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
 | 2026-12-29 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
 | 2026-12-29 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2026-12-29 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
@@ -32,10 +35,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
 | 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-29 | [Managed funds](features/managed-funds.md) | accepted | features |
+| 2026-12-29 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-29 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-29 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-29 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-29 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-29 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-29 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-29 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-29 | [Future plans](future-plans.md) | note | . |
 | 2026-12-29 | [Glossary](glossary.md) | accepted | . |
@@ -63,8 +69,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-28 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-28 | [Transaction source](features/transaction-source.md) | accepted | features |
-| 2026-12-28 | [Valuation run](features/valuation-run.md) | accepted | features |
-| 2026-12-27 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
@@ -98,7 +102,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Holdings](features/holdings.md) | accepted | features |
 | 2026-12-27 | [Ledger replay - rebuild and repair](features/ledger-replay.md) | accepted | features |
 | 2026-12-27 | [Market data history](features/market-data-history.md) | accepted | features |
-| 2026-12-27 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-27 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
 | 2026-12-27 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-27 | [Posting](features/posting.md) | accepted | features |
@@ -122,7 +125,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
 | 2026-12-26 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-26 | [Portfolios](features/portfolios.md) | accepted | features |
-| 2026-12-26 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-26 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
 | 2026-12-26 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-12-26 | [Trade fees](features/trade-fees.md) | accepted | features |
@@ -191,7 +193,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-18 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-18 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
-| 2026-12-17 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-17 | [Due diligence done by someone else](features/due-diligence-reliance.md) | accepted | features |
 | 2026-12-17 | [Identity & Auth](features/identity-auth.md) | accepted | features |
 | 2026-12-17 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |

@@ -18,12 +18,12 @@ public sealed record FundTargetInvestmentMixDto(
         Convert.ToBase64String(mix.RowVersion ?? []));
 }
 
-/// <summary>Fund-update R7: the part of a target investment mix in one asset category.</summary>
-public sealed record TargetInvestmentMixRowDto(string Category, int Percent)
+/// <summary>Fund-update R7: the part of a target investment mix in one asset category, with its range (fund-limits R5) or two <c>null</c>s.</summary>
+public sealed record TargetInvestmentMixRowDto(string Category, int Percent, int? Min, int? Max)
 {
     /// <summary>In the order of the asset categories.</summary>
     public static IReadOnlyList<TargetInvestmentMixRowDto> Of(FundTargetInvestmentMix mix) =>
-        [.. mix.Rows.OrderBy(row => row.Category).Select(row => new TargetInvestmentMixRowDto(row.Category.ToString(), row.Percent))];
+        [.. mix.Rows.OrderBy(row => row.Category).Select(row => new TargetInvestmentMixRowDto(row.Category.ToString(), row.Percent, row.Min, row.Max))];
 }
 
 public sealed record CreatedFundTargetInvestmentMixDto(Guid Id);

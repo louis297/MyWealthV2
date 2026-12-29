@@ -47,7 +47,7 @@ public class AttributeFundIncome(IApplicationDbContext db, TimeProvider time) : 
         var current = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking()
             .SingleAsync(row => row.Id == fundId && row.TenantId == tenantId, cancellationToken);
         var done = FundAttributionResult.None;
-        for (var day = current.NextDayToAttribute(settings); day <= current.IncomeThrough; day = day.AddDays(1))
+        for (var day = current.NextDayToAttribute(settings); day <= current.IncomeThrough && settings.IsTaxedOn(day); day = day.AddDays(1))
         {
             var stored = false;
             try

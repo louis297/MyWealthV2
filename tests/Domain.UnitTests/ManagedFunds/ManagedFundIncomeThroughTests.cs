@@ -68,6 +68,19 @@ public class ManagedFundIncomeThroughTests
         fund.IncomeThrough.ShouldBe(fund.ValuedThrough);
     }
 
+    /// <summary>Fund-limits R25: the income stops on the last PIE day.</summary>
+    [Test]
+    public void ADayAfterTheLastPieDay_IsRefused()
+    {
+        var (fund, settings) = (Fund(valuedDays: 5), Settings());
+        settings.StateLastDay(First, 41, "Alex Admin", Today, DealingFixtures.Entered);
+        fund.MarkIncomeWorkedOut(settings, First);
+
+        Should.Throw<DomainException>(() => fund.MarkIncomeWorkedOut(settings, First.AddDays(1)));
+
+        fund.IncomeThrough.ShouldBe(First);
+    }
+
     [Test]
     public void TheSettingsOfAnotherFund_AreRefused() =>
         Should.Throw<DomainException>(() => Fund(valuedDays: 5).MarkIncomeWorkedOut(Settings(fundId: 99), First));

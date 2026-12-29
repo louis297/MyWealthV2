@@ -18,6 +18,9 @@ public static class CustomerPerformancePdf
 {
     private const float ChartGap = 20;
 
+    /// <summary>The space that a heading needs with the first lines under it.</summary>
+    private const float SpaceUnderHeadings = 70;
+
     public static byte[] Render(CustomerPerformanceContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -29,7 +32,8 @@ public static class CustomerPerformancePdf
     /// sections, and a footer on every page with <paramref name="footerName"/>, <paramref name="footerTitle"/>, the page
     /// count and <paramref name="footerStatus"/>, when there is one. The Funds Under Management Report shares it
     /// (funds-under-management-report §4.11). A <paramref name="notice"/>, when there is one, is a line in bold under the
-    /// header (custodian-reconciliation-report R12).
+    /// header (custodian-reconciliation-report R12). With <paramref name="keepHeadings"/> no page ends between the heading of a section and
+    /// what it is of (fund-limits R29).
     /// </summary>
     internal static byte[] Render(
         string title,
@@ -38,7 +42,8 @@ public static class CustomerPerformancePdf
         string footerName,
         string footerTitle,
         string? footerStatus,
-        string? notice = null)
+        string? notice = null,
+        bool keepHeadings = false)
     {
         QuestPDF.Settings.License = LicenseType.Community;
 
@@ -59,8 +64,19 @@ public static class CustomerPerformancePdf
 
                     foreach (var section in sections)
                     {
-                        column.Item().PaddingTop(10).Text(section.Title).Bold().FontSize(12);
-                        Section(column, section);
+                        if (!keepHeadings)
+                        {
+                            column.Item().PaddingTop(10).Text(section.Title).Bold().FontSize(12);
+                            Section(column, section);
+                            continue;
+                        }
+
+                        column.Item().EnsureSpace(SpaceUnderHeadings).Column(part =>
+                        {
+                            part.Spacing(3);
+                            part.Item().PaddingTop(10).Text(section.Title).Bold().FontSize(12);
+                            Section(part, section);
+                        });
                     }
                 });
                 page.Footer().PaddingTop(4).Row(row =>

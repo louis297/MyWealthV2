@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsTwentyReportsAndNoTenantGrants()
+    public async Task Apply_SeedsTwentyOneReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -162,6 +162,14 @@ public class ReportsSchemaTests
                 "fund-update",
                 "Fund Update",
                 "One managed fund of the firm at the end of a quarter: its value, its returns before and after tax, its fund charges, what it invests in and its risk indicator.",
+                "Tenant",
+                """["manual"]""",
+                true),
+            (
+                Guid.Parse("8b8fc6ad-83fc-4dd0-a8b5-09843d9045db"),
+                "limit-breach-report",
+                "Limit Breach Report",
+                "One managed fund of the firm for a quarter: the breaches of a limit of its investment policy, and what the firm said of each.",
                 "Tenant",
                 """["manual"]""",
                 true),

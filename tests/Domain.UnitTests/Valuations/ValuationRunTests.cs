@@ -209,6 +209,30 @@ public class ValuationRunTests
         run.CompletedAt.ShouldBeNull();
     }
 
+    /// <summary>Fund-limits R13: a day is checked in a run that has no day of the fund too.</summary>
+    [Test]
+    public void TheChecksOfTheLimits_AreCounted()
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+        (run.FundLimitChecks, run.FundLimitBreachesOpened, run.FundLimitBreachesEnded).ShouldBe((0, 0, 0));
+
+        run.Complete(Counts(1, 0, 0, 0) with { FundLimitChecks = 3, FundLimitBreachesOpened = 2, FundLimitBreachesEnded = 1 }, At);
+
+        (run.FundLimitChecks, run.FundLimitBreachesOpened, run.FundLimitBreachesEnded).ShouldBe((3, 2, 1));
+    }
+
+    [TestCase(-1, 0, 0)]
+    [TestCase(0, -1, 0)]
+    [TestCase(0, 0, -1)]
+    public void Complete_WithLimitCountsBelowZero_IsRefused(int checks, int opened, int ended)
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+
+        Should.Throw<DomainException>(() => run.Complete(
+            Counts(1, 0, 0, 0) with { FundLimitChecks = checks, FundLimitBreachesOpened = opened, FundLimitBreachesEnded = ended }, At));
+        run.CompletedAt.ShouldBeNull();
+    }
+
     private static ValuationRunCounts Counts(
         int accounts, int accountsFailed, int days, int daysIncomplete,
         int funds = 0, int fundsFailed = 0, int fundsWaiting = 0, int fundDays = 0, int fundDaysIncomplete = 0,

@@ -77,6 +77,11 @@ public sealed record FundAssetMix(
     decimal Total, IReadOnlyList<FundCategoryValue> Categories, bool Complete, IReadOnlyList<string> Uncategorised, IReadOnlyList<string> OtherNotes,
     bool HasAmountOwed)
 {
+    /// <summary>Fund-limits R10: the share of <paramref name="category"/>, 0 for one that the mix does not have; <c>null</c> when the whole is
+    /// 0 or below.</summary>
+    public decimal? PercentOf(FundAssetCategory category) =>
+        Total <= 0m ? null : Categories.FirstOrDefault(row => row.Category == category)?.Percent ?? 0m;
+
     public static FundAssetMix Of(FundAssetsOfDay assets)
     {
         ArgumentNullException.ThrowIfNull(assets);

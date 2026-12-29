@@ -36,6 +36,7 @@ related:
   - fund-pricing-errors.md
   - fund-tax-statements.md
   - fund-update.md
+  - fund-limits.md
 ---
 
 # Reports
@@ -227,6 +228,7 @@ These are ordinary `nvarchar` columns on `Reports`, not extra tables and not int
 - `customer-pricing-error-notice` (PublicId `70938645-6afd-4381-b5cb-5844f6a2d5b5`, scope `Customer`) allows `event` only, and `pricing-error-report` (PublicId `259619e7-bf90-40ae-be83-931f0a9a27fb`, scope `Tenant`) allows `manual` only, with the parameter `pricingErrorId`. Both are granted to the demo tenant by the same rule ([fund-pricing-errors.md](fund-pricing-errors.md) R37, R39, §9.1; accepted 2026-12-27, landed 2026-12-27).
 - `customer-fund-tax-statement` (PublicId `431c6a98-275f-4e9a-960e-dafd251fc316`, scope `Customer`) allows `manual` only, with the parameters `customerId` and `taxYear`; it takes a batch with `taxYear`, and no schedule. `customer-fund-exit-notice` (PublicId `31083fa9-e73d-4366-bdb1-1bf4709e8575`, scope `Customer`) allows `event` only. `fund-tax-return-report` (PublicId `51870a5a-dcb7-4361-aa6b-96f56bca8c9b`, scope `Tenant`) allows `manual` only, with `managedFundId` and `taxYear`. The three are granted to the demo tenant by the same rule ([fund-tax-statements.md](fund-tax-statements.md) R15, R23, R40, §9.1; accepted 2026-12-28, landed 2026-12-28).
 - `fund-update` (PublicId `88c655a2-9dd1-4655-9a86-0b0bd8e8470c`, scope `Tenant`) allows `manual` only, with `managedFundId` and `quarterEnd`: one managed fund at the end of a quarter. Granted to the demo tenant by the same rule ([fund-update.md](fund-update.md) R31, R32, §9.1; accepted 2026-12-29, landed 2026-12-29).
+- `limit-breach-report` (PublicId `8b8fc6ad-83fc-4dd0-a8b5-09843d9045db`, scope `Tenant`) allows `manual` only, with `managedFundId` and `quarterEnd`: the limit breaches of one managed fund in a quarter. Granted to the demo tenant by the same rule ([fund-limits.md](fund-limits.md) R26, R27, §9.1; accepted 2026-12-29, landed 2026-12-29).
 
 No separate lookup table in this phase.
 
@@ -713,3 +715,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | R21, §6.1: a fourth report made by an event, `customer-pricing-error-notice`, and the Tenant report `pricing-error-report`, whose parameter is an id. Accepted, landed 2026-12-27 |
 | 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) | R19, R20: a batch with a tax year, whose batch side reads no choice. R21: a fifth report made by an event, `customer-fund-exit-notice`. §6.1: `customer-fund-tax-statement` and the Tenant report `fund-tax-return-report`. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-29 | [fund-update.md](fund-update.md) | R6: the released execution of a Tenant-scoped report that others download on another route. §6.1: the Tenant report `fund-update`. Accepted 2026-12-29, landed 2026-12-29 |
+| 2026-12-29 | [fund-limits.md](fund-limits.md) | §6.1: the Tenant report `limit-breach-report`. Accepted 2026-12-29, landed 2026-12-29 |

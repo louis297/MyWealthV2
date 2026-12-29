@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.ManagedFunds.Limits;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.ManagedFunds.Updates;
 
@@ -40,6 +41,9 @@ public class ManagedFundDto
     /// <summary>The day from which the fund is a multi-rate PIE; <c>null</c> for a fund with no tax settings (fund-income R28).</summary>
     public required DateOnly? MultiRatePieFrom { get; init; }
 
+    /// <summary>The last day on which it is one, once the firm states it; <c>null</c> without one (fund-limits R34).</summary>
+    public required DateOnly? MultiRatePieTo { get; init; }
+
     /// <summary>The last day whose income is worked out; <c>null</c> before the first (fund-income R9, R28).</summary>
     public required DateOnly? IncomeThrough { get; init; }
 
@@ -55,6 +59,15 @@ public class ManagedFundDto
     /// <summary>The latest quarter end whose fund update is released; <c>null</c> for a fund with none (fund-update R42).</summary>
     public required DateOnly? LatestFundUpdate { get; init; }
 
+    /// <summary>The last day whose limits are checked; <c>null</c> before the first and for a fund with no unit (fund-limits R8, R34).</summary>
+    public required DateOnly? LimitsCheckedThrough { get; init; }
+
+    /// <summary>The limit breaches that are open (fund-limits R34).</summary>
+    public required int OpenLimitBreaches { get; init; }
+
+    /// <summary>The limit breaches that nobody assessed, without those that were withdrawn (fund-limits R34).</summary>
+    public required int UnassessedLimitBreaches { get; init; }
+
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
     public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }
@@ -66,6 +79,9 @@ public class ManagedFundDto
 /// <summary>The fund read by itself: a list item has no bank account and no safekeeping account (R8).</summary>
 public sealed class ManagedFundDetailDto : ManagedFundDto
 {
+    /// <summary>Fund-limits R34: the state of the latest quarter end of a fund that is a multi-rate PIE; <c>null</c> for one with none.</summary>
+    public required PieRequirementsStateDto? PieRequirements { get; init; }
+
     /// <summary>R17: active and inactive.</summary>
     [JsonPropertyOrder(2)]
     public required IReadOnlyList<ManagedFundBankAccountDto> BankAccounts { get; init; }

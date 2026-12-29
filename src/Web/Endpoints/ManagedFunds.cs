@@ -11,6 +11,7 @@ using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Limits;
 using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
@@ -85,6 +86,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPut(ChangeFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapDelete(DeleteFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPut(SetFundIrdNumber, "{id}/tax-settings/ird-number").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPut(StateFundLastPieDay, "{id}/tax-settings/last-day").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundIncomes, "{id}/income").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundIncomeByDate, "{id}/income/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundAttributions, "{id}/attributions").RequireAuthorization(Policies.ManagedFundsRead);
@@ -110,6 +112,15 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundUpdateFigures, "{id}/fund-updates/{quarterEnd}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundUpdate, "{id}/fund-updates/{quarterEnd}/release").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(WithdrawFundUpdate, "{id}/fund-updates/{quarterEnd}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundLimitChecks, "{id}/limit-checks").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundLimitCheckByDate, "{id}/limit-checks/{date}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundLimitBreaches, "{id}/limit-breaches").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundLimitBreachById, "{id}/limit-breaches/{breachId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(RecordFundLimitBreach, "{id}/limit-breaches").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(EndFundLimitBreach, "{id}/limit-breaches/{breachId}/end").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(WithdrawFundLimitBreach, "{id}/limit-breaches/{breachId}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(AssessFundLimitBreach, "{id}/limit-breaches/{breachId}/assessments").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundPieRequirements, "{id}/pie-requirements").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -594,6 +605,97 @@ public class ManagedFunds : IEndpointGroup
     [EndpointSummary("Set the IRD number of a managed fund")]
     [EndpointDescription("Writes the number on the tax settings of the fund, pending or in effect, or removes it with null. It must pass the check digit. TenantAdmin only (fund-tax-statements R7).")]
     public static async Task<NoContent> SetFundIrdNumber(ISender sender, Guid id, SetFundIrdNumberCommand command)
+    {
+        command.FundId = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the limit checks of a managed fund")]
+    [EndpointDescription("Returns a paged list of the stored fund limit checks, the latest day first, with how many limits were outside their range. Filters: from, to (yyyy-MM-dd) and outsideOnly (fund-limits R31).")]
+    public static async Task<Ok<PagedList<FundLimitCheckSummaryDto>>> GetFundLimitChecks(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? from = null,
+        string? to = null,
+        string? outsideOnly = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundLimitChecksQuery(id, page, pageSize, from, to, outsideOnly, tenantId)));
+
+    [EndpointSummary("Get the limit check of a managed fund on one day")]
+    [EndpointDescription("Returns a line for each limit of the day, with the breach of one that was outside, and the customers who held 5% of the units or more. A day that is not checked is 404 (fund-limits R31).")]
+    public static async Task<Ok<FundLimitCheckDto>> GetFundLimitCheckByDate(ISender sender, Guid id, string date, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundLimitCheckByDateQuery(id, date, tenantId)));
+
+    [EndpointSummary("List the limit breaches of a managed fund")]
+    [EndpointDescription("Returns a paged list of the limit breaches, the open ones first, then the latest first day first. Filters: status, group and source (comma-separated), assessed, and from and to, which keep the breaches that were outside on a day of the period (fund-limits R32).")]
+    public static async Task<Ok<PagedList<FundLimitBreachSummaryDto>>> GetFundLimitBreaches(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        string? group = null,
+        string? source = null,
+        string? assessed = null,
+        string? from = null,
+        string? to = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundLimitBreachesQuery(id, page, pageSize, status, group, source, assessed, from, to, tenantId)));
+
+    [EndpointSummary("Get a limit breach of a managed fund")]
+    [EndpointDescription("Returns one limit breach with everything the firm said of it, the newest first (fund-limits R32).")]
+    public static async Task<Ok<FundLimitBreachDto>> GetFundLimitBreachById(ISender sender, Guid id, Guid breachId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundLimitBreachByIdQuery(id, breachId, tenantId)));
+
+    [EndpointSummary("Record a limit breach of a managed fund")]
+    [EndpointDescription("Puts a breach on the list that the platform does not measure. TenantAdmin only (fund-limits R17).")]
+    public static async Task<Created<CreatedFundLimitBreachDto>> RecordFundLimitBreach(ISender sender, Guid id, RecordFundLimitBreachCommand command)
+    {
+        command.FundId = id;
+        var breachId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/limit-breaches/{breachId}", new CreatedFundLimitBreachDto(breachId));
+    }
+
+    [EndpointSummary("End a recorded limit breach")]
+    [EndpointDescription("Writes the last day of a breach that a person recorded. A measured breach is ended by a check only. TenantAdmin only (fund-limits R17).")]
+    public static async Task<NoContent> EndFundLimitBreach(ISender sender, Guid id, Guid breachId, EndFundLimitBreachCommand command)
+    {
+        (command.FundId, command.BreachId) = (id, breachId);
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw a recorded limit breach")]
+    [EndpointDescription("Keeps a breach that was recorded by mistake, with the reason, and counts it nowhere. TenantAdmin only (fund-limits R17).")]
+    public static async Task<NoContent> WithdrawFundLimitBreach(ISender sender, Guid id, Guid breachId, WithdrawFundLimitBreachCommand command)
+    {
+        (command.FundId, command.BreachId) = (id, breachId);
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Assess a limit breach of a managed fund")]
+    [EndpointDescription("Adds what the firm says of a breach beside every earlier assessment: Material or NotMaterial for a limit of the investment policy, RequirementNotMet or ExceptionApplies for a requirement of a PIE. TenantAdmin only (fund-limits R18).")]
+    public static async Task<Created<CreatedFundLimitBreachAssessmentDto>> AssessFundLimitBreach(
+        ISender sender, Guid id, Guid breachId, AssessFundLimitBreachCommand command)
+    {
+        (command.FundId, command.BreachId) = (id, breachId);
+        var assessmentId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/limit-breaches/{breachId}", new CreatedFundLimitBreachAssessmentDto(assessmentId));
+    }
+
+    [EndpointSummary("List the quarter ends of a managed fund that is a multi-rate PIE")]
+    [EndpointDescription("Returns a paged list of the quarter ends, the latest first, with the state of each requirement: whether it was met, and whether a failure of the quarter end before was put right. It changes nothing: whether the fund is still a PIE, the firm decides (fund-limits R20 to R23, R33).")]
+    public static async Task<Ok<PagedList<PieQuarterEndDto>>> GetFundPieRequirements(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundPieRequirementsQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("State the last day on which a managed fund is a multi-rate PIE")]
+    [EndpointDescription("Writes multiRatePieTo, today or later, or takes it away with null. After that day the fund has no more taxed income, and every write of its tax settings except the IRD number is 409 fund_tax_settings_ended. TenantAdmin only (fund-limits R24).")]
+    public static async Task<NoContent> StateFundLastPieDay(ISender sender, Guid id, StateFundLastPieDayCommand command)
     {
         command.FundId = id;
         await sender.Send(command);

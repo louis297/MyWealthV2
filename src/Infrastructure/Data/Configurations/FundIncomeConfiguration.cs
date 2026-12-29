@@ -6,7 +6,8 @@ using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
-/// <summary>Fund income §6: the tax settings of a managed fund (script 0110), with the IRD number of the fund (script 0112).</summary>
+/// <summary>Fund income §6: the tax settings of a managed fund (script 0110), with the IRD number of the fund (script 0112) and its last
+/// PIE day (script 0114).</summary>
 public class FundTaxSettingsConfiguration : IEntityTypeConfiguration<FundTaxSettings>
 {
     public void Configure(EntityTypeBuilder<FundTaxSettings> builder)
@@ -15,6 +16,8 @@ public class FundTaxSettingsConfiguration : IEntityTypeConfiguration<FundTaxSett
         builder.Property(settings => settings.PublicId).IsRequired();
         builder.Property(settings => settings.MultiRatePieFrom).HasColumnType("date").IsRequired();
         builder.Property(settings => settings.IrdNumber).HasIrdNumberColumn();
+        builder.Property(settings => settings.MultiRatePieTo).HasColumnType("date");
+        builder.Property(settings => settings.LastDayStatedByName).HasMaxLength(200);
         builder.Property(settings => settings.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(settings => settings.RowVersion).IsRowVersion();
         builder.HasIndex(settings => settings.PublicId).IsUnique();
@@ -26,6 +29,10 @@ public class FundTaxSettingsConfiguration : IEntityTypeConfiguration<FundTaxSett
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(settings => settings.StatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(settings => settings.LastDayStatedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tenant>()
             .WithMany()

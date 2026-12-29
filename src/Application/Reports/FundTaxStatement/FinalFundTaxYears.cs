@@ -1,5 +1,7 @@
 using FluentValidation.Results;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Domain.ManagedFunds;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -30,12 +32,13 @@ internal static class FinalFundTaxYears
                 .Where(quarter => quarter.TenantId == tenantId && fundIds.Contains(quarter.ManagedFundId) && quarter.TaxYear == taxYear)
                 .ToListAsync(cancellationToken))
             .ToLookup(quarter => quarter.ManagedFundId);
-        if (funds.FirstOrDefault(fund => !FundTaxYear.IsFinal(quarters[fund.Id])) is { } open)
+        var lastPieDays = await FundTaxSettingsReader.LastPieDaysAsync(db, tenantId, fundIds, cancellationToken);
+        if (funds.FirstOrDefault(fund => !FundTaxYear.IsFinal(quarters[fund.Id], lastPieDays[fund.Id])) is { } open)
         {
-            throw new ValidationException([new ValidationFailure("taxYear", Message(open.Name, taxYear))]);
+            throw new ValidationException([new ValidationFailure("taxYear", Message(open.Name, taxYear, lastPieDays[open.Id]))]);
         }
     }
 
-    public static string Message(string fundName, int taxYear) =>
-        $"The tax of {fundName} for tax year {taxYear} is not applied through 31 March {taxYear} yet.";
+    public static string Message(string fundName, int taxYear, DateOnly? multiRatePieTo = null) =>
+        $"The tax of {fundName} for tax year {taxYear} is not applied through {FundTaxYearText.LastDayOf(taxYear, multiRatePieTo)} yet.";
 }

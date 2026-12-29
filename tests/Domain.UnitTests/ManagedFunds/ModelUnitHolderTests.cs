@@ -149,6 +149,37 @@ public class ModelUnitHolderTests
         Of(null, QuarterEnd, tax).AfterTax.ShouldBe(FundReturnAfterTax.None(FundReturnTaxStatus.NotAttributed));
     }
 
+    /// <summary>Fund-limits R25: the last quarter ends on the last PIE day, inside its three months, and is applied as any other.</summary>
+    [Test]
+    public void TheLastQuarter_EndsOnTheLastPieDay()
+    {
+        var last = new DateOnly(2028, 2, 10);
+        AttributedDay[] days = [Day(2028, 2, 10, 1m)];
+        AppliedTaxQuarter[] applied = [new(last, new DateOnly(2028, 2, 14), 1m)];
+
+        var holder = ModelUnitHolder.Walk(EndOfQuarterThree, QuarterEnd, days, applied, last);
+
+        holder.Stretches.Select(stretch => (stretch.To, stretch.NetTax, stretch.AppliedDay)).ShouldBe([(last, 0.28m, applied[0].AppliedDay), (QuarterEnd, 0m, null)]);
+        (holder.Units, holder.AccruedTax).ShouldBe((0.72m, 0m));
+        ModelUnitHolder.Walk(EndOfQuarterThree, new DateOnly(2028, 2, 13), days, applied, last).ShouldSatisfyAllConditions(
+            before => before.Units.ShouldBe(1m), before => before.AccruedTax.ShouldBe(0.28m));
+    }
+
+    /// <summary>Fund-limits R25: a return waits for the attribution through the earlier of its last day and the last PIE day.</summary>
+    [Test]
+    public void AReturn_WaitsForNoIncomeAfterTheLastPieDay()
+    {
+        var last = new DateOnly(2028, 3, 29);
+        var tax = TaxHistory(last) with { MultiRatePieTo = last };
+
+        var result = Of(null, QuarterEnd, tax);
+
+        result.AfterTax.Status.ShouldBe(FundReturnTaxStatus.Ok);
+        result.AfterTax.Figure.ShouldBe(Of(null, QuarterEnd, TaxHistory()).AfterTax.Figure);
+        Of(null, QuarterEnd, tax with { AttributedThrough = last.AddDays(-1) }).AfterTax.ShouldBe(FundReturnAfterTax.None(FundReturnTaxStatus.NotAttributed));
+        Of(null, last.AddDays(-1), tax with { AttributedThrough = last.AddDays(-2) }).AfterTax.Status.ShouldBe(FundReturnTaxStatus.NotAttributed);
+    }
+
     /// <summary>R13: the first day whose income is taxed.</summary>
     [Test]
     public void TaxFrom_IsNeverBeforeThePeriod() =>

@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
 
@@ -9,6 +10,9 @@ public sealed record UnitHolderTaxSummaryRow(UnitHolderTaxSummary Summary, Manag
 {
     /// <summary>R11: what names the summary to the Customer and to Inland Revenue.</summary>
     public string Reference => CertificateReference.Of(Account.DepositReference!, Summary.TaxYear);
+
+    /// <summary>The last PIE day of the fund, when the firm states one (fund-limits R25).</summary>
+    public DateOnly? LastPieDay { get; init; }
 }
 
 /// <summary>
@@ -24,7 +28,9 @@ internal static class UnitHolderTaxSummaries
         var quarters = await FundTaxQuarterReader.Of(db, fund).AsNoTrackingWithIdentityResolution().Include(quarter => quarter.Lines)
             .Where(quarter => taxYears.Contains(quarter.TaxYear))
             .ToListAsync(cancellationToken);
-        return quarters.GroupBy(quarter => quarter.TaxYear).OrderByDescending(year => year.Key).Select(year => FundTaxYear.Of([.. year])).ToList();
+        var lastPieDay = (await FundTaxSettingsReader.LastPieDaysAsync(db, fund.TenantId, [fund.Id], cancellationToken))[fund.Id];
+        return quarters.GroupBy(quarter => quarter.TaxYear).OrderByDescending(year => year.Key)
+            .Select(year => FundTaxYear.Of([.. year], lastPieDay)).ToList();
     }
 
     /// <summary>R9: the summaries of Accounts of one Tenant in every fund, of one tax year or of all: the latest year first, then by the
@@ -42,9 +48,11 @@ internal static class UnitHolderTaxSummaries
                 .Where(quarter => quarter.TenantId == tenantId && fundIds.Contains(quarter.ManagedFundId))
                 .ToListAsync(cancellationToken))
             .ToLookup(quarter => (quarter.ManagedFundId, quarter.TaxYear));
+        var lastPieDays = await FundTaxSettingsReader.LastPieDaysAsync(db, tenantId, fundIds, cancellationToken);
         var summaries = lines
             .GroupBy(line => (line.FundTaxQuarter.ManagedFundId, line.FundTaxQuarter.TaxYear, line.AccountId))
-            .Select(group => UnitHolderTaxSummary.From([.. group], FundTaxYear.IsFinal(quarters[(group.Key.ManagedFundId, group.Key.TaxYear)])))
+            .Select(group => UnitHolderTaxSummary.From(
+                [.. group], FundTaxYear.IsFinal(quarters[(group.Key.ManagedFundId, group.Key.TaxYear)], lastPieDays[group.Key.ManagedFundId])))
             .ToList();
         return (await RowsAsync(db, tenantId, summaries, cancellationToken))
             .OrderByDescending(row => row.Summary.TaxYear)
@@ -71,10 +79,14 @@ internal static class UnitHolderTaxSummaries
                 orderby customer.Name, account.Name, account.Id
                 select new { account, customer })
             .ToListAsync(cancellationToken);
+        var lastPieDays = await FundTaxSettingsReader.LastPieDaysAsync(db, tenantId, fundIds, cancellationToken);
         var ofAccount = summaries.ToLookup(summary => summary.AccountId);
         return accounts
             .SelectMany(row => ofAccount[row.account.Id].Select(summary => new UnitHolderTaxSummaryRow(
-                summary, funds[summary.ManagedFundId].fund, funds[summary.ManagedFundId].Symbol, row.account, row.customer)))
+                summary, funds[summary.ManagedFundId].fund, funds[summary.ManagedFundId].Symbol, row.account, row.customer)
+            {
+                LastPieDay = lastPieDays[summary.ManagedFundId]
+            }))
             .ToList();
     }
 

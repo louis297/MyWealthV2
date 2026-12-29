@@ -60,7 +60,8 @@ public class GetValuationRunsTests : TestBase
             "daysValued", "daysIncomplete", "fundsProcessed", "fundsFailed", "fundsWaiting", "fundDaysValued", "fundDaysIncomplete",
             "accountsWaiting", "unitPricesPublished", "unitPricesHeld", "instructionsDealt", "instructionsRejected",
             "fundChargePayments", "pricingErrorsApplied", "fundIncomeDays", "fundIncomeDaysIncomplete", "fundsIncomeWaiting",
-            "fundAttributionDays", "fundTaxQuartersWorkedOut", "fundTaxQuartersHeld", "fundTaxLinesApplied"
+            "fundAttributionDays", "fundTaxQuartersWorkedOut", "fundTaxQuartersHeld", "fundTaxLinesApplied",
+            "fundLimitChecks", "fundLimitBreachesOpened", "fundLimitBreachesEnded"
         ]);
         item.GetProperty("ranBy").GetProperty("id").GetGuid().ShouldBe(world.Adviser.PublicId);
         item.GetProperty("ranBy").GetProperty("name").GetString().ShouldBe(world.Adviser.Name);

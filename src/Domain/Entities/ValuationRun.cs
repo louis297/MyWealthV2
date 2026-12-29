@@ -92,6 +92,15 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-tax R26: the unit holder tax lines that the run applied.</summary>
     public int FundTaxLinesApplied { get; private set; }
 
+    /// <summary>Fund-limits R13: the fund limit checks that the run stored.</summary>
+    public int FundLimitChecks { get; private set; }
+
+    /// <summary>Fund-limits R13: the limit breaches that those checks opened.</summary>
+    public int FundLimitBreachesOpened { get; private set; }
+
+    /// <summary>Fund-limits R13: the limit breaches that those checks ended.</summary>
+    public int FundLimitBreachesEnded { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,
@@ -145,7 +154,8 @@ public class ValuationRun : BaseAuditableEntity
             || counts.FundIncomeDays < 0 || counts.FundIncomeDaysIncomplete < 0 || counts.FundIncomeDaysIncomplete > counts.FundIncomeDays
             || counts.FundsIncomeWaiting < 0
             || counts.FundAttributionDays < 0 || counts.FundTaxQuartersWorkedOut < 0 || counts.FundTaxQuartersHeld < 0
-            || counts.FundTaxQuartersHeld > counts.FundTaxQuartersWorkedOut || counts.FundTaxLinesApplied < 0)
+            || counts.FundTaxQuartersHeld > counts.FundTaxQuartersWorkedOut || counts.FundTaxLinesApplied < 0
+            || counts.FundLimitChecks < 0 || counts.FundLimitBreachesOpened < 0 || counts.FundLimitBreachesEnded < 0)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -173,6 +183,9 @@ public class ValuationRun : BaseAuditableEntity
         FundTaxQuartersWorkedOut = counts.FundTaxQuartersWorkedOut;
         FundTaxQuartersHeld = counts.FundTaxQuartersHeld;
         FundTaxLinesApplied = counts.FundTaxLinesApplied;
+        FundLimitChecks = counts.FundLimitChecks;
+        FundLimitBreachesOpened = counts.FundLimitBreachesOpened;
+        FundLimitBreachesEnded = counts.FundLimitBreachesEnded;
         CompletedAt = completedAt;
     }
 }

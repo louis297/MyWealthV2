@@ -45,12 +45,15 @@ public static class FundTaxRules
         return new FundTaxPeriod(Domain.Tax.TaxYear.OfDay(day), quarter, first, first.AddMonths(3).AddDays(-1));
     }
 
-    /// <summary>R13: the quarter of <paramref name="day"/> for a fund that is a multi-rate PIE from
-    /// <paramref name="multiRatePieFrom"/>.</summary>
-    public static FundTaxPeriod QuarterOf(DateOnly day, DateOnly multiRatePieFrom)
+    /// <summary>R13, and fund-limits R25: the quarter of <paramref name="day"/> for a fund that is a multi-rate PIE from
+    /// <paramref name="multiRatePieFrom"/>, and through <paramref name="multiRatePieTo"/> when the firm states a last PIE day.</summary>
+    public static FundTaxPeriod QuarterOf(DateOnly day, DateOnly multiRatePieFrom, DateOnly? multiRatePieTo = null)
     {
         var quarter = QuarterOf(day);
-        return multiRatePieFrom > quarter.From ? quarter with { From = multiRatePieFrom } : quarter;
+        return quarter with
+        {
+            From = multiRatePieFrom > quarter.From ? multiRatePieFrom : quarter.From, To = multiRatePieTo < quarter.To ? multiRatePieTo.Value : quarter.To
+        };
     }
 
     /// <summary>R11: the part of <paramref name="figure"/> that <paramref name="units"/> have, out of
@@ -134,7 +137,8 @@ public static class FundTaxRules
     /// holders.</summary>
     public static DateOnly AdjustmentDueOn(DateOnly to) => EndOfMonthAfter(to, 2);
 
-    private static DateOnly EndOfMonthAfter(DateOnly to, int months) => to.AddDays(1).AddMonths(months).AddDays(-1);
+    /// <summary>The last quarter of a fund that stops being a PIE can end inside a month (fund-limits R25).</summary>
+    private static DateOnly EndOfMonthAfter(DateOnly to, int months) => new DateOnly(to.Year, to.Month, 1).AddMonths(months + 1).AddDays(-1);
 
     /// <summary>R8: the last day for the IRD number of who became a unit holder on <paramref name="becameHolderOn"/>.</summary>
     public static DateOnly IrdNumberDueBy(DateOnly becameHolderOn) => becameHolderOn.AddDays(DaysForTheIrdNumber);

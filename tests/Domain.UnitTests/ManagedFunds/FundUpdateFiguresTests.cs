@@ -143,6 +143,22 @@ public class FundUpdateFiguresTests
         FundUpdateFigures.Of(Example() with { Returns = new FundReturnInputs(Prices(), TaxHistory() with { MultiRatePieFrom = FirstPriceDay }) })
             .Notes.ShouldNotContain(TaxFrom);
 
+    /// <summary>Fund-limits R25: a document of a quarter end after the last PIE day says so.</summary>
+    [TestCase(-1, true)]
+    [TestCase(0, false)]
+    [TestCase(1, false)]
+    public void AFundThatIsNoPieAtTheQuarterEnd_HasANote(int days, bool noted)
+    {
+        var last = QuarterEnd.AddDays(days);
+
+        var figures = FundUpdateFigures.Of(Example() with { Returns = new FundReturnInputs(WeeklyPrices(), TaxHistory() with { MultiRatePieTo = last }) });
+
+        (figures.MultiRatePieTo, figures.AfterTaxStatus).ShouldBe((last, FundReturnTaxStatus.Ok));
+        figures.Notes.Contains(TaxTo).ShouldBe(noted);
+        figures.Notes.Take(3).ShouldBe([ReturnsFromUnitPrices, NoMarketIndex, TaxFrom]);
+        FundUpdateFigures.Of(Example()).MultiRatePieTo.ShouldBeNull();
+    }
+
     /// <summary>R27: the firm's own category stands beside the one worked out, and its note takes the place of the others.</summary>
     [Test]
     public void AStatedCategory_HasItsOwnNote()

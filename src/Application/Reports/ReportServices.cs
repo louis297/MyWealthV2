@@ -17,6 +17,7 @@ using MyWealthV2.Application.Reports.FundsUnderManagement;
 using MyWealthV2.Application.Reports.FundTaxReturn;
 using MyWealthV2.Application.Reports.FundTaxStatement;
 using MyWealthV2.Application.Reports.FundUpdate;
+using MyWealthV2.Application.Reports.LimitBreach;
 using MyWealthV2.Application.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
 
@@ -71,6 +72,9 @@ public static class ReportServices
         services.AddScoped<IReportRequests, FundUpdateReportRequests>();
         services.AddScoped<IReportGenerator, FundUpdateReportGenerator>();
         services.AddScoped<FundUpdateSourceReader>();
+        services.AddScoped<IReportRequests, LimitBreachReportRequests>();
+        services.AddScoped<IReportGenerator, LimitBreachReportGenerator>();
+        services.AddScoped<LimitBreachSourceReader>();
 
         services.AddScoped<IReportRequests, FundTaxStatementReportRequests>();
         services.AddScoped<IReportGenerator, FundTaxStatementReportGenerator>();

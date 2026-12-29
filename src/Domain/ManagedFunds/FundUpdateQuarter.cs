@@ -35,7 +35,7 @@ public static class FundUpdateQuarter
 
     /// <summary>R16: what <paramref name="quarterEnd"/> waits for; <c>null</c> when it is ready.</summary>
     public static FundUpdateNotReady? Readiness(
-        DateOnly? firstPriceDay, DateOnly? dealtThrough, DateOnly? multiRatePieFrom, DateOnly? attributedThrough, DateOnly quarterEnd)
+        DateOnly? firstPriceDay, DateOnly? dealtThrough, DateOnly? multiRatePieFrom, DateOnly? attributedThrough, DateOnly quarterEnd, DateOnly? multiRatePieTo = null)
     {
         if (firstPriceDay is null)
         {
@@ -47,6 +47,8 @@ public static class FundUpdateQuarter
             return FundUpdateNotReady.NotDealt;
         }
 
-        return multiRatePieFrom <= quarterEnd && !(attributedThrough >= quarterEnd) ? FundUpdateNotReady.NotAttributed : null;
+        // Fund-limits R25: a day after the last PIE day has no income to wait for.
+        var lastDayOfIncome = multiRatePieTo < quarterEnd ? multiRatePieTo : quarterEnd;
+        return multiRatePieFrom <= quarterEnd && !(attributedThrough >= lastDayOfIncome) ? FundUpdateNotReady.NotAttributed : null;
     }
 }

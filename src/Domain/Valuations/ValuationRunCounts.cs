@@ -22,6 +22,9 @@ namespace MyWealthV2.Domain.Valuations;
 /// <param name="FundTaxQuartersWorkedOut">The fund tax quarters that it worked out (fund-tax R26).</param>
 /// <param name="FundTaxQuartersHeld">Of those, the ones that it stored as held (fund-tax R18).</param>
 /// <param name="FundTaxLinesApplied">The unit holder tax lines that it applied (fund-tax R26).</param>
+/// <param name="FundLimitChecks">The fund limit checks that it stored (fund-limits R13).</param>
+/// <param name="FundLimitBreachesOpened">The limit breaches that those checks opened (fund-limits R13).</param>
+/// <param name="FundLimitBreachesEnded">The limit breaches that those checks ended (fund-limits R13).</param>
 public sealed record ValuationRunCounts(
     int AccountsProcessed,
     int AccountsFailed,
@@ -45,4 +48,7 @@ public sealed record ValuationRunCounts(
     int FundAttributionDays = 0,
     int FundTaxQuartersWorkedOut = 0,
     int FundTaxQuartersHeld = 0,
-    int FundTaxLinesApplied = 0);
+    int FundTaxLinesApplied = 0,
+    int FundLimitChecks = 0,
+    int FundLimitBreachesOpened = 0,
+    int FundLimitBreachesEnded = 0);

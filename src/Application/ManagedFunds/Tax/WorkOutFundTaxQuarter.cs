@@ -14,7 +14,8 @@ namespace MyWealthV2.Application.ManagedFunds.Tax;
 internal sealed class WorkOutFundTaxQuarter(IApplicationDbContext db, TimeProvider time)
 {
     /// <summary>R13, R14: stores the next quarter in one database transaction under the lock on the fund row, and returns its status; none
-    /// when the one before it is not applied, a day of it is not attributed, or the fund has no unit.</summary>
+    /// when the one before it is not applied, a day of it is not attributed, the fund has no unit, or its last PIE day is before
+    /// it.</summary>
     public async Task<FundTaxQuarterStatus?> WorkOutAsync(
         ManagedFund fund, FundTaxSettings settings, int runId, CancellationToken cancellationToken)
     {
@@ -35,7 +36,14 @@ internal sealed class WorkOutFundTaxQuarter(IApplicationDbContext db, TimeProvid
                 return;
             }
 
-            var period = FundTaxRules.QuarterOf(before?.To.AddDays(1) ?? settings.MultiRatePieFrom, settings.MultiRatePieFrom);
+            // Fund-limits R25: no quarter follows the one of the last PIE day.
+            var first = before?.To.AddDays(1) ?? settings.MultiRatePieFrom;
+            if (!settings.IsTaxedOn(first))
+            {
+                return;
+            }
+
+            var period = FundTaxRules.QuarterOf(first, settings.MultiRatePieFrom, settings.MultiRatePieTo);
             if (locked.AttributedThrough is not { } through || through < period.To)
             {
                 return;

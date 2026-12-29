@@ -23,9 +23,10 @@ public sealed record DecidedPricingError(
 }
 
 /// <summary>The tax of a fund that is a multi-rate PIE, as the return after tax reads it (R13): from which day, through which day its
-/// income is attributed, each attribution and each applied quarter.</summary>
+/// income is attributed, each attribution, each applied quarter and the last PIE day, when the firm states one (fund-limits R25).</summary>
 public sealed record FundTaxHistory(
-    DateOnly MultiRatePieFrom, DateOnly? AttributedThrough, IReadOnlyList<AttributedDay> Days, IReadOnlyList<AppliedTaxQuarter> AppliedQuarters);
+    DateOnly MultiRatePieFrom, DateOnly? AttributedThrough, IReadOnlyList<AttributedDay> Days, IReadOnlyList<AppliedTaxQuarter> AppliedQuarters,
+    DateOnly? MultiRatePieTo = null);
 
 /// <summary>R13: whether the return after tax has a figure.</summary>
 public enum FundReturnTaxStatus
@@ -120,13 +121,14 @@ public sealed record FundReturn(
             return FundReturnAfterTax.None(FundReturnTaxStatus.NoTaxSettings);
         }
 
-        // A period that ends before the first day of income waits for none.
-        if (tax.MultiRatePieFrom <= to && !(tax.AttributedThrough >= to))
+        // A period that ends before the first day of income waits for none, and no day after the last PIE day has any (fund-limits R25).
+        var lastDayOfIncome = tax.MultiRatePieTo < to ? tax.MultiRatePieTo : to;
+        if (tax.MultiRatePieFrom <= to && !(tax.AttributedThrough >= lastDayOfIncome))
         {
             return FundReturnAfterTax.None(FundReturnTaxStatus.NotAttributed);
         }
 
-        var holder = ModelUnitHolder.Walk(openingDay, to, tax.Days, tax.AppliedQuarters);
+        var holder = ModelUnitHolder.Walk(openingDay, to, tax.Days, tax.AppliedQuarters, tax.MultiRatePieTo);
         appliedDays = [.. holder.Stretches.Where(stretch => stretch.AppliedDay is not null).Select(stretch => stretch.AppliedDay!.Value)];
         var value = ModelUnitHolder.Round((holder.Units * closing.Price) - holder.AccruedTax);
         var firstDay = openingDay.AddDays(1);

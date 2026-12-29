@@ -11,9 +11,9 @@ namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
 public class FundTargetInvestmentMixRouteTests : TestBase
 {
     private const string ExampleRows =
-        """[{"category":"CashAndCashEquivalents","percent":10},{"category":"InternationalFixedInterest","percent":5},{"category":"AustralasianEquities","percent":45},{"category":"InternationalEquities","percent":30},{"category":"ListedProperty","percent":10}]""";
+        """[{"category":"CashAndCashEquivalents","percent":10,"min":null,"max":null},{"category":"InternationalFixedInterest","percent":5,"min":null,"max":null},{"category":"AustralasianEquities","percent":45,"min":null,"max":null},{"category":"InternationalEquities","percent":30,"min":null,"max":null},{"category":"ListedProperty","percent":10,"min":null,"max":null}]""";
 
-    private const string AllCash = """[{"category":"CashAndCashEquivalents","percent":100}]""";
+    private const string AllCash = """[{"category":"CashAndCashEquivalents","percent":100,"min":null,"max":null}]""";
 
     private static DateOnly Today => FundChargeHttp.Today;
 
@@ -37,6 +37,58 @@ public class FundTargetInvestmentMixRouteTests : TestBase
 
         (await FundHttp.GetAsync(world.Admin, world.FundId)).GetProperty("targetInvestmentMix").GetRawText().ShouldBe(ExampleRows);
         (await ReadAsync(world.Admin, FundHttp.Path)).GetProperty("items")[0].GetProperty("targetInvestmentMix").GetRawText().ShouldBe(ExampleRows);
+    }
+
+    private static object Row(string category, decimal? percent, decimal? min = null, decimal? max = null) => new { category, percent, min, max };
+
+    /// <summary>Fund-limits R5: a range is written with its row, read with it and on the fund, and replaced with it while it is pending.</summary>
+    [Test]
+    public async Task ARange_IsWrittenAndReadWithItsRow()
+    {
+        const string ranges = """[{"category":"CashAndCashEquivalents","percent":100,"min":90,"max":100},{"category":"Other","percent":0,"min":0,"max":2}]""";
+        var world = await FundWorld.CreateAsync();
+        object[] rows = [Row("Other", 0m, 0m, 2m), Row("CashAndCashEquivalents", 100m, 90m, 100m)];
+
+        var first = await AddMixAsync(world.Admin, world.FundId, MixBody(new { rows }));
+        var pending = await AddMixAsync(world.Admin, world.FundId, MixBody(new { effectiveFrom = Today.AddDays(1) }));
+
+        (await ReadAsync(world.Officer, MixesPath(world.FundId, first))).GetProperty("rows").GetRawText().ShouldBe(ranges);
+        (await FundHttp.GetAsync(world.Admin, world.FundId)).GetProperty("targetInvestmentMix").GetRawText().ShouldBe(ranges);
+        var rowVersion = await RowVersionAsync(world, pending);
+        (await PutAsync(world.Admin, world.FundId, pending, MixBody(new { effectiveFrom = Today.AddDays(1), rowVersion, rows }))).StatusCode
+            .ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(world.Admin, MixesPath(world.FundId, pending))).GetProperty("rows").GetRawText().ShouldBe(ranges);
+
+        // The range of a day that has come never moves.
+        var inEffect = MixBody(new { effectiveFrom = Today.AddDays(5), rowVersion = await RowVersionAsync(world, first), rows });
+        FundHttp.Text(await FundHttp.JsonAsync(await PutAsync(world.Admin, world.FundId, first, inEffect), HttpStatusCode.Conflict), "code")
+            .ShouldBe("target_investment_mix_in_effect");
+    }
+
+    /// <summary>Fund-limits R5: on a create and on a change.</summary>
+    [Test]
+    public async Task ARowThatHasNoWholeRange_IsRefused()
+    {
+        const string message =
+            "A range needs both Min and Max, each a whole percentage from 0 to 100, with Min not above Percent and Percent not above Max. Only a row with a range may have a Percent of 0.";
+        var world = await FundWorld.CreateAsync();
+        await AddMixAsync(world.Admin, world.FundId);
+        var effectiveFrom = Today.AddDays(1);
+        var pending = await AddMixAsync(world.Admin, world.FundId, MixBody(new { effectiveFrom }));
+        var rowVersion = await RowVersionAsync(world, pending);
+
+        foreach (var row in new[] { Row("Other", 100m, 90m), Row("Other", 100m, null, 100m), Row("Other", 100m, 90m, 99m), Row("Other", 100m, 89.5m, 100m) })
+        {
+            await FundHttp.ShouldRefuseAsync(
+                await PostMixAsync(world.Admin, world.FundId, MixBody(new { effectiveFrom = Today.AddDays(2), rows = new[] { row } })), "Rows", message);
+            await FundHttp.ShouldRefuseAsync(
+                await PutAsync(world.Admin, world.FundId, pending, MixBody(new { effectiveFrom, rowVersion, rows = new[] { row } })), "Rows", message);
+        }
+
+        // A percentage that is missing is no percentage of 0.
+        await FundHttp.ShouldRefuseAsync(
+            await PostMixAsync(world.Admin, world.FundId, MixBody(new { effectiveFrom = Today.AddDays(2), rows = new[] { Row("CashAndCashEquivalents", 100m), Row("Other", null, 0m, 2m) } })),
+            "Rows", message);
     }
 
     /// <summary>R8: a pending row is replaced and deleted. The fund keeps the mix of today.</summary>

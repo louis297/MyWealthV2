@@ -306,7 +306,7 @@ public static class FundUpdateReport
             blocks.Add(new FundUpdateSubheading("Target investment mix"));
             blocks.Add(_figures.TargetMix is { } target
                 ? new FundUpdateTable(
-                    null, [.. target.Rows.Select(row => (IReadOnlyList<string>)[TypeWords((FundAssetType)row.Category), Percent(row.Percent)])], LabelAndFigure)
+                    null, [.. target.Rows.Where(row => row.Percent > 0).Select(row => (IReadOnlyList<string>)[TypeWords((FundAssetType)row.Category), Percent(row.Percent)])], LabelAndFigure)
                 : new FundUpdateText(NotStated));
             var top = _figures.TopAssets;
             blocks.Add(new FundUpdateSubheading("Top 10 investments"));
@@ -380,6 +380,8 @@ public static class FundUpdateReport
                     return $"No market index return is shown. The system that made this document holds no market index for {_fund}.";
                 case FundUpdateNote.TaxFrom:
                     return $"{_firm} states that {_fund} is a multi-rate portfolio investment entity (PIE) from {Day(_figures.MultiRatePieFrom!.Value)}. Returns after tax count no tax before that day.";
+                case FundUpdateNote.TaxTo:
+                    return $"{_firm} states that {_fund} is not a portfolio investment entity after {Day(_figures.MultiRatePieTo!.Value)}. Returns after tax count no tax after that day.";
                 case FundUpdateNote.NoTax:
                     return $"{_firm} has not stated that {_fund} is a portfolio investment entity. No return after tax is worked out.";
                 case FundUpdateNote.TaxIncomplete:

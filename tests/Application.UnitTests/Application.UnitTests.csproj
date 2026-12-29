@@ -38,6 +38,7 @@
         <Compile Include="..\Domain.UnitTests\ManagedFunds\FundTaxFixtures.cs" Link="Reports\FundTaxFixtures.cs" />
         <Compile Include="..\Domain.UnitTests\ManagedFunds\FundAssetFixtures.cs" Link="Reports\FundAssetFixtures.cs" />
         <Compile Include="..\Domain.UnitTests\ManagedFunds\FundUpdateFixtures.cs" Link="Reports\FundUpdateFixtures.cs" />
+        <Compile Include="..\Domain.UnitTests\ManagedFunds\FundLimitFixtures.cs" Link="Reports\FundLimitFixtures.cs" />
         <Compile Include="..\Domain.UnitTests\Performance\CustomerExample.cs" Link="Reports\CustomerExample.cs" />
     </ItemGroup>
 

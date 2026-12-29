@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Limits;
 using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.ManagedFunds.Updates;
@@ -38,6 +39,8 @@ internal static class ManagedFundReader
     {
         var accounts = await AccountsAsync(db, [fund.Id], cancellationToken);
         var units = await UnitPriceReader.UnitsAsync(db, [fund], cancellationToken);
+        var pieDays = (await FundTaxSettingsReader.PieDaysAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id);
+        var breaches = (await FundLimitReader.CountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id);
         var bankAccounts = await db.ClientMoneyAccounts.AsNoTracking()
             .Where(row => row.ManagedFundId == fund.Id)
             .OrderBy(row => row.Currency).ThenByDescending(row => row.IsActive).ThenByDescending(row => row.Id)
@@ -61,12 +64,17 @@ internal static class ManagedFundReader
             Unit = units.GetValueOrDefault(fund.Id),
             ManagementFee = (await FeesAsync(db, [fund.Id], today, cancellationToken)).GetValueOrDefault(fund.Id),
             OpenFundChargePayments = (await FundChargePaymentReader.OpenCountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id),
-            MultiRatePieFrom = await FundTaxSettingsReader.PieDayAsync(db, fund.Id, cancellationToken),
+            MultiRatePieFrom = pieDays?.From,
+            MultiRatePieTo = pieDays?.To,
             IncomeThrough = fund.IncomeThrough,
             AttributedThrough = fund.AttributedThrough,
             OpenFundTaxQuarters = (await FundTaxQuarterReader.OpenCountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id),
             TargetInvestmentMix = (await FundTargetInvestmentMixReader.OfFundsAsync(db, [fund.Id], today, cancellationToken)).GetValueOrDefault(fund.Id),
             LatestFundUpdate = (await FundUpdateReleaseReader.LatestAsync(db, [fund.Id], cancellationToken)).TryGetValue(fund.Id, out var released) ? released : null,
+            LimitsCheckedThrough = fund.LimitsCheckedThrough,
+            OpenLimitBreaches = breaches.Open,
+            UnassessedLimitBreaches = breaches.Unassessed,
+            PieRequirements = await PieQuarterEndReader.LatestAsync(db, fund, cancellationToken),
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
@@ -84,8 +92,8 @@ internal static class ManagedFundReader
 
     public static ManagedFundDto Item(
         ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit, ManagedFundFeeDto? fee,
-        int openFundChargePayments, DateOnly? multiRatePieFrom, int openFundTaxQuarters,
-        IReadOnlyList<TargetInvestmentMixRowDto>? targetInvestmentMix, DateOnly? latestFundUpdate) => new()
+        int openFundChargePayments, FundPieDays? pieDays, int openFundTaxQuarters,
+        IReadOnlyList<TargetInvestmentMixRowDto>? targetInvestmentMix, DateOnly? latestFundUpdate, FundLimitBreachCounts breaches) => new()
     {
         Id = fund.PublicId,
         TenantId = tenantPublicId,
@@ -100,12 +108,16 @@ internal static class ManagedFundReader
         Unit = unit,
         ManagementFee = fee,
         OpenFundChargePayments = openFundChargePayments,
-        MultiRatePieFrom = multiRatePieFrom,
+        MultiRatePieFrom = pieDays?.From,
+        MultiRatePieTo = pieDays?.To,
         IncomeThrough = fund.IncomeThrough,
         AttributedThrough = fund.AttributedThrough,
         OpenFundTaxQuarters = openFundTaxQuarters,
         TargetInvestmentMix = targetInvestmentMix,
         LatestFundUpdate = latestFundUpdate,
+        LimitsCheckedThrough = fund.LimitsCheckedThrough,
+        OpenLimitBreaches = breaches.Open,
+        UnassessedLimitBreaches = breaches.Unassessed,
         Accounts = [.. accounts],
         RowVersion = Convert.ToBase64String(fund.RowVersion ?? [])
     };

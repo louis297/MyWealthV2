@@ -185,7 +185,10 @@ internal static class ValuationRunReader
                 run.FundAttributionDays,
                 run.FundTaxQuartersWorkedOut,
                 run.FundTaxQuartersHeld,
-                run.FundTaxLinesApplied))
+                run.FundTaxLinesApplied,
+                run.FundLimitChecks,
+                run.FundLimitBreachesOpened,
+                run.FundLimitBreachesEnded))
             .ToList();
     }
 }

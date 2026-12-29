@@ -25,7 +25,7 @@ public class FundIncomeSchemaTests
             .ShouldContain(Script);
     }
 
-    /// <summary>§6: every FK is RESTRICT.</summary>
+    /// <summary>§6: every FK is RESTRICT, the one of the last PIE day too (fund-limits §6).</summary>
     [Test]
     public async Task TheForeignKeys_AreRestrict()
     {
@@ -50,6 +50,7 @@ public class FundIncomeSchemaTests
             "FK_FundIncomes_ValuationRuns_TenantId_ValuationRunId",
             "FK_FundTaxSettings_ManagedFunds_TenantId_ManagedFundId",
             "FK_FundTaxSettings_Tenants_TenantId",
+            "FK_FundTaxSettings_Users_TenantId_LastDayStatedByUserId",
             "FK_FundTaxSettings_Users_TenantId_StatedByUserId"
         }));
     }

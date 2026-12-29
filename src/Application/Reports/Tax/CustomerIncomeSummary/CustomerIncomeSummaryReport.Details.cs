@@ -1,3 +1,4 @@
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Tax;
 using MyWealthV2.Domain.Valuations;
@@ -209,7 +210,7 @@ public static partial class CustomerIncomeSummaryReport
         /// <summary>Fund-tax-statements R43: a line for each fund whose tax year is not final. The report stays complete.</summary>
         private IEnumerable<string> FundsNotFinal() =>
             read.ManagedFundTax.Where(row => !row.Summary.Final).DistinctBy(row => row.Fund.Id).Select(row =>
-                $"{row.Fund.Name}: The tax of this fund is not applied through 31 March {TaxYear} yet. Section 8 shows the quarters applied so far.");
+                $"{row.Fund.Name}: The tax of this fund is not applied through {FundTaxYearText.LastDayOf(TaxYear, row.LastPieDay)} yet. Section 8 shows the quarters applied so far.");
 
         private string NoticeSentence(IncomeNoticeLine line) => line.Notice switch
         {

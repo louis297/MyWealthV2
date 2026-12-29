@@ -317,9 +317,10 @@ internal static class FundTaxDb
                     WHERE unit.[ManagedFundId] = {fund.Id} AND price.[AsOfDate] = {from};
                 UPDATE [FundIncomes] SET [IncomeDate] = {to} WHERE [ManagedFundId] = {fund.Id} AND [IncomeDate] = {from};
                 UPDATE [FundAttributions] SET [AttributionDate] = {to} WHERE [ManagedFundId] = {fund.Id} AND [AttributionDate] = {from};
+                UPDATE [FundLimitChecks] SET [CheckDate] = {to} WHERE [ManagedFundId] = {fund.Id} AND [CheckDate] = {from};
                 UPDATE [Accounts] SET [ValuedThrough] = {to} WHERE [TenantId] = {fund.TenantId} AND [ValuedThrough] = {from};
-                UPDATE [ManagedFunds] SET [ValuedThrough] = {to}, [PricedThrough] = {to}, [IncomeThrough] = {to}, [AttributedThrough] = {to}
-                    WHERE [Id] = {fund.Id};
+                UPDATE [ManagedFunds] SET [ValuedThrough] = {to}, [PricedThrough] = {to}, [IncomeThrough] = {to}, [AttributedThrough] = {to},
+                    [LimitsCheckedThrough] = {to} WHERE [Id] = {fund.Id};
                 """);
         });
 
