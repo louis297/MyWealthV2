@@ -195,6 +195,18 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundUpdateRelease> FundUpdateReleases =>
         Set<MyWealthV2.Domain.ManagedFunds.FundUpdateRelease>();
 
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitCheck> FundLimitChecks =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundLimitCheck>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitCheckLine> FundLimitCheckLines =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundLimitCheckLine>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitBreach> FundLimitBreaches =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundLimitBreach>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitBreachAssessment> FundLimitBreachAssessments =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundLimitBreachAssessment>();
+
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes => Set<MyWealthV2.Domain.ManagedFunds.FundIncome>();
 
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines =>

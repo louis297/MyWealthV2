@@ -65,12 +65,16 @@ public static class DemoCatalog
     /// <summary>Fund-update R31: the twentieth catalog report.</summary>
     public const string FundUpdateReportCode = "fund-update";
 
+    /// <summary>Fund-limits R26: the twenty-first catalog report.</summary>
+    public const string LimitBreachReportCode = "limit-breach-report";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
             CustomerPerformanceReportCode, CustomerStatementReportCode, CustomerTradeConfirmationReportCode, FundsUnderManagementReportCode,
             FeeIncomeReportCode, CustodianReconciliationReportCode, DueDiligenceRegisterReportCode,
             CustomerAdviceDocumentReportCode, CustomerUnitConfirmationReportCode, CustomerPricingErrorNoticeReportCode, PricingErrorReportCode,
-            CustomerFundTaxStatementReportCode, CustomerFundExitNoticeReportCode, FundTaxReturnReportCode, FundUpdateReportCode];
+            CustomerFundTaxStatementReportCode, CustomerFundExitNoticeReportCode, FundTaxReturnReportCode, FundUpdateReportCode,
+            LimitBreachReportCode];
 
     /// <summary>Customer-statement R37: the firm details of the demo tenant. No name, so the Tenant's name is printed.</summary>
     public static FirmDetails FirmDetails { get; } = FirmDetails.Create(

@@ -35,6 +35,18 @@ public class FundTaxSettings : BaseAuditableEntity
 
     public DateTimeOffset StatedAt { get; private set; }
 
+    /// <summary>Fund-limits R24: the last PIE day, through which the firm states that the fund is a multi-rate PIE and not after it;
+    /// <c>null</c> while it states none.</summary>
+    public DateOnly? MultiRatePieTo { get; private set; }
+
+    /// <summary>With the two below, set with the last PIE day.</summary>
+    public int? LastDayStatedByUserId { get; private set; }
+
+    /// <summary>The name as it was then.</summary>
+    public string? LastDayStatedByName { get; private set; }
+
+    public DateTimeOffset? LastDayStatedAt { get; private set; }
+
     /// <summary>Fund-tax-statements R7: the number Inland Revenue gave the fund, when a person stored it. It is no part of the
     /// statement.</summary>
     public IrdNumber? IrdNumber { get; private set; }

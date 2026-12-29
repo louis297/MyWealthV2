@@ -147,6 +147,11 @@ public class FundTargetInvestmentMixRow : BaseEntity
 
     public int Percent { get; private set; }
 
+    /// <summary>Fund-limits R5: with <see cref="Max"/>, the range that makes the row a limit; both <c>null</c> on a row with none.</summary>
+    public int? Min { get; private set; }
+
+    public int? Max { get; private set; }
+
     internal static FundTargetInvestmentMixRow Of(int tenantId, AssetCategory category) => new() { TenantId = tenantId, Category = category };
 
     internal void Set(int percent) => Percent = percent;

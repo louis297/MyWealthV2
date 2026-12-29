@@ -137,6 +137,14 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundUpdateRelease> FundUpdateReleases { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitCheck> FundLimitChecks { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitCheckLine> FundLimitCheckLines { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitBreach> FundLimitBreaches { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundLimitBreachAssessment> FundLimitBreachAssessments { get; }
+
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes { get; }
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines { get; }

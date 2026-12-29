@@ -92,6 +92,15 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-tax R26: the unit holder tax lines that the run applied.</summary>
     public int FundTaxLinesApplied { get; private set; }
 
+    /// <summary>Fund-limits R13: the fund limit checks that the run stored.</summary>
+    public int FundLimitChecks { get; private set; }
+
+    /// <summary>Fund-limits R13: the limit breaches that those checks opened.</summary>
+    public int FundLimitBreachesOpened { get; private set; }
+
+    /// <summary>Fund-limits R13: the limit breaches that those checks ended.</summary>
+    public int FundLimitBreachesEnded { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,
