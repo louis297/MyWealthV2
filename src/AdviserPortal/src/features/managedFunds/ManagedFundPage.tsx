@@ -116,7 +116,8 @@ export function ManagedFundPage() {
       <PageTabs label="Fund pages" tabs={[
           { to: base, label: "Overview", end: true },
           { to: `${base}/valuations`, label: "Valuation" },
-          { to: `${base}/unit-prices`, label: "Unit prices" },
+          // adviser-portal-fund-pricing-errors PE1.
+          { to: `${base}/unit-prices`, label: "Unit prices", also: [`${base}/pricing-errors`, `${base}/price-checks`] },
           { to: `${base}/register`, label: "Register" },
           { to: `${base}/dealing`, label: "Dealing" },
           { to: `${base}/charges`, label: "Charges" },

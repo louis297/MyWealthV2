@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel, type ControlWidth } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Link, NavLink } from "react-router";
+import { Link, matchPath, useLocation } from "react-router";
 import { cn } from "cn";
 
 /**
@@ -55,23 +55,24 @@ export type PageTab = {
  * links under the header of a page, each a route. The caller passes only the tabs this reader sees (PS6).
  */
 export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
+  const { pathname } = useLocation();
+  const isCurrent = ({ to, end, also = [] }: PageTab) =>
+    matchPath({ path: to, end: end ?? false }, pathname) !== null || also.some((path) => matchPath({ path, end: false }, pathname) !== null);
   return (
     <nav aria-label={label} data-slot="page-tabs" className="flex max-w-full overflow-x-auto whitespace-nowrap">
       <div className="inline-flex w-fit shrink-0 items-center gap-1 rounded-lg bg-muted p-[3px] text-muted-foreground">
         {tabs.map((tab) => (
-          <NavLink
+          <Link
             key={tab.to}
             to={tab.to}
-            end={tab.end}
-            className={({ isActive }) =>
-              cn(
-                "rounded-md px-3 py-1 text-sm font-medium transition-colors hover:text-foreground",
-                isActive && "bg-background text-foreground shadow-sm",
-              )
-            }
+            aria-current={isCurrent(tab) ? "page" : undefined}
+            className={cn(
+              "rounded-md px-3 py-1 text-sm font-medium transition-colors hover:text-foreground",
+              isCurrent(tab) && "bg-background text-foreground shadow-sm",
+            )}
           >
             {tab.label}
-          </NavLink>
+          </Link>
         ))}
       </div>
     </nav>

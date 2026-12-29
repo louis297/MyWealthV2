@@ -19,6 +19,7 @@ import { UnitPricePage } from "@/features/managedFunds/UnitPricePage";
 import { UnitPricesTab } from "@/features/managedFunds/UnitPricesTab";
 import { UnitRegisterTab } from "@/features/managedFunds/UnitRegisterTab";
 import { UnitSetupPage } from "@/features/managedFunds/UnitSetupPage";
+import { PricingErrorFormPage } from "@/features/pricingErrors/PricingErrorFormPage";
 import { PriceChecksPage } from "@/features/pricingErrors/PriceChecksPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
@@ -58,6 +59,7 @@ export const managedFundRoutes: RouteObject = {
           children: [
             { path: "edit", element: <EditManagedFundForm /> },
             { path: "unit/new", element: <UnitSetupPage /> },
+            { path: "pricing-errors/new", element: <PricingErrorFormPage /> },
             { path: "charges/expenses/new", element: <FundExpenseFormPage /> },
             { path: "charges/expenses/:expenseId/edit", element: <FundExpenseFormPage /> },
             { path: "charges/rates/new", element: <ManagementFeeRateFormPage /> },

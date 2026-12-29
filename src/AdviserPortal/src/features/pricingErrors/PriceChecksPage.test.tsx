@@ -180,7 +180,7 @@ describe("From a check to a pricing error (adviser-portal-fund-pricing-errors PE
     fireEvent.click(screen.getByLabelText("Tick 2026-12-21"));
     fireEvent.click(record);
 
-    expect(router.state.location.pathname).toBe(`${F}/pricing-errors/new`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${F}/pricing-errors/new`));
     expect(new URLSearchParams(router.state.location.search).get("days")).toBe("2026-12-21,2026-12-22");
   });
 
