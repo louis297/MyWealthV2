@@ -65,6 +65,8 @@ export function rejectedWords(item: DealingInstruction): string | null {
 export const directionWords: Record<string, string> = {
   Applications: "Applications: the client money account pays the fund",
   Redemptions: "Redemptions: the fund pays the client money account",
+  // adviser-portal-fund-pricing-errors PE33.
+  Compensation: "Compensation: the fund pays the client money account",
 };
 
 export const settlementStatusWords: Record<string, string> = {

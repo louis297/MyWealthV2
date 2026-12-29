@@ -38,11 +38,15 @@ function What({ line, day, base, amount }: LineProps) {
       <Link to={`/corporate-actions/${line.corporateActionId}`} className={recordLinkClass}>Corporate action</Link>,
     );
   } else if (line.dealingSettlementId) {
-    // adviser-portal-fund-dealing UD27: the money of the applications or of the redemptions of a pricing day.
+    // adviser-portal-fund-dealing UD27: the money of the applications or of the redemptions of a pricing day. The pricing day of a
+    // compensation is the day its errors were applied on (adviser-portal-fund-pricing-errors PE34).
     details.push(
-      `Pricing day ${line.pricingDay}`,
+      `${line.kind === "CompensationPayable" ? "Applied on" : "Pricing day"} ${line.pricingDay}`,
       <Link to={`${base}/dealing/settlements/${line.dealingSettlementId}`} className={recordLinkClass}>Dealing settlement</Link>,
     );
+  }
+  if (line.pricingErrorId) {
+    details.push(<Link to={`${base}/pricing-errors/${line.pricingErrorId}`} className={recordLinkClass}>Pricing error</Link>);
   }
   // adviser-portal-fund-charges FC17: a charge names no account.
   if (line.kind === "ExpensePayable" && line.fundExpenseId) {

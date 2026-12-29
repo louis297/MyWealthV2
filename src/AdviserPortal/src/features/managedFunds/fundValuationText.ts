@@ -7,4 +7,7 @@ export const valuationKindWords: Record<string, string> = {
   RedemptionsPayable: "Redemptions not yet paid",
   ManagementFeePayable: "Management fee not yet paid",
   ExpensePayable: "Expense not yet paid",
+  // adviser-portal-fund-pricing-errors PE34.
+  CompensationReceivable: "Compensation not yet paid by the firm",
+  CompensationPayable: "Compensation not yet paid to former unit holders",
 };

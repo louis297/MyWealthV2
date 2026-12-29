@@ -19,6 +19,9 @@ import { Pager } from "@/shared/components/Pager";
 
 const kindWords: Record<string, string> = { Issue: "Issued", Cancellation: "Cancelled" };
 
+/** The reasons Application and Redemption are the words of the page (adviser-portal-fund-pricing-errors PE35). */
+const reasonWords: Record<string, string> = { PricingErrorCompensation: "Pricing error compensation" };
+
 function CustomerLink({ row }: { row: Pick<UnitHolder, "customerId" | "customerName"> }) {
   return <Link to={`/customers/${row.customerId}`} className={recordLinkClass}>{row.customerName}</Link>;
 }
@@ -63,6 +66,7 @@ function HolderTable({ holders }: { holders: UnitHolder[] }) {
 }
 
 function LineTable({ lines }: { lines: UnitRegisterLine[] }) {
+  const { base } = useFundPage();
   return (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">
@@ -83,8 +87,7 @@ function LineTable({ lines }: { lines: UnitRegisterLine[] }) {
               <TableRow key={line.id}>
                 <TableCell>{line.date}</TableCell>
                 <TableCell>{kindWords[line.kind] ?? line.kind}</TableCell>
-                {/* The two reasons, Application and Redemption, are the words of the page. */}
-                <TableCell>{line.reason}</TableCell>
+                <TableCell>{reasonWords[line.reason] ?? line.reason}</TableCell>
                 <TableCell numeric>{formatUnits(line.units)}</TableCell>
                 <TableCell><CustomerLink row={line} /></TableCell>
                 <TableCell><AccountLink row={line} /></TableCell>
@@ -92,6 +95,9 @@ function LineTable({ lines }: { lines: UnitRegisterLine[] }) {
                   <div className="flex gap-3">
                     {line.dealingInstructionId ? (
                       <Link to={`/dealing-instructions/${line.dealingInstructionId}`} className={recordLinkClass}>Instruction</Link>
+                    ) : null}
+                    {line.pricingErrorId ? (
+                      <Link to={`${base}/pricing-errors/${line.pricingErrorId}`} className={recordLinkClass}>Pricing error</Link>
                     ) : null}
                     <Link to={`/transactions/${line.transactionId}`} className={recordLinkClass}>Transaction</Link>
                   </div>

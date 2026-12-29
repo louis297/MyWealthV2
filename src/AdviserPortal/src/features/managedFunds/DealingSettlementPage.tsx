@@ -62,13 +62,53 @@ function Instructions({ settlement }: { settlement: DealingSettlementDetail }) {
   );
 }
 
+/** adviser-portal-fund-pricing-errors PE33: what a settlement of a compensation pays, in the place of the instructions. */
+function CompensationLines({ settlement, base }: { settlement: DealingSettlementDetail; base: string }) {
+  const { money } = useMoney();
+  return (
+    <Card className="gap-0 py-0">
+      <CardContent className="px-0">
+        <Table aria-label="Compensation lines">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Customer</TableHead>
+              <TableHead>Account</TableHead>
+              <TableHead numeric>Amount</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {settlement.compensationLines.map((line) => (
+              <TableRow key={line.id}>
+                <TableCell>{line.customerName}</TableCell>
+                <TableCell>{line.accountName}</TableCell>
+                <TableCell numeric>{money(line.amount, settlement.currency)}</TableCell>
+                <TableCell>
+                  <Link to={`${base}/pricing-errors/${line.pricingErrorId}`} className={recordLinkClass}>Pricing error</Link>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+const awaitingCashSentences = {
+  compensation:
+    "The fund's account cannot pay this yet. The compensation is credited and the customers have it as unsettled cash. Sell holdings of the fund, then have it paid.",
+  redemptions:
+    "The fund's account cannot pay this yet. The redemptions are dealt and the customers have their money as unsettled cash. Sell holdings of the fund, then have it paid.",
+};
+
+const isCompensation = (settlement: DealingSettlementDetail) => settlement.direction === "Compensation";
+
 /** What a settlement waits for, when it waits for a TenantAdmin (UD23). */
 function Waits({ settlement }: { settlement: DealingSettlementDetail }) {
   if (settlement.status === "AwaitingCash") {
     return (
-      <p className="text-sm">
-        The fund's account cannot pay this yet. The redemptions are dealt and the customers have their money as unsettled cash. Sell holdings of the fund, then have it paid.
-      </p>
+      <p className="text-sm">{isCompensation(settlement) ? awaitingCashSentences.compensation : awaitingCashSentences.redemptions}</p>
     );
   }
   return settlement.failure ? <p className="text-sm">{settlementFailureWords[settlement.failure] ?? settlement.failure}</p> : null;
@@ -77,10 +117,11 @@ function Waits({ settlement }: { settlement: DealingSettlementDetail }) {
 /** The word of the pay of a settlement, which only two statuses have. */
 const payWords: Record<string, string> = { AwaitingCash: "Pay", PaymentFailed: "Pay again" };
 
-/** adviser-portal-fund-dealing "The page of a dealing settlement" (UD22, UD23), under the header of its fund. */
+/** adviser-portal-fund-dealing "The page of a dealing settlement" (UD22, UD23; adviser-portal-fund-pricing-errors PE33), under the
+ * header of its fund. */
 export function DealingSettlementPage() {
   const { settlementId = "" } = useParams();
-  const { fund, mayWrite } = useFundPage();
+  const { fund, base, mayWrite } = useFundPage();
   const { data: settlement, error, refetch } = useGetDealingSettlementQuery({ fundId: fund.id, settlementId });
   const [pay] = usePayDealingSettlementMutation();
   const [asking, setAsking] = useState(false);
@@ -107,6 +148,7 @@ export function DealingSettlementPage() {
       actions={action ? <Button type="button" size="sm" onClick={() => setAsking(true)}>{action}</Button> : undefined}
     >
       <Messages messages={messages} />
+      {isCompensation(settlement) ? <Muted>The pricing day of a compensation is the day the pricing errors were applied on.</Muted> : null}
       <Waits settlement={settlement} />
       <Card>
         <CardContent>
@@ -120,9 +162,15 @@ export function DealingSettlementPage() {
           </DetailGrid>
         </CardContent>
       </Card>
-      <Section title="Instructions">
-        <Instructions settlement={settlement} />
-      </Section>
+      {isCompensation(settlement) ? (
+        <Section title="Compensation lines">
+          <CompensationLines settlement={settlement} base={base} />
+        </Section>
+      ) : (
+        <Section title="Instructions">
+          <Instructions settlement={settlement} />
+        </Section>
+      )}
       <Section title="Payments">
         <PaymentsTable payments={settlement.payments} />
       </Section>
