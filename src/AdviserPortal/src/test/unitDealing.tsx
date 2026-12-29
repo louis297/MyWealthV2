@@ -89,6 +89,7 @@ export const dealingSettlement = (overrides: Record<string, unknown> = {}) => ({
 });
 
 export const settlementDetail = (overrides: Record<string, unknown> = {}) => ({
+  compensationLines: [],
   ...dealingSettlement(),
   payingAccount: { kind: "ClientMoneyAccount", id: "cma-1", accountName: "Example Trust Account", accountNumber: "••••1234" },
   receivingAccount: { kind: "FundBankAccount", id: "fba-1", accountName: "Example Balanced Fund NZD", accountNumber: "••••9876" },

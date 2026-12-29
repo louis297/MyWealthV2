@@ -38,6 +38,16 @@ describe("The managed funds of the firm (adviser-portal-managed-funds FU3)", () 
     expect(screen.getAllByText(/is held\.$/)).toHaveLength(1);
   });
 
+  // adviser-portal-fund-pricing-errors PE26.
+  it("says under the name of a fund that pricing errors are open, as a link to the open ones", async () => {
+    renderFund(list, { [list]: page([fund({ unit: { ...unit, openPricingErrors: 2 } }), other("f2", "Example Growth Fund", {}), other("f3", "No unit", { unit: null })]) });
+
+    const words = await screen.findByRole("link", { name: "2 pricing error(s) are open." });
+    expect(words).toHaveAttribute("href", `${F}/pricing-errors?open=true`);
+    expect(words.closest("td")).toHaveTextContent(fundName);
+    expect(screen.getAllByText(/pricing error\(s\) are open/)).toHaveLength(1);
+  });
+
   it("asks for the Open funds, and for every fund when the box is ticked", async () => {
     const { requests } = renderFund(list, { [list]: page([fund()], 25) });
 

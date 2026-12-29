@@ -35,6 +35,10 @@ export function parametersSummary(parameters: Record<string, unknown>): string |
   if (typeof parameters.from === "string") {
     return `From ${parameters.from}`;
   }
+  // adviser-portal-fund-pricing-errors PE37: no read gives an error by its id alone, so the days are not known here.
+  if (typeof parameters.pricingErrorId === "string") {
+    return "A pricing error";
+  }
   const keys = Object.keys(parameters);
   if (keys.length === 1 && keys[0] === "customerId") {
     return "Since the first day";

@@ -3,7 +3,7 @@ import { useAppSelector } from "@/app/hooks";
 import { Muted } from "@/components/portal";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { navCountVisible, useNavCounts } from "@/layouts/navCounts";
+import { navCountVisible, type NavCountState, useNavCounts, useOpenPricingErrors } from "@/layouts/navCounts";
 import { type NavCount, type NavItem, visibleNavGroups } from "@/layouts/navGroups";
 
 /** What waits in each queue, in a few words. */
@@ -42,21 +42,31 @@ export function waitingLines(role: string | null | undefined, compliancePermissi
 
 /**
  * adviser-portal-dashboard-work-first "Waiting for someone" (WF6–WF8): the counts of work that waits for a person of
- * the firm. They are the counts of the nav, read from the same requests.
+ * the firm. They are the counts of the nav, and the open pricing errors of the funds, read from the same requests.
  */
+type Line = { label: string; to: string; words: string; state: NavCountState };
+
+/** Whether something waits, or may: the call of the count failed. */
+const mayWait = ({ count, failed }: NavCountState) => failed || (count ?? 0) > 0;
+
 export function WaitingPanel({ className }: { className?: string }) {
   const me = useAppSelector((state) => state.session.currentUser);
   const role = me?.role;
   const counts = useNavCounts(role, me?.compliancePermissions);
-  // adviser-portal-managed-funds FU2: a firm with no held price, and most firms have no fund, sees no line for it.
-  const lines = waitingLines(role, me?.compliancePermissions).filter(
-    (line) => line.count !== "unitPricesHeld" || counts.unitPricesHeld.failed || (counts.unitPricesHeld.count ?? 0) > 0,
-  );
+  const pricingErrors = useOpenPricingErrors(role);
+  // adviser-portal-managed-funds FU2, adviser-portal-fund-pricing-errors PE27: a firm with nothing open on its funds, and most firms
+  // have no fund, sees no line of them. The pricing errors are the count of no nav item, and stand after the held prices.
+  const lines = waitingLines(role, me?.compliancePermissions).flatMap(({ label, to, count }): Line[] => {
+    const line = { label, to, words: words[count], state: counts[count] };
+    return count === "unitPricesHeld"
+      ? [line, { label: "Pricing errors", to: "/managed-funds", words: "open", state: pricingErrors }].filter(({ state }) => mayWait(state))
+      : [line];
+  });
   if (lines.length === 0) {
     return null;
   }
 
-  const states = lines.map((line) => counts[line.count]);
+  const states = lines.map((line) => line.state);
   const answered = states.every((state) => state.count !== undefined);
   const sum = states.reduce((total, state) => total + (state.count ?? 0), 0);
 
@@ -70,10 +80,10 @@ export function WaitingPanel({ className }: { className?: string }) {
         {answered && sum === 0 ? <Muted>Nothing is waiting.</Muted> : null}
         <ul className="flex flex-col">
           {lines.map((line) => {
-            const { count, failed } = counts[line.count];
-            const said = failed ? "not loaded" : count === undefined ? words[line.count] : `${count} ${words[line.count]}`;
+            const { count, failed } = line.state;
+            const said = failed ? "not loaded" : count === undefined ? line.words : `${count} ${line.words}`;
             return (
-              <li key={line.to} className="border-t first:border-t-0">
+              <li key={line.label} className="border-t first:border-t-0">
                 <Link
                   to={line.to}
                   aria-label={`${line.label}, ${said}`}
@@ -81,7 +91,7 @@ export function WaitingPanel({ className }: { className?: string }) {
                 >
                   <span className="flex min-w-0 flex-wrap gap-x-2">
                     <span className="font-medium">{line.label}</span>
-                    <span className="text-muted-foreground">{words[line.count]}</span>
+                    <span className="text-muted-foreground">{line.words}</span>
                   </span>
                   <span className="ml-auto shrink-0 whitespace-nowrap">
                     {failed ? (

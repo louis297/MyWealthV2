@@ -131,3 +131,27 @@ describe("The lines of the money that moves with a deal (adviser-portal-fund-dea
     expect(within(table).getByRole("link", { name: "Dealing settlement" })).toHaveAttribute("href", `${F}/dealing/settlements/${settlement}`);
   });
 });
+
+describe("The lines of a compensation (adviser-portal-fund-pricing-errors PE34)", () => {
+  it("links what the firm owes the fund to its pricing error", async () => {
+    renderFund(path, {
+      [path]: stored({ lines: [{ ...nzd, kind: "CompensationReceivable", amount: 239.3, value: 239.3, pricingErrorId: "e-1" }] }),
+    });
+
+    const table = await screen.findByRole("table", { name: "Assets" });
+    expect(tableRows(table)[1]).toEqual(["Compensation not yet paid by the firmPricing error", "NZD", "239.30", "", "239.30", ""]);
+    expect(within(table).getByRole("link", { name: "Pricing error" })).toHaveAttribute("href", `${F}/pricing-errors/e-1`);
+  });
+
+  it("shows the day of what the fund owes former unit holders, and links to its settlement", async () => {
+    renderFund(path, {
+      [path]: stored({
+        lines: [{ ...expense, kind: "CompensationPayable", dealingSettlementId: "s-1", pricingDay: "2026-12-22", direction: "Compensation" }],
+      }),
+    });
+
+    const table = await screen.findByRole("table", { name: "Liabilities" });
+    expect(tableRows(table)[1][0]).toBe("Compensation not yet paid to former unit holdersApplied on 2026-12-22Dealing settlement");
+    expect(within(table).getByRole("link", { name: "Dealing settlement" })).toHaveAttribute("href", `${F}/dealing/settlements/s-1`);
+  });
+});

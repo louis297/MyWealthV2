@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,8 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
+import { F, fund, fundName } from "@/test/managedFunds";
+import { errorSummary } from "@/test/pricingErrors";
 import { newSchedule, reportRows, runReport } from "@/test/reports";
 
 const customerTransactions = {
@@ -2915,5 +2917,164 @@ describe("ReportsPage the Due Diligence Register (D132)", () => {
           .map((row) => within(row).getAllByRole("cell")[4].textContent),
       ).toEqual(["Year to 2026-06-30", "Year to the day before the run"]),
     );
+  });
+});
+
+describe("ReportsPage the Pricing Error Report (adviser-portal-fund-pricing-errors PE37)", () => {
+  const report = {
+    id: "259619e7-bf90-40ae-be83-931f0a9a27fb",
+    code: "pricing-error-report",
+    name: "Pricing Error Report",
+    function: "One pricing error of a managed fund.",
+    scope: "Tenant",
+    allowedTriggers: ["manual"],
+  };
+  const balanced = fund();
+  const growth = fund({ id: "f0f0f0f0-0000-0000-0000-000000000002", name: "Example Growth Fund", status: "Closed", isActive: false });
+  const errors = [
+    errorSummary({ id: "e-1", status: "Proposed" }),
+    errorSummary({ id: "e-2", status: "Applied", settled: true, firstDay: "2026-12-15", lastDay: "2026-12-15", dayCount: 1 }),
+  ];
+  const paged = (items: unknown[]) => json({ items, page: 1, pageSize: 100, totalCount: items.length });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serve({
+    me = user(),
+    path = "/reports",
+    funds = [balanced, growth] as unknown[],
+    of = errors as unknown[],
+    request = () => json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202),
+  } = {}) {
+    return renderReports(
+      me,
+      (url, method) => {
+        const parsed = new URL(url, "http://localhost");
+        const scope = parsed.searchParams.get("scope");
+        const at = parsed.pathname.replace(/^\/api/, "");
+        if (method === "POST") {
+          return at === "/reports/request" ? request() : new Response("", { status: 404 });
+        }
+        if (at === "/reports") {
+          return json(scope === "Tenant" ? [report] : scope === "Book" ? [adviserBalances] : []);
+        }
+        if (at === "/reports/executions") {
+          const run = {
+            id: "e3e3e3e3-0000-4000-8000-000000000001", reportId: report.id, reportName: report.name, status: "Succeeded", triggerKind: "Manual",
+            created: "2026-12-29T02:05:00+00:00", parameters: { pricingErrorId: "e-1" },
+          };
+          return paged(scope === "Tenant" ? [run] : []);
+        }
+        if (at === "/managed-funds") {
+          return paged(funds);
+        }
+        return /^\/managed-funds\/[^/]+\/pricing-errors$/.test(at) ? paged(of) : new Response("", { status: 404 });
+      },
+      path,
+    );
+  }
+
+  const calls = (fetchMock: ReturnType<typeof vi.fn>, method: string) =>
+    fetchMock.mock.calls.map(([input]) => input).filter((input): input is Request => input instanceof Request && input.method === method);
+  const gets = (fetchMock: ReturnType<typeof vi.fn>, path: string) =>
+    calls(fetchMock, "GET").map((request) => new URL(request.url)).filter((url) => url.pathname === `/api${path}`).map((url) => Object.fromEntries(url.searchParams));
+  const names = async (label: string) => {
+    await openSelect(label, within(generateForm()));
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    return options;
+  };
+  const generate = () => within(generateForm()).getByRole("button", { name: "Generate now" });
+
+  it("is asked for with a fund, closed ones too, and one of its errors that is no draft", async () => {
+    const { fetchMock } = serve();
+
+    await runReport(report.name);
+    await waitFor(async () => expect(await names("Fund")).toEqual(["Select a fund", fundName, "Example Growth Fund (closed)"]));
+    expect(generate()).toBeDisabled();
+    await chooseOption("Fund", fundName, within(generateForm()));
+    await waitFor(async () =>
+      expect(await names("Pricing error")).toEqual([
+        "Select a pricing error", "2026-12-21 to 2026-12-22 · Proposed, waits for a second person", "2026-12-15 · Applied, settled",
+      ]),
+    );
+    expect(gets(fetchMock, "/managed-funds")).toEqual([{ pageSize: "100" }]);
+    expect(gets(fetchMock, `${F}/pricing-errors`)).toEqual([{ status: "Proposed,Approved,Applied,NotMaterial", pageSize: "100" }]);
+    expect(generate()).toBeDisabled();
+    expect(within(generateForm()).getByText("Each run prints the error as it is at that time. Ask again when more is known.")).toBeInTheDocument();
+    await chooseOption("Pricing error", "2026-12-15 · Applied, settled", within(generateForm()));
+    fireEvent.click(generate());
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(JSON.parse(await calls(fetchMock, "POST")[0].clone().text())).toEqual({ reportId: report.id, parameters: { pricingErrorId: "e-2" } });
+  });
+
+  it("has the only fund of the firm chosen", async () => {
+    serve({ funds: [balanced] });
+
+    await runReport(report.name);
+    expect(await within(generateForm()).findByLabelText("Pricing error")).toBeInTheDocument();
+    expect(within(generateForm()).getByLabelText("Fund")).toHaveTextContent(fundName);
+  });
+
+  it("forgets the error when another fund is chosen", async () => {
+    serve();
+
+    await runReport(report.name);
+    await within(generateForm()).findByLabelText("Fund");
+    await chooseOption("Fund", fundName, within(generateForm()));
+    await within(generateForm()).findByLabelText("Pricing error");
+    await chooseOption("Pricing error", "2026-12-15 · Applied, settled", within(generateForm()));
+    expect(generate()).toBeEnabled();
+    await chooseOption("Fund", "Example Growth Fund (closed)", within(generateForm()));
+
+    await waitFor(() => expect(generate()).toBeDisabled());
+  });
+
+  it("says that the firm has no fund, or that the fund has no error to report", async () => {
+    serve({ funds: [] });
+    await runReport(report.name);
+    expect(await within(generateForm()).findByText("Your firm has no managed fund.")).toBeInTheDocument();
+    expect(within(generateForm()).queryByLabelText("Fund")).not.toBeInTheDocument();
+    cleanup();
+
+    serve({ funds: [balanced], of: [] });
+    await runReport(report.name);
+    expect(await within(generateForm()).findByText("This fund has no pricing error to report. A draft has no report.")).toBeInTheDocument();
+    expect(within(generateForm()).queryByLabelText("Pricing error")).not.toBeInTheDocument();
+    expect(generate()).toBeDisabled();
+  });
+
+  it("shows a 400 at the form with the message of the server", async () => {
+    serve({ funds: [balanced], request: () => json({ errors: { pricingErrorId: ["A draft has no report."] } }, 400) });
+
+    await runReport(report.name);
+    await within(generateForm()).findByLabelText("Pricing error");
+    await chooseOption("Pricing error", "2026-12-15 · Applied, settled", within(generateForm()));
+    fireEvent.click(generate());
+
+    expect(await within(generateForm()).findByText("A draft has no report.")).toBeInTheDocument();
+  });
+
+  it("is not in the list of an Adviser", async () => {
+    const { fetchMock } = serve({ me: user({ role: "adviser", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }) });
+
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
+    expect(gets(fetchMock, "/managed-funds")).toEqual([]);
+  });
+
+  it("is A pricing error in History", async () => {
+    serve({ path: "/reports/history" });
+
+    await chooseOption("For", "The firm");
+    const table = await screen.findByRole("table", { name: "History" });
+    expect(await within(table).findByText("A pricing error")).toBeInTheDocument();
   });
 });

@@ -11,6 +11,7 @@ import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { type UnitPrice, type UnitPriceDecision, useDecideUnitPriceMutation, useGetUnitPriceQuery } from "@/features/managedFunds/managedFundsApi";
 import { basisWords, decisionWords, formatMove, holdReasonText, priceStatusWords } from "@/features/managedFunds/unitPriceText";
 import { formatUnits } from "@/features/managedFunds/units";
+import { differenceText, errorStatusWords, isDealt } from "@/features/pricingErrors/pricingErrorText";
 import { canReadLedgerCheck } from "@/features/session/roles";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
@@ -113,6 +114,39 @@ function Decision({ record }: { record: UnitPrice }) {
   ) : null;
 }
 
+/** adviser-portal-fund-pricing-errors PE25: the pricing error that names the day. */
+function PricingErrorOfDay({ record, base }: { record: UnitPrice; base: string }) {
+  const { pricingError: error } = record;
+  return error ? (
+    <Section title="Pricing error">
+      <div className="flex flex-col gap-1 text-sm">
+        <p>
+          {`A pricing error names this day: ${errorStatusWords[error.status] ?? error.status}. The price your firm states the day should have had is ${formatUnitPrice(error.correctPrice, record.priceDecimals)} ${record.currency}; the published price differs from it by ${differenceText(error.errorPercent)}. The published price stays as it is.`}
+        </p>
+        <p><Link to={`${base}/pricing-errors/${error.id}`} className={recordLinkClass}>Open the pricing error</Link></p>
+      </div>
+    </Section>
+  ) : null;
+}
+
+/** adviser-portal-fund-pricing-errors PE25: a price that was published and worked out from a value has a check, and a dealt day that
+ * no error names can be in one. */
+function CheckLinks({ record }: { record: UnitPrice }) {
+  const { fund, base, mayChange } = useFundPage();
+  if (record.status !== "Published" || record.basis === "Launch") {
+    return null;
+  }
+  const mayRecord = mayChange && record.pricingError === null && fund.unit !== null && isDealt(fund.unit, record.date);
+  return (
+    <>
+      <Link to={`${base}/price-checks/${record.date}`} className={recordLinkClass}>Check this day</Link>
+      {mayRecord ? (
+        <Link to={`${base}/pricing-errors/new?days=${record.date}`} className={recordLinkClass}>Record a pricing error for this day</Link>
+      ) : null}
+    </>
+  );
+}
+
 type Action = {
   name: string;
   sentences: string[];
@@ -207,7 +241,7 @@ function Actions({ record, fundId, onConflict }: { record: UnitPrice; fundId: st
   );
 }
 
-/** adviser-portal-managed-funds "The unit price of a day" (FU19 to FU25). */
+/** adviser-portal-managed-funds "The unit price of a day" (FU19 to FU25; adviser-portal-fund-pricing-errors PE25). */
 export function UnitPricePage() {
   const { date = "" } = useParams();
   const { fund, base, mayWrite } = useFundPage();
@@ -215,7 +249,7 @@ export function UnitPricePage() {
   // The day this page showed as held: a person settled it while the page was open.
   const [wasHeld, setWasHeld] = useState<string | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
-  const all = <p className="text-sm"><Link to={`${base}/unit-prices`} className={recordLinkClass}>All unit prices</Link></p>;
+  const all = <Link to={`${base}/unit-prices`} className={recordLinkClass}>All unit prices</Link>;
 
   if (record?.status === "Held" && wasHeld !== record.date) {
     setWasHeld(record.date);
@@ -224,7 +258,7 @@ export function UnitPricePage() {
     return (
       <Section title={`Unit price of ${date}`}>
         <Muted>No unit price was worked out for this day: it is not a pricing day, or it is not priced yet.</Muted>
-        {all}
+        <p className="text-sm">{all}</p>
       </Section>
     );
   }
@@ -260,8 +294,12 @@ export function UnitPricePage() {
           />
         ) : null}
         <Figures record={record} base={base} />
-        {all}
+        <p className="flex flex-wrap gap-4 text-sm">
+          {all}
+          <CheckLinks record={record} />
+        </p>
       </Section>
+      <PricingErrorOfDay record={record} base={base} />
       <StatedValue record={record} />
       <Decision record={record} />
     </div>

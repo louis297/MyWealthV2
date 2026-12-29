@@ -210,7 +210,8 @@ export const reportsApi = api.injectEndpoints({
         url: `/reports/executions/${encodeURIComponent(id)}/retry`,
         method: "POST",
       }),
-      invalidatesTags: ["Order", "Transaction"],
+      // A document is on an order, on a Transaction, or on a compensation line of a pricing error of a fund.
+      invalidatesTags: ["Order", "Transaction", "ManagedFund"],
     }),
     getCustomerAutomaticReports: builder.query<CustomerAutomaticReport[], string>({
       query: (customerId) => `/users/customers/${encodeURIComponent(customerId)}/automatic-reports`,

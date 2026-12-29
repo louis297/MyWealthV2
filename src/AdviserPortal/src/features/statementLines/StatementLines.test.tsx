@@ -855,6 +855,21 @@ describe("A bank receipt of a fund (adviser-portal-managed-funds FU39)", () => {
     expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
+  it("links the firm's payment for a pricing error, with no action (adviser-portal-fund-pricing-errors PE36)", async () => {
+    stubBrowser(`/statement-lines/${lineId}`);
+    const payment = {
+      ...fundLine, status: "Matched", unmatchedReason: null, pricingErrorId: "e-1",
+      match: { accountId, customerId: null, transactionId, method: "PricingErrorPayment", at: "2026-12-29T09:40:17Z" },
+    };
+    renderFees(feeUser(), [{ path: "/statement-lines/:id", element: <StatementLineDetailPage /> }], `/statement-lines/${lineId}`,
+      serveLine(payment, (request) => (path(request) === `/accounts/${accountId}` ? json(fundAccount) : undefined)));
+
+    expect(await screen.findByRole("link", { name: "Pricing error" })).toHaveAttribute("href", `${F}/pricing-errors/e-1`);
+    expect(screen.getByText("Firm's payment for a pricing error")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Firm's payment" })).toHaveAttribute("href", `/transactions/${transactionId}`);
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+
   it("matches it by hand to an account of the fund only", async () => {
     stubBrowser(matchPath);
     const other = { ...fundAccount, id: "aaaaaaaa-0000-0000-0000-000000000002", name: "Example Balanced Fund NZD", currency: "NZD" };

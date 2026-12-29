@@ -9,7 +9,7 @@ import { accountStatusTone } from "@/features/accounts/accountStatus";
 import { FieldMessages, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { useGetFundExpensesQuery } from "@/features/fundCharges/fundChargesApi";
 import { rateText } from "@/features/fundCharges/fundChargeText";
-import { formatUnitPrice, useMoney, waitsClass } from "@/features/managedFunds/fundText";
+import { formatUnitPrice, openErrorsOf, useMoney, waitsClass } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import {
   type ManagedFundDetail,
@@ -62,6 +62,16 @@ function ChargesThatWait({ fund, base }: { fund: ManagedFundDetail; base: string
   ));
 }
 
+/** adviser-portal-fund-pricing-errors PE26. */
+function OpenPricingErrors({ fund }: { fund: ManagedFundDetail }) {
+  const open = openErrorsOf(fund);
+  return open ? (
+    <p className={`text-sm ${waitsClass}`}>
+      <Link to={open.to} className={recordLinkClass}>{open.sentence}</Link>
+    </p>
+  ) : null;
+}
+
 function TheFund() {
   const { fund, base } = useFundPage();
   const { unit } = fund;
@@ -101,6 +111,7 @@ function TheFund() {
         </CardContent>
       </Card>
       <Muted>The value and the price of a day are worked out two days after it, when its prices and exchange rates no longer change.</Muted>
+      <OpenPricingErrors fund={fund} />
       <ChargesThatWait fund={fund} base={base} />
     </Section>
   );

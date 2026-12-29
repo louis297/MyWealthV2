@@ -19,6 +19,11 @@ import { UnitPricePage } from "@/features/managedFunds/UnitPricePage";
 import { UnitPricesTab } from "@/features/managedFunds/UnitPricesTab";
 import { UnitRegisterTab } from "@/features/managedFunds/UnitRegisterTab";
 import { UnitSetupPage } from "@/features/managedFunds/UnitSetupPage";
+import { PricingErrorFormPage } from "@/features/pricingErrors/PricingErrorFormPage";
+import { PricingErrorPage } from "@/features/pricingErrors/PricingErrorPage";
+import { PricingErrorsPage } from "@/features/pricingErrors/PricingErrorsPage";
+import { PriceCheckDayPage } from "@/features/pricingErrors/PriceCheckDayPage";
+import { PriceChecksPage } from "@/features/pricingErrors/PriceChecksPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
 
@@ -41,6 +46,11 @@ export const managedFundRoutes: RouteObject = {
         { path: "valuations/:date", element: <FundValuationPage /> },
         { path: "unit-prices", element: <UnitPricesTab /> },
         { path: "unit-prices/:date", element: <UnitPricePage /> },
+        // adviser-portal-fund-pricing-errors "Routes".
+        { path: "price-checks", element: <PriceChecksPage /> },
+        { path: "price-checks/:date", element: <PriceCheckDayPage /> },
+        { path: "pricing-errors", element: <PricingErrorsPage /> },
+        { path: "pricing-errors/:errorId", element: <PricingErrorPage /> },
         { path: "register", element: <UnitRegisterTab /> },
         // adviser-portal-fund-dealing "Routes".
         { path: "dealing", element: <FundDealingTab /> },
@@ -55,6 +65,8 @@ export const managedFundRoutes: RouteObject = {
           children: [
             { path: "edit", element: <EditManagedFundForm /> },
             { path: "unit/new", element: <UnitSetupPage /> },
+            { path: "pricing-errors/new", element: <PricingErrorFormPage /> },
+            { path: "pricing-errors/:errorId/edit", element: <PricingErrorFormPage /> },
             { path: "charges/expenses/new", element: <FundExpenseFormPage /> },
             { path: "charges/expenses/:expenseId/edit", element: <FundExpenseFormPage /> },
             { path: "charges/rates/new", element: <ManagementFeeRateFormPage /> },

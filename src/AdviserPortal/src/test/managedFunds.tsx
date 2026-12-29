@@ -54,6 +54,7 @@ export const unit = {
   unitsOnIssue: 1250000.5,
   dealtThrough: "2026-12-24",
   waitingInstructions: 0,
+  openPricingErrors: 0,
 };
 
 /** managed-funds R8: the fund read by itself. */
@@ -155,7 +156,7 @@ export const valuation = (overrides: Record<string, unknown> = {}) => ({
 /** fund-units R42: a unit price record as the list has it. */
 export const unitPrice = (overrides: Record<string, unknown> = {}) => ({
   date: "2026-12-23", status: "Published", basis: "NetAssetValue", currency: "NZD", price: 1.0432, workedOutPrice: 1.0432, netAssetValue: 1304000.52,
-  unitsOnIssue: 1250000.5, movePercent: 0.31, holdReasons: [] as string[], ...overrides,
+  unitsOnIssue: 1250000.5, movePercent: 0.31, holdReasons: [] as string[], pricingError: null, ...overrides,
 });
 
 /** fund-units R43: the record of one day. Its price has 5 decimals, so that a page that ignores `priceDecimals` shows it. */
@@ -168,9 +169,17 @@ export const unitPriceRecord = (overrides: Record<string, unknown> = {}) => ({
 /** fund-units R46: the first row of pricing settings of the fund, with the starting values. */
 export const settingsRow = (overrides: Record<string, unknown> = {}) => ({
   id: "s-0", effectiveFrom: null, pricingWeekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], priceDecimals: 4, unitDecimals: 4,
-  priceMoveLimitPercent: 5, cutOffTime: "02:00", minimumApplicationAmount: 0, minimumHoldingUnits: 0, state: "InEffect", rowVersion: "AAAS",
+  priceMoveLimitPercent: 5, cutOffTime: "02:00", minimumApplicationAmount: 0, minimumHoldingUnits: 0, pricingErrorThresholdPercent: 0.3,
+  minimumCompensationAmount: 0, state: "InEffect", rowVersion: "AAAS",
   ...overrides,
 });
+
+/** adviser-portal-fund-pricing-errors PE27: the list of the Open funds, one for each number of open pricing errors and one with no
+ * unit. */
+export function fundsWithOpenErrors(...open: number[]) {
+  const items = [...open.map((openPricingErrors, index) => fund({ id: `errors-${index}`, unit: { ...unit, openPricingErrors } })), fund({ id: "no-unit", unit: null })];
+  return { items, page: 1, pageSize: 100, totalCount: items.length };
+}
 
 /** adviser-portal-managed-funds FU2: the list of the Open funds, `held` of them with a held price, one priced and one with no unit. */
 export function fundsWithHeldPrices(held: number) {

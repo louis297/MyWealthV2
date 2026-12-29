@@ -95,3 +95,43 @@ describe("The page of a dealing settlement (adviser-portal-fund-dealing UD22, UD
     expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
 });
+
+describe("A dealing settlement of a compensation (adviser-portal-fund-pricing-errors PE33)", () => {
+  const compensation = (overrides: Record<string, unknown> = {}) =>
+    settlementDetail({
+      ...awaitingCash, direction: "Compensation", pricingDay: "2026-12-26", amount: 14.65, instructionCount: 0, instructions: [],
+      compensationLines: [{ id: "l-1", pricingErrorId: "e-1", accountName: "Taylor custodial NZD", customerName: "Taylor Reid", amount: 14.65 }], ...overrides,
+    });
+  const appliedOn = "The pricing day of a compensation is the day the pricing errors were applied on.";
+  const waits =
+    "The fund's account cannot pay this yet. The compensation is credited and the customers have it as unsettled cash. Sell holdings of the fund, then have it paid.";
+
+  it("shows its compensation lines in the place of the instructions, and what waits for cash", async () => {
+    renderFund(path, { [read]: compensation() });
+
+    expect(await title(/^2026-12-26, compensation: the fund pays the client money account/i)).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Compensation lines" });
+    expect(tableRows(table)).toEqual([["Customer", "Account", "Amount", ""], ["Taylor Reid", "Taylor custodial NZD", "14.65 NZD", "Pricing error"]]);
+    expect(within(table).getByRole("link", { name: "Pricing error" })).toHaveAttribute("href", `${F}/pricing-errors/e-1`);
+    expect(screen.queryByRole("table", { name: "Instructions" })).not.toBeInTheDocument();
+    expect(screen.getByText(appliedOn)).toBeInTheDocument();
+    expect(screen.getByText(waits)).toBeInTheDocument();
+    expect(screen.queryByText(/The redemptions are dealt/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay" })).toBeInTheDocument();
+  });
+
+  it("is paid again after a failure", async () => {
+    renderFund(path, { [read]: compensation({ status: "PaymentFailed", failure: "PaymentReturned" }) });
+
+    expect(await screen.findByRole("button", { name: "Pay again" })).toBeInTheDocument();
+    expect(screen.queryByText(waits)).not.toBeInTheDocument();
+  });
+
+  it("says nothing of a compensation on another settlement", async () => {
+    renderFund(path, { [read]: settlementDetail() });
+
+    await screen.findByRole("table", { name: "Instructions" });
+    expect(screen.queryByText(appliedOn)).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Compensation lines" })).not.toBeInTheDocument();
+  });
+});

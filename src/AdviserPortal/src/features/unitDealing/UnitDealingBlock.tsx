@@ -6,8 +6,19 @@ import type { TransactionUnitDealing } from "@/features/transactions/transaction
 import { FundName } from "@/features/unitDealing/FundName";
 import { UnitConfirmation } from "@/features/unitDealing/UnitConfirmation";
 
-/** adviser-portal-fund-dealing UD24: the deal behind a Transaction that issued or cancelled units. */
-export function UnitDealingBlock({ deal, currency }: { deal: TransactionUnitDealing; currency: string | undefined }) {
+/**
+ * adviser-portal-fund-dealing UD24: the deal behind a Transaction that issued or cancelled units. A deal with no instruction has no
+ * Unit Confirmation; one of a pricing error says when it was booked (adviser-portal-fund-pricing-errors PE29).
+ */
+export function UnitDealingBlock({
+  deal,
+  currency,
+  isCompensation,
+}: {
+  deal: TransactionUnitDealing;
+  currency: string | undefined;
+  isCompensation: boolean;
+}) {
   return (
     <Section title="Unit dealing">
       <DetailGrid>
@@ -16,9 +27,18 @@ export function UnitDealingBlock({ deal, currency }: { deal: TransactionUnitDeal
         <DetailItem label="Price per unit">{[formatUnitPrice(deal.unitPrice), currency].filter(Boolean).join(" ")}</DetailItem>
         <DetailItem label="Units">{formatUnits(deal.units)}</DetailItem>
       </DetailGrid>
-      <Link to={`/dealing-instructions/${deal.dealingInstructionId}`} className={`${recordLinkClass} self-start text-sm`}>Instruction</Link>
-      <UnitConfirmation document={deal.documents.confirmation} />
-      <p className="text-muted-foreground text-sm">Booked when the instruction was dealt, not on its pricing day.</p>
+      {deal.dealingInstructionId ? (
+        <>
+          <Link to={`/dealing-instructions/${deal.dealingInstructionId}`} className={`${recordLinkClass} self-start text-sm`}>Instruction</Link>
+          <UnitConfirmation document={deal.documents.confirmation} />
+          <p className="text-muted-foreground text-sm">Booked when the instruction was dealt, not on its pricing day.</p>
+        </>
+      ) : isCompensation ? (
+        <p className="text-muted-foreground text-sm">
+          Booked when the pricing error was applied. The pricing day is the day it was applied on, and the price is the published price
+          of that day.
+        </p>
+      ) : null}
       <p className="text-muted-foreground text-sm">An issue or a cancellation of units is corrected by its fund.</p>
     </Section>
   );

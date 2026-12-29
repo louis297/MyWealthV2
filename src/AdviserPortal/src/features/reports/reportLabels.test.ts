@@ -67,3 +67,9 @@ describe("scheduleParametersSummary of a schedule period (D119)", () => {
     expect(scheduleParametersSummary(undefined, { customerId: "c", period: "LastWeek" })).toBeNull();
   });
 });
+
+describe("parametersSummary of the Pricing Error Report (adviser-portal-fund-pricing-errors PE37)", () => {
+  it("cannot say which error, since no read gives one by its id alone", () => {
+    expect(parametersSummary({ pricingErrorId: "e-1" })).toBe("A pricing error");
+  });
+});

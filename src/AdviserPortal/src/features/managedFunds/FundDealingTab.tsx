@@ -130,7 +130,8 @@ function SettlementTable({ items, base }: { items: DealingSettlement[]; base: st
                 </TableCell>
                 <TableCell className="min-w-56 whitespace-normal">{directionWords[item.direction] ?? item.direction}</TableCell>
                 <TableCell numeric>{money(item.amount, item.currency)}</TableCell>
-                <TableCell numeric>{item.instructionCount}</TableCell>
+                {/* A compensation pays lines of a pricing error, and no instruction. */}
+                <TableCell numeric>{item.direction === "Compensation" ? null : item.instructionCount}</TableCell>
                 <TableCell>{item.reference}</TableCell>
                 <TableCell>
                   <StatusBadge status={settlementStatusWords[item.status] ?? item.status} tone={settlementTone(item.status)} />

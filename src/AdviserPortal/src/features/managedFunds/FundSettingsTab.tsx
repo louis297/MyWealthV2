@@ -10,6 +10,7 @@ import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { type PricingSettings, useGetPricingSettingsQuery, useRemovePricingSettingsMutation } from "@/features/managedFunds/managedFundsApi";
 import { weekdays } from "@/features/managedFunds/PricingTermsFields";
 import { formatUnits } from "@/features/managedFunds/units";
+import { thresholdText } from "@/features/pricingErrors/pricingErrorText";
 import { cn } from "cn";
 
 const stateWords: Record<string, string> = { InEffect: "In effect", Pending: "Not yet in effect" };
@@ -59,6 +60,8 @@ function SettingsTable({ rows, onRemove }: { rows: PricingSettings[]; onRemove: 
               <TableHead>Cut-off</TableHead>
               <TableHead numeric className="whitespace-normal">Least application</TableHead>
               <TableHead numeric className="whitespace-normal">Least holding</TableHead>
+              <TableHead numeric className="whitespace-normal">Materiality threshold</TableHead>
+              <TableHead numeric className="whitespace-normal">Least compensation</TableHead>
               {mayChange ? <TableHead /> : null}
             </TableRow>
           </TableHeader>
@@ -74,6 +77,10 @@ function SettingsTable({ rows, onRemove }: { rows: PricingSettings[]; onRemove: 
                 <TableCell>{`${row.cutOffTime} UTC`}</TableCell>
                 <TableCell numeric>{money(row.minimumApplicationAmount, fund.baseCurrency)}</TableCell>
                 <TableCell numeric>{formatUnits(row.minimumHoldingUnits)}</TableCell>
+                <TableCell numeric>{thresholdText(row.pricingErrorThresholdPercent)}</TableCell>
+                <TableCell numeric>
+                  {row.minimumCompensationAmount === 0 ? "None" : money(row.minimumCompensationAmount, fund.baseCurrency)}
+                </TableCell>
                 {mayChange ? (
                   <TableCell>
                     {row.state === "Pending" ? (

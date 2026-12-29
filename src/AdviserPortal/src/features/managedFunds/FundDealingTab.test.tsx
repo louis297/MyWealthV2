@@ -79,6 +79,16 @@ describe("The tab Dealing of a fund (adviser-portal-fund-dealing UD20, UD21)", (
     ]));
   });
 
+  it("names a settlement of a compensation, with no number of instructions (adviser-portal-fund-pricing-errors PE33)", async () => {
+    renderFund(path, answers({
+      [settlements]: page([dealingSettlement({ direction: "Compensation", instructionCount: 0 }), dealingSettlement({ id: "s-2", instructionCount: 0 })]),
+    }));
+
+    const [, compensation, applications] = tableRows(await screen.findByRole("table", { name: "Dealing settlements" }));
+    expect([compensation[1], compensation[3]]).toEqual(["Compensation: the fund pays the client money account", ""]);
+    expect(applications[3]).toBe("0");
+  });
+
   it("says that nothing waits, that no settlement is open and that a closed fund takes no instruction", async () => {
     renderFund(path, answers({
       [F]: fund({ status: "Closed" }), "/dealing-funds": page([]), "/dealing-instructions": page([]), [settlements]: page([]),

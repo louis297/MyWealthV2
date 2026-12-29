@@ -25,7 +25,18 @@ export function TradeDocumentsList({ documents, tenantAdmin }: { documents?: Tra
   );
 }
 
-function TradeDocumentItem({ name, document, tenantAdmin }: { name: string; document: TradeDocument; tenantAdmin: boolean }) {
+/** One document, by its name. A reader who may not download it reads its state (adviser-portal-fund-pricing-errors PE23). */
+export function TradeDocumentItem({
+  name,
+  document,
+  tenantAdmin,
+  mayDownload = true,
+}: {
+  name: string;
+  document: TradeDocument;
+  tenantAdmin: boolean;
+  mayDownload?: boolean;
+}) {
   const [retry, { isLoading }] = useRetryReportExecutionMutation();
   const [messages, setMessages] = useState<string[]>([]);
   const [downloadError, setDownloadError] = useState(false);
@@ -42,6 +53,10 @@ function TradeDocumentItem({ name, document, tenantAdmin }: { name: string; docu
       const problems = problemMessages(error);
       setMessages(problems.length > 0 ? problems : [`The ${name.toLowerCase()} could not be made again.`]);
     }
+  }
+
+  if (document.status === "Succeeded" && !mayDownload) {
+    return <span>{`${name}: Made`}</span>;
   }
 
   if (document.status === "Succeeded") {

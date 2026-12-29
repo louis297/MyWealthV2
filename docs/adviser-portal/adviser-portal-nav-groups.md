@@ -3,7 +3,7 @@ title: Adviser Portal — Nav groups
 status: accepted
 language: en
 created: 2026-12-03
-updated: 2026-12-27
+updated: 2026-12-29
 related:
   - adviser-portal-due-diligence.md
   - README.md
@@ -146,6 +146,7 @@ Rules:
 ## Counts
 
 - An item shows its count as today: beside the label, on the fill `count`, only when above 0 (visual language VL7). The shell reads six counts: the three of D88, D90 and D103, the count of the item Customers (DD24), the count of the item Screening hits ([adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md); accepted 2026-12-17), the count of the item Review reasons ([adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md); accepted 2026-12-17), the one count an Adviser has, and the count of the item Alerts, seven in all ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18). Suspicion records shows no count, ever, and is in no sum. Nor does Reliance arrangements ([adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md); accepted 2026-12-18). The item Advice reviews shows the count of `GET /advice-review-reasons?status=Open&pageSize=1`, the eighth count of the shell and the second that an Adviser has ([advice-review.md](../features/advice-review.md) R43; accepted and landed 2026-12-24). The item Funds shows a count to a TenantAdmin, the ninth of the shell: the funds of `GET /managed-funds?enabledOnly=true&pageSize=100` whose `unit.heldDate` is not `null`. It is the one count that is not a `totalCount` ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) FU2; accepted and landed 2026-12-27).
+- The open pricing errors of the funds are read from the call of the count of Funds and are shown on no nav item and in no folded group ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE27; accepted and landed 2026-12-29).
 - **A folded group shows one count** beside its chevron: the sum of the counts of its items that the user sees, on the fill `count`, only when above 0. "Custody" folded shows the transfers that wait for approval plus the movements in suspense.
 - An open group shows no count on its label. Its items show them.
 
@@ -328,3 +329,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md) | The item Disclosure statement landed. The numbers of items are with it |
 | 2026-12-27 | [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) | Groups: the group Managed funds after Custody, with Funds and its count; the numbers of groups and items of each role. Counts, NG1, NG2, NG7: nine calls. Accepted, landed 2026-12-27 |
 | 2026-12-27 | [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) | Groups: the item Unit dealing in the group Managed funds, with no count, for a TenantAdmin, an Adviser and a ComplianceOfficer. Accepted, landed 2026-12-27 |
+| 2026-12-29 | [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) | "Counts": the open pricing errors are read from the call of the count of Funds and shown on no nav item. Accepted, landed 2026-12-29 |

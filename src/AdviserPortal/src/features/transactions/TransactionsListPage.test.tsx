@@ -16,6 +16,7 @@ import {
 import { filterBar } from "@/test/fieldWidths";
 import { feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { page as pageOf, pathOf } from "@/test/managedFunds";
+import { unitCompensation } from "@/test/pricingErrors";
 import { A, renderDealing, unitIssue } from "@/test/unitDealing";
 
 const transactionId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
@@ -564,7 +565,7 @@ describe("TransactionsListPage filters chosen by name (names-not-ids B5)", () =>
 });
 
 describe("TransactionsListPage of a deal in units (adviser-portal-fund-dealing UD25)", () => {
-  const deals = pageOf([unitIssue(), unitIssue({ id: "t-2", type: "UnitCancellation" })]);
+  const deals = pageOf([unitIssue(), unitIssue({ id: "t-2", type: "UnitCancellation" }), unitCompensation({ id: "t-3" })]);
 
   it("names the type of a deal in words on the list", async () => {
     stubBrowser("/transactions");
@@ -572,11 +573,15 @@ describe("TransactionsListPage of a deal in units (adviser-portal-fund-dealing U
       pathOf(request) === "/transactions" ? deals.clone() : undefined);
     expect(await screen.findByRole("link", { name: "Units issued" })).toHaveAttribute("href", `/transactions/${unitIssue().id}`);
     expect(screen.getByRole("link", { name: "Units cancelled" })).toBeInTheDocument();
+    // adviser-portal-fund-pricing-errors PE32.
+    expect(screen.getByRole("link", { name: "Compensation for a pricing error" })).toBeInTheDocument();
   });
 
   it("names the type of a deal in words on the tab Activity of its account", async () => {
     renderDealing(`${A}/activity`, { "/transactions": deals });
     expect(await screen.findByRole("link", { name: "Units issued" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Units cancelled" })).toBeInTheDocument();
+    // adviser-portal-fund-pricing-errors PE32.
+    expect(screen.getByRole("link", { name: "Compensation for a pricing error" })).toBeInTheDocument();
   });
 });

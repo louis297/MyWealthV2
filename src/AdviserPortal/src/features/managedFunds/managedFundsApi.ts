@@ -2,7 +2,8 @@ import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
 /** fund-units R41: the unit of a fund. `heldDate` is the day whose price is held, `dealtThrough` the last day whose
- * instructions are dealt, and `waitingInstructions` how many wait for a price (fund-dealing R45). */
+ * instructions are dealt, `waitingInstructions` how many wait for a price (fund-dealing R45), and `openPricingErrors` how many
+ * pricing errors still wait for something (fund-pricing-errors R44). */
 export type ManagedFundUnit = {
   instrumentId: string;
   symbol: string;
@@ -13,6 +14,7 @@ export type ManagedFundUnit = {
   unitsOnIssue: number;
   dealtThrough: string | null;
   waitingInstructions: number;
+  openPricingErrors: number;
 };
 
 export type ManagedFundAccount = { id: string; currency: string; name: string; status: string };
@@ -98,7 +100,10 @@ export type FundValuationLine = {
   symbol?: string;
   name?: string;
   exDay?: string;
-  /** fund-dealing R45: the dealing settlement of an ApplicationsReceivable or a RedemptionsPayable line. */
+  /** fund-pricing-errors R44: the pricing error of a CompensationReceivable line. */
+  pricingErrorId?: string;
+  /** fund-dealing R45, fund-pricing-errors R44: the dealing settlement of an ApplicationsReceivable, a RedemptionsPayable or a
+   * CompensationPayable line. */
   dealingSettlementId?: string;
   pricingDay?: string;
   direction?: string;
@@ -123,6 +128,9 @@ export type FundValuationLine = {
 /** fund-valuation R26: one day with its lines. */
 export type FundValuation = FundValuationSummary & { managedFundId: string; lines: FundValuationLine[]; valuedAt: string };
 
+/** fund-pricing-errors R44: the pricing error that names the day of a unit price. */
+export type UnitPricePricingError = { id: string; status: string; correctPrice: number; errorPercent: number };
+
 /** fund-units R42: a row of the list of unit prices. */
 export type UnitPriceSummary = {
   date: string;
@@ -135,6 +143,7 @@ export type UnitPriceSummary = {
   unitsOnIssue: number;
   movePercent: number | null;
   holdReasons: string[];
+  pricingError: UnitPricePricingError | null;
 };
 
 type PersonRef = { id: string; name: string };
@@ -196,9 +205,12 @@ export type UnitRegisterLine = {
   reason: string;
   dealingInstructionId: string | null;
   transactionId: string;
+  /** fund-pricing-errors R44: the pricing error of a line of a compensation. */
+  pricingErrorId?: string | null;
 };
 
-/** fund-units R9, fund-dealing R4: the seven fields of a row of pricing settings. */
+/** fund-units R9, fund-dealing R4, fund-pricing-errors R4: the nine fields of a row of pricing settings. A field that a body leaves
+ * out takes its starting value, so a form sends every one. */
 export type PricingTerms = {
   pricingWeekdays: string[];
   priceDecimals: number;
@@ -208,6 +220,8 @@ export type PricingTerms = {
   cutOffTime: string;
   minimumApplicationAmount: number;
   minimumHoldingUnits: number;
+  pricingErrorThresholdPercent: number;
+  minimumCompensationAmount: number;
 };
 
 /** fund-units R46: a row of pricing settings. `effectiveFrom` is null on the first row. */

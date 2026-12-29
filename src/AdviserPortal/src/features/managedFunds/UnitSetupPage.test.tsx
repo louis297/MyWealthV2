@@ -14,6 +14,8 @@ describe("Set up the units of a fund (adviser-portal-managed-funds FU16)", () =>
     await screen.findByRole("heading", { level: 2, name: "Set up the units" });
     expect(screen.getByText("The symbol and the launch price cannot be changed later.")).toBeInTheDocument();
     expect(screen.getByText("From now on the platform prices the fund for each pricing day and is the only source of that price.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Materiality threshold (%)")).toHaveValue("0.30");
+    expect(screen.getByLabelText("Least compensation (NZD)")).toHaveValue("0");
     type("Symbol", " EXBF ");
     type("Launch price", "1");
     setUp();
@@ -29,6 +31,9 @@ describe("Set up the units of a fund (adviser-portal-managed-funds FU16)", () =>
       cutOffTime: "02:00",
       minimumApplicationAmount: 0,
       minimumHoldingUnits: 0,
+      // adviser-portal-fund-pricing-errors PE28.
+      pricingErrorThresholdPercent: 0.3,
+      minimumCompensationAmount: 0,
       rowVersion: "AAAF",
     });
   });

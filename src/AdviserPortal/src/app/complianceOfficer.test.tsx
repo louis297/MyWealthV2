@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "@/app/router";
 import { advicePath, adviceReads, adviceWorld, assessmentId } from "@/test/advice";
@@ -12,6 +12,7 @@ import {
 import {
   F, fund, fundAccountId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
 } from "@/test/managedFunds";
+import * as pricingErrors from "@/test/pricingErrors";
 import { dealingFund, dealingSettlement, instruction, instructionDetail, instructionId, settlementDetail, settlementId } from "@/test/unitDealing";
 import { disclosureReads, disclosureWorld, firstLineId, noAdviserStatement, nothingGiven } from "@/test/disclosure";
 
@@ -324,6 +325,74 @@ describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-ma
       expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
     },
   );
+});
+
+describe("the pages of the pricing errors of a fund for a ComplianceOfficer (adviser-portal-fund-pricing-errors PE38)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  /** An error on which a TenantAdmin has every step at once, with a line that is not paid yet and a day that differs. */
+  const everyStep = { allowed: ["Change", "Delete", "Propose", "Withdraw", "Approve", "FollowUp"] };
+  const line = pricingErrors.compensationLine({
+    remedy: "OutsidePlatform", settled: false, appliedAt: "2026-12-28T13:00:58Z", documents: { notice: pricingErrors.notice("Succeeded") },
+  });
+  const reads = fundReads({
+    [F]: pricingErrors.fundWithUnit({ openPricingErrors: 1 }),
+    [pricingErrors.checksCall]: pageOf([pricingErrors.check()]),
+    [pricingErrors.dayCall]: pricingErrors.dayCheck(),
+    [pricingErrors.errorsPath]: pageOf([pricingErrors.errorSummary({ status: "Proposed" })]),
+    [pricingErrors.errorPath]: pricingErrors.appliedError(everyStep),
+    [pricingErrors.linesCall]: pageOf([line]),
+    [pricingErrors.dealsCall]: pageOf([pricingErrors.deal()]),
+  });
+  const world = (request: Request) => reads(request) ?? handler(request);
+  /** What a page only shows: the check of another range, another page of a table, a part of the page that is closed, a filter. */
+  const reading = /^(Copy id|Check|Previous|Next|Show .*|Hide .*|Deals.*|Compensation lines.*)$/;
+  const filters = /^(Only lines that differ|Open only|Below the least compensation.*)$/;
+
+  it.each([
+    [`${pricingErrors.checksPath}?from=2026-12-01&to=2026-12-24`, "At or above the threshold"],
+    [pricingErrors.dayPath, "At or above the threshold"],
+    [pricingErrors.errorsPath, "Proposed, waits for a second person"],
+    [pricingErrors.errorPath, "Taylor custodial NZD"],
+  ])("opens %s with nothing to record, to tick for an error or to press", async (path, shown) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world);
+
+    expect((await screen.findAllByText(shown, { exact: false }, { timeout: 3000 })).length).toBeGreaterThan(0);
+    const main = within(screen.getByRole("main"));
+    const ticks = main.queryAllByRole<HTMLInputElement>("checkbox").map((box) => box.labels?.[0]?.textContent ?? box.getAttribute("aria-label"));
+    expect(ticks.filter((name) => !filters.test(name ?? ""))).toEqual([]);
+    // The bar of the shell stands in the same landmark.
+    const buttons = main.queryAllByRole("button").filter((button) => !button.closest("header"));
+    expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent).filter((name) => !reading.test(name ?? ""))).toEqual([]);
+    expect(main.queryAllByRole("link", { name: /^(Edit|New .*|Record .*)$/ })).toEqual([]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(main.queryByText(/is asked for on the Reports page/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Funds/ })).toHaveAttribute("aria-current", "page");
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it("shows the lines and the deals of an error, and the state of a notice", async () => {
+    renderPortal(officer(), appRoutes, pricingErrors.errorPath, world);
+
+    const main = within(await screen.findByRole("main", {}, { timeout: 3000 }));
+    expect(await main.findByText("Taylor custodial NZD")).toBeInTheDocument();
+    expect(await main.findByText("Notice: Made")).toBeInTheDocument();
+    const deals = main.queryByRole("button", { name: /Deals/ });
+    if (deals) {
+      fireEvent.click(deals);
+    }
+    expect(await main.findByText("Sam custodial NZD")).toBeInTheDocument();
+  });
+
+  it.each([`${pricingErrors.errorsPath}/new`, `${pricingErrors.errorPath}/edit`])("shows /forbidden on the form %s", async (path) => {
+    renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
 });
 
 describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-fund-dealing UD26)", () => {

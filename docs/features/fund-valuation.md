@@ -503,7 +503,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-The page of a day with its lines is [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md), and the counts of a run are [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), both accepted and landed 2026-12-27. What follows is what this slice did.
+The page of a day with its lines is [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md), and the counts of a run are [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), both accepted and landed 2026-12-27. The lines `CompensationReceivable` and `CompensationPayable` are drawn by [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29). What follows is what this slice did.
 
 None in this slice. A fund's page with the net asset value of a day and its lines is MF6 (roadmap MF6). The routes of this slice are called from Scalar and from tests.
 
@@ -694,3 +694,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-28 | [fund-tax.md](fund-tax.md) accepted: R13, R26, R30, the line kinds `TaxPayable` and `TaxReceivable`. R22, the attribution step and four counts more. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R31, a pointer. No rule changed. Accepted 2026-12-29, landed 2026-12-29 |
 | 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R23, the limit step in the daily job. Accepted 2026-12-29, landed 2026-12-29 |
+| 2026-12-29 | [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) accepted: §9, a pointer to the fields of a pricing error that the file draws. No rule changed. Landed 2026-12-29 |

@@ -4,7 +4,7 @@ import { CheckField, Muted, Page, PageHeading, recordLinkClass, StatusBadge } fr
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatUnitPrice, fundStatusTone, waitsClass } from "@/features/managedFunds/fundText";
+import { formatUnitPrice, fundStatusTone, openErrorsOf, waitsClass } from "@/features/managedFunds/fundText";
 import { type ManagedFund, useGetManagedFundsQuery } from "@/features/managedFunds/managedFundsApi";
 import { formatUnits } from "@/features/managedFunds/units";
 import { canManageManagedFunds } from "@/features/session/roles";
@@ -23,6 +23,16 @@ function LastPrice({ unit }: { unit: ManagedFund["unit"] }) {
   ) : (
     <>Not priced yet</>
   );
+}
+
+/** adviser-portal-fund-pricing-errors PE26. */
+function OpenPricingErrors({ fund }: { fund: ManagedFund }) {
+  const open = openErrorsOf(fund);
+  return open ? (
+    <span className={cn("block text-xs", waitsClass)}>
+      <Link to={open.to} className={recordLinkClass}>{open.sentence}</Link>
+    </span>
+  ) : null;
 }
 
 /** adviser-portal-managed-funds "The list of the funds" (FU3). */
@@ -79,6 +89,7 @@ export function ManagedFundsPage() {
                       {item.unit?.heldDate ? (
                         <span className={cn("block text-xs", waitsClass)}>{`The unit price of ${item.unit.heldDate} is held.`}</span>
                       ) : null}
+                      <OpenPricingErrors fund={item} />
                     </TableCell>
                     <TableCell>{item.baseCurrency}</TableCell>
                     <TableCell>

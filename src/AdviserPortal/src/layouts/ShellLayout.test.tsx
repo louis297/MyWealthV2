@@ -19,7 +19,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
-import { fundsWithHeldPrices } from "@/test/managedFunds";
+import { fundsWithHeldPrices, fundsWithOpenErrors } from "@/test/managedFunds";
 
 const tenant: Tenant = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -594,6 +594,19 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     expect(Object.fromEntries(params)).toEqual({ enabledOnly: "true", pageSize: "100" });
     fireEvent.click(groupLabel("Managed funds")!);
     expect(countIn(groupLabel(/^Managed funds/))).toBe("2");
+  });
+
+  it("shows the open pricing errors on no item and in no folded group (pricing errors PE27)", async () => {
+    const { requests } = renderFees(feeUser(), shell, "/reports", (request) =>
+      new URL(request.url).pathname === "/api/managed-funds"
+        ? json(fundsWithOpenErrors(2, 3))
+        : serve({ transfers: 2, movements: 0, adjustments: 0 })(request));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Transfers/ }))).toBe("2"));
+    await waitFor(() => expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1));
+    expect(countIn(screen.getByRole("link", { name: /^Funds/ }))).toBeNull();
+    fireEvent.click(groupLabel("Managed funds")!);
+    expect(countIn(groupLabel(/^Managed funds/))).toBeNull();
   });
 
   it.each([
