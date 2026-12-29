@@ -557,7 +557,7 @@ Where each rule lives:
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20 max 100.
 
-No route applies an error, writes a register line, creates a `UnitIssue` or a `UnitCompensation`, or marks the firm's payment received. Neither BFF proxies the routes of this slice.
+No route applies an error, writes a register line, creates a `UnitIssue` or a `UnitCompensation`, or marks the firm's payment received. Neither BFF gained a prefix for the routes of this slice. The BFF of the Adviser Portal proxies `/managed-funds` since MF6, so the pages of [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted 2026-12-29) need no change of it.
 
 ### 8.1 Bodies
 
@@ -857,6 +857,8 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
+The pages of the Adviser Portal are [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted 2026-12-29, not landed). What follows is what this slice did.
+
 None in this slice. The pages are a portal spec of this item, written with it (roadmap §9): the check of a range of days, the pricing errors of a fund with their steps, the deals and the lines, a pricing error on the page of a unit price, and the Customer's view of a compensation and its notice. The routes of this slice are called from Scalar and from tests.
 
 Pages that exist show what they already show. The page of a unit price shows the published price and no `pricingError`. The transaction page shows a `UnitIssue` with its `unitDealing`, and a `UnitCompensation` with its leg, and no section for `pricingErrorCompensation`. The page of the dealing settlements of a fund lists a `Compensation` settlement with its direction as text. The page of a fund valuation shows the two new kinds by their names. The forms of the pricing settings send a whole row, so they must send the two new fields before a firm can change them; until the portal spec lands a new row written from a page takes the starting values. The Reports page of the Adviser Portal lists the Pricing Error Report when it is granted, with no form for its parameter.
@@ -1006,7 +1008,7 @@ Eight glossary terms are new, in [glossary.md](../glossary.md): **Pricing error*
 
 Still open, not this slice:
 
-- The pages, the BFF allow-lists and a pricing error in the rich seed (a portal spec of this item)
+- The Customer's view of a compensation and a pricing error in the rich seed ([customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md), [rich-seed-fund-tax.md](rich-seed-fund-tax.md); both in `review`). The pages of the Adviser Portal have their spec: [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted 2026-12-29)
 - Units cancelled for tax at a wrong price, and the tax of a compensation (MF9)
 - A second correction of a day whose error was applied
 - Units or money asked back from a unit holder who gained
@@ -1095,3 +1097,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-28 | [fund-tax.md](fund-tax.md) accepted: R14 to R16, R38, R40, R43, a unit holder tax line as a deal. R45, the refusal that follows. R46, answered. §6, `PricingErrorDeals`. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) accepted: R37, a pointer. No rule changed. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R46, answered. No pricing error changes. Accepted 2026-12-29, landed 2026-12-29 |
+| 2026-12-29 | [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) accepted: §8, §9 and "Still open", the pages of the Adviser Portal are that file. No rule changed. Not landed |

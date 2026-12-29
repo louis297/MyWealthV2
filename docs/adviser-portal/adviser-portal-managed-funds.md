@@ -3,7 +3,7 @@ title: Adviser Portal — Managed funds: the fund, its value and its price
 status: accepted
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-29
 related:
   - README.md
   - frontend-conventions.md
@@ -173,7 +173,7 @@ A held price is the one thing of this cut with a tone: the tone of something tha
 
 ## The list of the funds
 
-`/managed-funds`. A table from the list call, in the order of the read: Name (a link to the page of the fund), Base currency, Status, Valued through, Last unit price (`unit.lastPrice.price` with its date; "No unit" when `unit` is `null`; "Not priced yet" when the fund has a unit and no price), Units on issue. A fund whose `unit.heldDate` is not `null` has under its name, in the tone of something that waits: "The unit price of <heldDate> is held." A checkbox "Show closed funds", off to start. With no fund: "Your firm has no managed fund." For a TenantAdmin: "New fund".
+`/managed-funds`. A table from the list call, in the order of the read: Name (a link to the page of the fund), Base currency, Status, Valued through, Last unit price (`unit.lastPrice.price` with its date; "No unit" when `unit` is `null`; "Not priced yet" when the fund has a unit and no price), Units on issue. A fund whose `unit.heldDate` is not `null` has under its name, in the tone of something that waits: "The unit price of <heldDate> is held.", and one with open pricing errors says so ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE26; accepted 2026-12-29). A checkbox "Show closed funds", off to start. With no fund: "Your firm has no managed fund." For a TenantAdmin: "New fund".
 
 ### The form of a new fund
 
@@ -198,7 +198,7 @@ On every tab: the name; a line with the base currency, the status and the start 
 
 Three sections.
 
-**The fund.** A grid: Supervisor; Custodian; Valued through (`valuedThrough`, or "Not valued yet"); Net asset value (of the newest stored day, with its date and a link to that day; "Incomplete" beside it when `complete` is `false`); and, for a fund with a unit: Unit (the symbol), Launch price, Last unit price with its date, Units on issue, Priced through, Dealt through. Under the grid: "The value and the price of a day are worked out two days after it, when its prices and exchange rates no longer change."
+**The fund.** A grid: Supervisor; Custodian; Valued through (`valuedThrough`, or "Not valued yet"); Net asset value (of the newest stored day, with its date and a link to that day; "Incomplete" beside it when `complete` is `false`); and, for a fund with a unit: Unit (the symbol), Launch price, Last unit price with its date, Units on issue, Priced through, Dealt through. Under the grid: "The value and the price of a day are worked out two days after it, when its prices and exchange rates no longer change." The open pricing errors of the fund are a sentence there ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE26; accepted 2026-12-29).
 
 **What comes next**, only while something of the list is missing, for a TenantAdmin, each as one sentence:
 
@@ -224,7 +224,7 @@ Two tables, **Assets** and **Liabilities**, in the order of the read. Columns: W
 
 - An `Account` line names the account as a link to `/accounts/:accountId/valuation` opened on this day, with "Cash <cash>, holdings <holdingsValue>" under it, and "<unvaluedCount> holding(s) could not be valued" when its `valuationComplete` is `false`.
 - A `DividendReceivable` line reads "<symbol> <name>, ex day <exDay>", with "Gross <grossAmount>, foreign tax <foreignTax>" under it and a link to the corporate action.
-- The lines of the other four kinds are drawn by the cuts that own them ([adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) UD27; [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) FC17). Until they land such a line shows the words of its kind, its amount and its value.
+- The lines of the other four kinds are drawn by the cuts that own them ([adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) UD27; [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) FC17). Until they land such a line shows the words of its kind, its amount and its value. The kinds `CompensationReceivable` and `CompensationPayable` are of [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (PE34; accepted 2026-12-29).
 
 With no liability: "Nothing owed on this day." Under the tables: "Interest that the fund's bank has not paid yet is in no line." A day with no fund valuation (404) shows "This day is not valued." and the link to the tab.
 
@@ -236,10 +236,11 @@ For a fund with a unit:
 
 - **The chart** "Unit price": the `Published` prices of the one chart call, oldest to newest, as a line, by [adviser-portal-chart-look.md](adviser-portal-chart-look.md). With fewer than two prices the chart is not drawn. Under it: "The newest 100 published prices."
 - **The table** from `GET F/unit-prices`, newest day first: Pricing day (a link), Status, Price (empty unless `Published`), Worked out (`workedOutPrice`, shown when the record is not `Published` or the two differ), Move (`movePercent` with a sign and "%"), Net asset value, Units on issue, and the words of the hold reasons. Filters: Status, From, To. A pager. With no row: "No pricing day of this fund is priced yet."
+- **The pricing errors.** Over the chart the links "Pricing errors" and "Check past prices", and in the table the column "Pricing error" ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE2, PE25; accepted 2026-12-29).
 
 ### Set up the units
 
-`/managed-funds/:id/unit/new`. Fields: Symbol (under it "The symbol and the launch price cannot be changed later."); Launch price; and the seven fields of the form of pricing settings below, each with its starting value filled in. "Save" sends `POST F/unit` with the fund's `rowVersion` and opens the tab Unit prices. Over the button: "From now on the platform prices the fund for each pricing day and is the only source of that price." A 400 is shown at its field, and one under the empty key over the button.
+`/managed-funds/:id/unit/new`. Fields: Symbol (under it "The symbol and the launch price cannot be changed later."); Launch price; and the nine fields of the form of pricing settings below, each with its starting value filled in. "Save" sends `POST F/unit` with the fund's `rowVersion` and opens the tab Unit prices. Over the button: "From now on the platform prices the fund for each pricing day and is the only source of that price." A 400 is shown at its field, and one under the empty key over the button.
 
 ### The unit price of a day
 
@@ -277,6 +278,8 @@ For the person who stated the value, in the place of "Approve": "A second person
 
 After a 204 the page reads the record and the fund again and, for a record that is now `Published` or `NotPriced`, shows: "Settled. The next valuation run takes the fund up from here; it runs every day at 13:00 UTC." A 400 is shown in the dialog; after a 409 the page reads the record again and says that another person changed it.
 
+A day that a pricing error names has a section **Pricing error**, and a published price has the links that check the day and record an error ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE25; accepted 2026-12-29).
+
 A date with no record (404) shows "No unit price was worked out for this day: it is not a pricing day, or it is not priced yet." and the link to the tab.
 
 ### Register
@@ -287,7 +290,7 @@ For a fund with no unit: the sentence of the tab Unit prices.
 - "Units on issue: <unitsOnIssue>" and "<totalCount> unit holder(s)".
 - A table from `items`: Customer (a link to the Customer), Account (a link), Address (the lines and the name of the country; "No address recorded" for `null`), Units, First issued, Last changed. A pager. With none: "Nobody holds a unit of this fund."
 - Under the table: "The register dates an issue or a cancellation on its pricing day. The ledger books it when it is dealt, two days later or more, so the holdings of an account can differ from this list for the days between."
-- **Lines**, folded shut: a table from `GET F/unit-register/lines`, newest first: Day, Kind, Reason, Units, Customer, Account, and the links "Instruction" (`/dealing-instructions/:id`, from the cut of dealing) and "Transaction". Filters From and To, and a pager of its own.
+- **Lines**, folded shut: a table from `GET F/unit-register/lines`, newest first: Day, Kind, Reason, Units, Customer, Account, and the links "Instruction" (`/dealing-instructions/:id`, from the cut of dealing) and "Transaction". A line of a compensation links to its pricing error in the place of an instruction ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE35; accepted 2026-12-29). Filters From and To, and a pager of its own.
 
 ### Settings
 
@@ -295,16 +298,16 @@ Two sections.
 
 **Details.** The name, the start day, the supervisor and the custodian, with "Edit" for a TenantAdmin (the form of the header).
 
-**Pricing and dealing settings**, for a fund with a unit. A table from the list call, the first row first: From ("The fund's first day" on the first row, else `effectiveFrom`), State, Pricing days (the weekdays, shortened: "Mon to Fri" for the five), Price decimals, Unit decimals, Price move limit, Cut-off (`cutOffTime` with "UTC"), Least application, Least holding. For a TenantAdmin of an Open fund: "New settings from a day"; and on a `Pending` row "Edit" and "Remove" (which asks once and sends `DELETE`).
+**Pricing and dealing settings**, for a fund with a unit. A table from the list call, the first row first: From ("The fund's first day" on the first row, else `effectiveFrom`), State, Pricing days (the weekdays, shortened: "Mon to Fri" for the five), Price decimals, Unit decimals, Price move limit, Cut-off (`cutOffTime` with "UTC"), Least application, Least holding, and the Materiality threshold and Least compensation of [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (PE28; accepted 2026-12-29). For a TenantAdmin of an Open fund: "New settings from a day"; and on a `Pending` row "Edit" and "Remove" (which asks once and sends `DELETE`).
 
-The form of a row (`…/settings/pricing/new`, `…/:settingsId/edit`): From (a date after today); Pricing days (seven checkboxes); Price decimals and Unit decimals (0 to 8); Price move limit in percent; Cut-off time in UTC; Least application in the base currency; Least holding in units. A new row starts with the values of the row in effect today. Over the button: "A row takes effect on its day and cannot be changed from then on. A change is made by a new row from a later day. None of these values is a rule of law: set them to your firm's governing document." A 400 is shown at its field; a 409 `unit_pricing_settings_in_effect` shows its `detail` and reads the rows again.
+The form of a row (`…/settings/pricing/new`, `…/:settingsId/edit`): From (a date after today); Pricing days (seven checkboxes); Price decimals and Unit decimals (0 to 8); Price move limit in percent; Cut-off time in UTC; Least application in the base currency; Least holding in units; and the two fields of [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (PE28), so that a row sends nine fields. A new row starts with the values of the row in effect today. Over the button: "A row takes effect on its day and cannot be changed from then on. A change is made by a new row from a later day. None of these values is a rule of law: set them to your firm's governing document." A 400 is shown at its field; a 409 `unit_pricing_settings_in_effect` shows its `detail` and reads the rows again.
 
 ---
 
 ## The count and the Dashboard
 
 - The nav item Funds has a count for a TenantAdmin: the number of Open funds whose `unit.heldDate` is not `null`, from the one list call of "Calls". It follows the rules of a nav count ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md), "Counts"). A ComplianceOfficer has no count.
-- The Dashboard panel "Waiting for someone" ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md)) gains a line for the same count: "Unit prices held", which opens `/managed-funds`.
+- The Dashboard panel "Waiting for someone" ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md)) gains a line for the same count: "Unit prices held", which opens `/managed-funds`. The line "Pricing errors" after it is read from the same call and is the count of no nav item ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE27; accepted 2026-12-29).
 
 ---
 
@@ -571,3 +574,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-27 | Written, for review. Eighteen points wait for confirmation |
 | 2026-12-27 | Accepted. The eighteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: S2 writes dealt applications and a completed settlement, its start day, the order of the close and the runs, the accounts of the unit holders; FU37 and FU38 as the pages are. Not landed |
 | 2026-12-27 | Landed. "Found while building" added; "Tests" names where the tests are. The words of a last price with no record, and which side of the seed checks the four accounts, corrected |
+| 2026-12-29 | [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) accepted: the links and the column of the tab Unit prices, the section Pricing error of a unit price, the sentence on Overview and on the list, the nine fields of a row of pricing settings, two kinds of line, the register line of a compensation, and the Dashboard line "Pricing errors". Not landed |

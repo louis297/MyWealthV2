@@ -1,6 +1,6 @@
 ---
 title: "Adviser Portal — Managed funds: pricing errors"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
 updated: 2026-12-29
@@ -41,7 +41,7 @@ It adds, under the tab **Unit prices** of the page of a fund: the **price check*
 
 It needs **no server change**. Its routes are under `/managed-funds`, which [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1 put on the allow-list of the BFF; `/reports`, `/transactions` and `/statement-lines` are proxied today. It needs one small change to a shared component of the portal, the page tabs (point 1).
 
-**Status is `review`** (2026-12-29). It is not a build contract. The fourteen points of "Points to confirm" wait for confirmation. It is built after the three Adviser Portal cuts of MF6, which have landed, and before or after the other eight specs of §9.1.
+**Status is `accepted`** (2026-12-29), not landed. It is a build contract. Its fourteen points were confirmed as recommended ("Points confirmed"). It is built after the three Adviser Portal cuts of MF6, which have landed, and before or after the other eight specs of §9.1.
 
 Nothing on a page of this cut says that an error the platform records is a pricing error under the Act, that a difference is or is not material, that a person was restored, or that a notice or a report is the one a regulation asks for (fund-pricing-errors §11; roadmap P9). A page says what the platform measured, what the firm stated, and what two people of the firm decided.
 
@@ -152,7 +152,7 @@ No call of this cut is sent for an Adviser, but those of a Transaction and of th
 | `form` of a deal: `Units`, `Amount`, `All`; `null` | The words of [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md); nothing |
 | `side` of a check line: `Asset`, `Liability` | "Asset", "Liability" |
 | `kind` of a check line | The words of the kind on the page of a fund valuation; a kind with no words there shows its name |
-| Status of a notice: `Queued`, `Running`; `Succeeded`; `Failed` | "Being made"; a link that downloads it; "Could not be made" |
+| Status of a notice: `Queued`, `Running`; `Succeeded`; `Failed` | "Notice: Being made"; the link "Notice", which downloads it; "Notice: Could not be made" |
 | Kind of a fund valuation line: `CompensationReceivable`, `CompensationPayable` | "Compensation not yet paid by the firm", "Compensation not yet paid to former unit holders" |
 | `direction` `Compensation` | "Compensation: the fund pays the client money account" |
 | Reason of a register line `PricingErrorCompensation` | "Pricing error compensation" |
@@ -280,7 +280,7 @@ A table from the lines call, in the order of the read: Customer (a link); Accoun
 - `OutsidePlatform` with `paidOutside`: "Paid outside the platform on <paidOn>: <note>", and "<by.name>, <at>".
 - Any other line: nothing.
 
-**Notice**, from `documents.notice`, is drawn as a trade document of a fill ([adviser-portal-reports.md](adviser-portal-reports.md) D126): a link "Notice" that downloads the file when its status is `Succeeded`; "Notice, being made"; "Notice, could not be made", with "Make again" for a TenantAdmin. `null` shows nothing. A ComplianceOfficer reads the name and the state and has no link: the download of a Customer's document answers 403 for the role (point 10). Under the table: "The platform stores a notice and sends it to nobody. Giving it to the person is your firm's to do."
+**Notice**, from `documents.notice`, is drawn as a trade document of a fill ([adviser-portal-reports.md](adviser-portal-reports.md) D126): a link "Notice" that downloads the file when its status is `Succeeded`; "Notice: Being made"; "Notice: Could not be made", with "Make again" for a TenantAdmin. `null` shows nothing. A ComplianceOfficer reads the name and the state and has no link: the download of a Customer's document answers 403 for the role (point 10). Under the table: "The platform stores a notice and sends it to nobody. Giving it to the person is your firm's to do."
 
 Filters: Position; Remedy; "Below the least compensation only" (`belowMinimum=true`). A pager. With no line: "Nobody dealt at a price of this error." With a filter that finds nothing: "No line matches these filters."
 
@@ -307,7 +307,7 @@ A section, folded shut, read when it is opened. A table from the deals call, in 
 - **The unit register.** A line with the reason `PricingErrorCompensation` shows its words and, in the place of "Instruction", the link "Pricing error" (`pricingErrorId`). The link "Transaction" stays.
 - **A bank receipt.** A line with `pricingErrorId` links to the pricing error, under the fund of its bank account (`managedFundId`), shows the method in its words, and accepts no action: "Undo match" is not shown. An unmatched line with the reason `SettlementMismatch` whose reference starts with `PE-`, the platform's reference of a firm compensation payment, has the words of the table above and the sentence "Return it to the payer, or ignore it with a note."
 - **A bank reconciliation.** The item `UnitDealingUnsettled` reads "Units dealt or compensation credited, money not yet moved": it is also the item of the cash leg of a compensation (fund-pricing-errors R35).
-- **The Reports page.** For a TenantAdmin, "Run" of `pricing-error-report` shows two selects in the place of "parameters not available in this version". "Fund" has the funds of `GET /managed-funds?pageSize=100` by name, with " (closed)" after a Closed one, and the only fund chosen when there is one. "Pricing error" has the errors of the chosen fund that are no draft, each "<firstDay> to <lastDay> · <status>". Generate sends `{ reportId, parameters: { pricingErrorId } }`. With no fund: "Your firm has no managed fund." With no such error: "This fund has no pricing error to report. A draft has no report." A 400 is shown at the form with the server's message. Above the button: "Each run prints the error as it is at that time. Ask again when more is known." The report takes no schedule, so "New schedule" does not offer it. In History a row of the report shows "A pricing error" as its parameters and "The firm" in the column **For**. The server lists the report to a TenantAdmin only, so an Adviser and a ComplianceOfficer see none of it.
+- **The Reports page.** For a TenantAdmin, "Run" of `pricing-error-report` shows two selects in the place of "parameters not available in this version". "Fund" has the funds of `GET /managed-funds?pageSize=100` by name, with " (closed)" after a Closed one, and the only fund chosen when there is one. "Pricing error" has the errors of the chosen fund that are no draft, each "<firstDay> to <lastDay> · <status>". Generate sends `{ reportId, parameters: { pricingErrorId } }`. With no fund: "Your firm has no managed fund." With no such error: "This fund has no pricing error to report. A draft has no report." A 400 is shown at the form with the server's message. Above the button: "Each run prints the error as it is at that time. Ask again when more is known." The report takes no schedule, so "New schedule" does not offer it. The list of the reports has "The firm" in the column **For**. In History, under the filter **For** "The firm", a row of the report shows "A pricing error" as its parameters. The server lists the report to a TenantAdmin only, so an Adviser and a ComplianceOfficer see none of it.
 - **Close account and the closure of an account.** The refusals of fund-pricing-errors R45 are shown as the server words them, where the page shows a refusal today.
 
 ---
@@ -384,9 +384,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+All fourteen were confirmed as recommended on 2026-12-29, with the acceptance. Each point states the recommendation, which the sections above are written by, and the alternative.
 
 1. **The new pages are beside `/unit-prices`, and the tab Unit prices is made current on them.** Recommended: the routes that the nine specs of §9.1 share, `/managed-funds/:id/pricing-errors` and `/managed-funds/:id/price-checks`. The shared page tabs make a tab current on its own route and under it only, so a tab gains an optional list of other paths it is current on. It is the first tab of the portal that needs it. Alternative: the routes under the tab, `/managed-funds/:id/unit-prices/errors` and `…/unit-prices/checks`, as the pages of Charges and Dealing are under their tabs. That needs no change to the component, and puts two fixed words beside the route `/unit-prices/:date`.
 2. **Two links over the chart, and two lists of their own.** Recommended: a pricing error and a price check are rare, and the tab stays the prices. Alternative: sections on the tab itself, which makes the tab three lists long.
@@ -402,6 +402,12 @@ Each point states the recommendation, which the sections above are written by, a
 12. **The two new settings are in the one form of a row.** Recommended: a body carries the whole row (fund-pricing-errors R4), so the form sends nine fields. A new row starts from the row in effect, so a threshold that a firm set stays until it changes it.
 13. **A tax deal has its words, and links to the tax lines of its Account.** Recommended: no page takes the id of one tax line, and the deal names its Account. The page `/accounts/:id/fund-tax` is of [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), so the link is drawn from the cut that lands second. Alternative: no link, and `fundTaxLineId` is read by nothing.
 14. **The follow-up is a dialog on the page of the error, in every status.** Recommended: it is two fields that the firm writes when they are known, and the server takes it in every status (R24). Alternative: fields of the form, which is for a draft only.
+
+### Found at acceptance
+
+- **The words of a notice are those of a trade document.** The first text wrote "Notice, being made". The document of a fill, which this one is drawn as, reads "<name>: Being made" and "<name>: Could not be made", so a notice does too.
+- **History has no column For.** The list of the reports and the table of the schedules have one; History has a filter of that name. The text of the Reports page is corrected; PE37 is not changed.
+- **The tax lines of an Account have no page yet** (point 13), so a tax deal has its words and no link in this cut. The link is drawn by [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md).
 
 ### Found while writing
 
@@ -432,7 +438,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2026-12-29). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -457,3 +463,4 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Fourteen points wait for confirmation |
+| 2026-12-29 | Accepted. The fourteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the words of a notice, the filter For of History, and a tax deal with no link. Not landed |
