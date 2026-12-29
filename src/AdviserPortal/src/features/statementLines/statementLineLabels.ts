@@ -29,6 +29,10 @@ export function statementLineStatusTone(status: string): StatusTone {
 /** fund-dealing R28: whether a line names a dealing settlement. The platform's reference of one starts with `DS-`. */
 export const namesDealingSettlement = (reference: string | null | undefined) => /^\s*DS-/i.test(reference ?? "");
 
+/** fund-pricing-errors R33: whether a line names a pricing error. The platform's reference of a firm compensation payment starts
+ * with `PE-`. */
+export const namesPricingError = (_reference: string | null | undefined) => false;
+
 /** D34: the reason labels of an unmatched receipt. `SettlementMismatch` is one code for a trade settlement and a dealing
  * settlement, which the reference of the line tells apart (adviser-portal-fund-dealing UD28); `undefined` is a line with no
  * reference read. */

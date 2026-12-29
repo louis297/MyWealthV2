@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runStatusTone } from "@/features/bankReconciliations/bankReconciliationLabels";
+import { kindLabel, runStatusTone } from "@/features/bankReconciliations/bankReconciliationLabels";
 
 describe("runStatusTone (adviser-portal-page-pass PP2)", () => {
   it.each([
@@ -13,5 +13,11 @@ describe("runStatusTone (adviser-portal-page-pass PP2)", () => {
 
   it("gives an account with no run the tone neutral", () => {
     expect(runStatusTone(null)).toBe("neutral");
+  });
+});
+
+describe("the words of an item of a run (adviser-portal-fund-pricing-errors PE36)", () => {
+  it("names the units dealt and the compensation credited whose money has not moved", () => {
+    expect(kindLabel("UnitDealingUnsettled")).toBe("Units dealt or compensation credited, money not yet moved");
   });
 });

@@ -1250,7 +1250,7 @@ describe("TransactionDetailPage of a pricing error (adviser-portal-fund-pricing-
     const [leg] = unitIssue().cash;
     show(
       unitIssue({
-        type: "Deposit", source: { kind: "PricingErrorPayment", id: errorId }, unitDealing: null,
+        type: "TransferIn", source: { kind: "PricingErrorPayment", id: errorId }, unitDealing: null,
         cash: [{ ...leg, accountId: fundAccountId, customerId: null, customerName: null, ...ofFund, amount: 239.3 }],
         pricingErrorPayment: { managedFundId: fundId, pricingErrorId: errorId },
       }),

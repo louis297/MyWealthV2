@@ -618,7 +618,7 @@ describe("the dealing settlements of a run (adviser-portal-fund-dealing UD28)", 
       openDealingSettlements: { count: 2, amount: 1500 },
     });
 
-    const item = screen.getByText("Units dealt, money not yet moved").closest("[data-slot=card]") as HTMLElement;
+    const item = screen.getByText("Units dealt or compensation credited, money not yet moved").closest("[data-slot=card]") as HTMLElement;
     expect(item).toHaveTextContent("2 transactions");
     expect(screen.getByText("Open dealing settlements: 2, 1,500.00 USD")).toBeInTheDocument();
     // An item of a run has no reference, so it cannot say of which kind the settlement is.
