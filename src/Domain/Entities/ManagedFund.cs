@@ -293,9 +293,10 @@ public class ManagedFund : BaseAuditableEntity
     /// <paramref name="settings"/> on, and never a day that is not valued.</summary>
     public void MarkIncomeWorkedOut(FundTaxSettings settings, DateOnly day)
     {
-        if (day != NextDayOfIncome(settings) || ValuedThrough is not { } valued || day > valued)
+        if (day != NextDayOfIncome(settings) || !settings.IsTaxedOn(day) || ValuedThrough is not { } valued || day > valued)
         {
-            throw new DomainException("The income of a managed fund is worked out one day at a time, and never for a day that is not valued.");
+            throw new DomainException(
+                "The income of a managed fund is worked out one day at a time, and never for a day that is not valued or is after its last PIE day.");
         }
 
         IncomeThrough = day;
@@ -312,7 +313,7 @@ public class ManagedFund : BaseAuditableEntity
     /// <paramref name="settings"/> on, and never a day whose income is not worked out.</summary>
     public void MarkAttributed(FundTaxSettings settings, DateOnly day)
     {
-        if (day != NextDayToAttribute(settings) || IncomeThrough is not { } worked || day > worked)
+        if (day != NextDayToAttribute(settings) || !settings.IsTaxedOn(day) || IncomeThrough is not { } worked || day > worked)
         {
             throw new DomainException("The income of a managed fund is attributed one day at a time, and never before it is worked out.");
         }

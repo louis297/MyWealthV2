@@ -68,7 +68,8 @@ public sealed record FundTaxYear
     public static bool IsFinal(IEnumerable<FundTaxQuarter> quarters, DateOnly? multiRatePieTo = null)
     {
         ArgumentNullException.ThrowIfNull(quarters);
-        return quarters.Any(quarter => quarter is { Quarter: FundTaxRules.LastQuarter, Status: FundTaxQuarterStatus.Applied });
+        return quarters.Any(quarter =>
+            quarter.Status == FundTaxQuarterStatus.Applied && (quarter.Quarter == FundTaxRules.LastQuarter || quarter.To == multiRatePieTo));
     }
 
     /// <summary>R30: the year of <paramref name="quarters"/>, with their lines: every quarter of one fund in one tax year. The only
@@ -83,7 +84,7 @@ public sealed record FundTaxYear
 
         var ordered = quarters.OrderBy(quarter => quarter.Quarter).ToList();
         var applied = ordered.Where(quarter => quarter.Status == FundTaxQuarterStatus.Applied).ToList();
-        var final = IsFinal(ordered);
+        var final = IsFinal(ordered, multiRatePieTo);
         return new FundTaxYear
         {
             TaxYear = ordered[0].TaxYear,

@@ -105,7 +105,9 @@ public class MakeInlandRevenueFileCommandHandler(IApplicationDbContext db, ICurr
         var year = (await UnitHolderTaxSummaries.YearsOfFundAsync(db, fund, [taxYear], cancellationToken)).SingleOrDefault();
         if (year is not { Final: true })
         {
-            throw ManagedFundRules.Error(string.Empty, $"The tax of this fund for tax year {taxYear} is not applied through 31 March {taxYear} yet.");
+            var lastPieDay = (await FundTaxSettingsReader.LastPieDaysAsync(db, fund.TenantId, [fund.Id], cancellationToken))[fund.Id];
+            throw ManagedFundRules.Error(
+                string.Empty, $"The tax of this fund for tax year {taxYear} is not applied through {FundTaxYearText.LastDayOf(taxYear, lastPieDay)} yet.");
         }
 
         if (year.CertificateCount == 0)

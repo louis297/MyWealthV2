@@ -43,7 +43,7 @@ internal static class FundReturnReader
     private static async Task<FundTaxHistory?> TaxAsync(
         IApplicationDbContext db, ManagedFund fund, DateOnly through, CancellationToken cancellationToken)
     {
-        if (await FundTaxSettingsReader.Of(db, fund).Select(row => (DateOnly?)row.MultiRatePieFrom).SingleOrDefaultAsync(cancellationToken) is not { } pieFrom)
+        if (await FundTaxSettingsReader.Of(db, fund).SingleOrDefaultAsync(cancellationToken) is not { } settings)
         {
             return null;
         }
@@ -57,6 +57,6 @@ internal static class FundReturnReader
                           && row.AppliedDay <= through)
             .Select(row => new AppliedTaxQuarter(row.To, row.AppliedDay!.Value, row.Price!.Value))
             .ToListAsync(cancellationToken);
-        return new FundTaxHistory(pieFrom, fund.AttributedThrough, days, quarters);
+        return new FundTaxHistory(settings.MultiRatePieFrom, fund.AttributedThrough, days, quarters, settings.MultiRatePieTo);
     }
 }

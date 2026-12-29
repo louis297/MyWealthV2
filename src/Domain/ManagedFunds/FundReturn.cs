@@ -121,13 +121,14 @@ public sealed record FundReturn(
             return FundReturnAfterTax.None(FundReturnTaxStatus.NoTaxSettings);
         }
 
-        // A period that ends before the first day of income waits for none.
-        if (tax.MultiRatePieFrom <= to && !(tax.AttributedThrough >= to))
+        // A period that ends before the first day of income waits for none, and no day after the last PIE day has any (fund-limits R25).
+        var lastDayOfIncome = tax.MultiRatePieTo < to ? tax.MultiRatePieTo : to;
+        if (tax.MultiRatePieFrom <= to && !(tax.AttributedThrough >= lastDayOfIncome))
         {
             return FundReturnAfterTax.None(FundReturnTaxStatus.NotAttributed);
         }
 
-        var holder = ModelUnitHolder.Walk(openingDay, to, tax.Days, tax.AppliedQuarters);
+        var holder = ModelUnitHolder.Walk(openingDay, to, tax.Days, tax.AppliedQuarters, tax.MultiRatePieTo);
         appliedDays = [.. holder.Stretches.Where(stretch => stretch.AppliedDay is not null).Select(stretch => stretch.AppliedDay!.Value)];
         var value = ModelUnitHolder.Round((holder.Units * closing.Price) - holder.AccruedTax);
         var firstDay = openingDay.AddDays(1);

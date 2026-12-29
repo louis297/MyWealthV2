@@ -49,14 +49,15 @@ public sealed record ModelUnitHolder(decimal Units, decimal AccruedTax, IReadOnl
             }
 
             var quarter = FundTaxRules.QuarterOf(day);
-            if (day == quarter.To || day == to)
+            var ends = day == quarter.To || day == multiRatePieTo;
+            if (ends || day == to)
             {
                 var stretch = Tax(day, taxable, imputation, carried + Round(foreignTax), out var left);
                 carried = quarter.Quarter == FundTaxRules.LastQuarter ? 0m : left;
                 (taxable, imputation, foreignTax) = (0m, 0m, 0m);
 
                 // A stretch that ends inside its quarter is accrued, and so is a quarter that is applied after the period or not yet.
-                if (day == quarter.To && appliedQuarters.Where(row => row.To == day && row.AppliedDay <= to).Take(1).ToList() is [var applied])
+                if (ends && appliedQuarters.Where(row => row.To == day && row.AppliedDay <= to).Take(1).ToList() is [var applied])
                 {
                     stretch = stretch with { AppliedDay = applied.AppliedDay };
                     toApply.Add((applied, stretch.NetTax));

@@ -205,6 +205,7 @@ public sealed record FundUpdateFigures(
         Add(FundUpdateNote.ReturnsFromUnitPrices, true);
         Add(FundUpdateNote.NoMarketIndex, true);
         Add(FundUpdateNote.TaxFrom, returns.Exists(result => result.AfterTax.TaxFrom > result.From));
+        Add(FundUpdateNote.TaxTo, figures.MultiRatePieTo < figures.QuarterEnd);
         Add(FundUpdateNote.NoTax, figures.AfterTaxStatus == FundReturnTaxStatus.NoTaxSettings);
         Add(FundUpdateNote.TaxIncomplete, figures.IncompleteTaxDays > 0);
         notes.AddRange(figures.PricingErrors.Select(_ => FundUpdateNote.PricingError));

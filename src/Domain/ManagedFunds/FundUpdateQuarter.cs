@@ -47,6 +47,8 @@ public static class FundUpdateQuarter
             return FundUpdateNotReady.NotDealt;
         }
 
-        return multiRatePieFrom <= quarterEnd && !(attributedThrough >= quarterEnd) ? FundUpdateNotReady.NotAttributed : null;
+        // Fund-limits R25: a day after the last PIE day has no income to wait for.
+        var lastDayOfIncome = multiRatePieTo < quarterEnd ? multiRatePieTo : quarterEnd;
+        return multiRatePieFrom <= quarterEnd && !(attributedThrough >= lastDayOfIncome) ? FundUpdateNotReady.NotAttributed : null;
     }
 }

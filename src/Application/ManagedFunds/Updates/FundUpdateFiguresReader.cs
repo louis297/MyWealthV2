@@ -9,19 +9,19 @@ using MyWealthV2.Domain.Valuations;
 namespace MyWealthV2.Application.ManagedFunds.Updates;
 
 /// <summary>Fund-update R16: what decides which quarter ends a fund has and whether one is ready.</summary>
-internal sealed record FundUpdateState(ManagedFund Fund, DateOnly? FirstPriceDay, DateOnly? MultiRatePieFrom)
+internal sealed record FundUpdateState(ManagedFund Fund, DateOnly? FirstPriceDay, FundTaxSettings? Tax)
 {
     public static async Task<FundUpdateState> ReadAsync(IApplicationDbContext db, ManagedFund fund, CancellationToken cancellationToken) => new(
         fund,
         await FundReturnReader.FirstPriceDayAsync(db, fund, cancellationToken),
-        await FundTaxSettingsReader.Of(db, fund).Select(row => (DateOnly?)row.MultiRatePieFrom).SingleOrDefaultAsync(cancellationToken));
+        await FundTaxSettingsReader.Of(db, fund).SingleOrDefaultAsync(cancellationToken));
 
     /// <summary>The latest first; none for a fund with no unit.</summary>
     public IReadOnlyList<DateOnly> QuarterEnds(DateOnly today) =>
         Fund.HasUnit ? FundUpdateQuarter.QuarterEndsOf(FirstPriceDay ?? Fund.StartDate, today) : [];
 
     public FundUpdateNotReady? NotReady(DateOnly quarterEnd) =>
-        FundUpdateQuarter.Readiness(FirstPriceDay, Fund.DealtThrough, MultiRatePieFrom, Fund.AttributedThrough, quarterEnd);
+        FundUpdateQuarter.Readiness(FirstPriceDay, Fund.DealtThrough, Tax?.MultiRatePieFrom, Fund.AttributedThrough, quarterEnd, Tax?.MultiRatePieTo);
 }
 
 /// <summary>Fund-update R17: everything the figures of a ready quarter end rest on, for the read and for the report. The caller runs it in

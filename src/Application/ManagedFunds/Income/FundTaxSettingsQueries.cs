@@ -68,12 +68,12 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
             Convert.ToBase64String(settings.RowVersion ?? []));
     }
 
-    /// <summary>R21, R28: what the next day of income waits for, by the rule of the valuation run; none while that day is not valued
-    /// yet.</summary>
+    /// <summary>R21, R28: what the next day of income waits for, by the rule of the valuation run; none while that day is not valued yet, and
+    /// after the last PIE day (fund-limits R25).</summary>
     private async Task<FundIncomeWaitDto?> WaitingForAsync(ManagedFund fund, FundTaxSettings settings, CancellationToken cancellationToken)
     {
         var day = fund.NextDayOfIncome(settings);
-        if (fund.ValuedThrough is not { } valued || day > valued)
+        if (fund.ValuedThrough is not { } valued || day > valued || !settings.IsTaxedOn(day))
         {
             return null;
         }
@@ -96,6 +96,13 @@ internal static class FundTaxSettingsReader
         await db.FundTaxSettings.AsNoTracking().Where(row => row.ManagedFundId == fundId)
             .Select(row => (DateOnly?)row.MultiRatePieFrom).SingleOrDefaultAsync(cancellationToken);
 
+    /// <summary>Fund-limits R25: the last PIE day of each fund that has one, and <c>null</c> for any other.</summary>
+    public static async Task<LastPieDays> LastPieDaysAsync(
+        IApplicationDbContext db, int tenantId, IReadOnlyCollection<int> fundIds, CancellationToken cancellationToken) =>
+        new(await db.FundTaxSettings.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && fundIds.Contains(row.ManagedFundId) && row.MultiRatePieTo != null)
+            .ToDictionaryAsync(row => row.ManagedFundId, row => row.MultiRatePieTo!.Value, cancellationToken));
+
     /// <summary>R28, fund-limits R34: the first and the last PIE day of each fund that has tax settings.</summary>
     public static async Task<IReadOnlyDictionary<int, FundPieDays>> PieDaysAsync(
         IApplicationDbContext db, IReadOnlyCollection<int> fundIds, CancellationToken cancellationToken) =>
@@ -106,3 +113,9 @@ internal static class FundTaxSettingsReader
 
 /// <summary>From which day a fund is a multi-rate PIE, and through which day when the firm states one.</summary>
 internal sealed record FundPieDays(DateOnly From, DateOnly? To);
+
+/// <summary>The last PIE days of some funds, by the id of the fund (fund-limits R25).</summary>
+internal sealed class LastPieDays(IReadOnlyDictionary<int, DateOnly> days)
+{
+    public DateOnly? this[int fundId] => days.TryGetValue(fundId, out var day) ? day : null;
+}

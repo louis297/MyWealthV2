@@ -54,7 +54,7 @@ public class WorkOutFundIncome(IApplicationDbContext db, IFxRate fxRates, TimePr
         var current = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking()
             .SingleAsync(row => row.Id == fundId && row.TenantId == tenantId, cancellationToken);
         var done = FundIncomeDays.None;
-        for (var day = current.NextDayOfIncome(settings); day <= current.ValuedThrough; day = day.AddDays(1))
+        for (var day = current.NextDayOfIncome(settings); day <= current.ValuedThrough && settings.IsTaxedOn(day); day = day.AddDays(1))
         {
             FundIncome? stored = null;
             List<Guid> waitsFor = [];
