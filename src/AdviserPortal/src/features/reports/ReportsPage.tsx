@@ -7,6 +7,7 @@ import { BankReconciliationGenerate } from "@/features/reports/BankReconciliatio
 import { CustodianReconciliationGenerate } from "@/features/reports/CustodianReconciliationGenerate";
 import { DueDiligenceRegisterGenerate } from "@/features/reports/DueDiligenceRegisterGenerate";
 import { FundsUnderManagementGenerate } from "@/features/reports/FundsUnderManagementGenerate";
+import { PricingErrorGenerate } from "@/features/reports/PricingErrorGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportBatchGenerate } from "@/features/reports/ReportBatchGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
@@ -96,6 +97,9 @@ export function ReportsRunTab() {
         ) : item.code === "custodian-reconciliation" && item.scope === "Tenant" ? (
           // D131: the custodian reconciliation report of a safekeeping account, the newest run or one chosen.
           <CustodianReconciliationGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
+        ) : item.code === "pricing-error-report" && item.scope === "Tenant" ? (
+          // adviser-portal-fund-pricing-errors PE37: one pricing error of a managed fund.
+          <PricingErrorGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
         ) : item.code === "due-diligence-register" && item.scope === "Tenant" ? (
           // D132: the register of the firm, for the year that ends on a day.
           <DueDiligenceRegisterGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
