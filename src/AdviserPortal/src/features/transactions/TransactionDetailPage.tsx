@@ -28,6 +28,7 @@ import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { outsideDateOf, outsideDayEndText, type OutsideDateItem } from "@/features/transactions/outsideDate";
 import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
+import { PricingErrorCompensationBlock, PricingErrorPaymentBlock } from "@/features/pricingErrors/PricingErrorBlocks";
 import { UnitDealingBlock } from "@/features/unitDealing/UnitDealingBlock";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -196,7 +197,15 @@ export function TransactionDetailPage() {
               </Section>
             ) : null}
             {data.interest ? <InterestPostingBlock transaction={data} /> : null}
-            {data.unitDealing ? <UnitDealingBlock deal={data.unitDealing} currency={data.cash[0]?.currency} /> : null}
+            {data.unitDealing ? (
+              // A compensation in units has no cash leg: the currency of the price is that of the cost of the unit.
+              <UnitDealingBlock
+                deal={data.unitDealing} currency={data.cash[0]?.currency ?? data.security[0]?.costCurrency}
+                isCompensation={Boolean(data.pricingErrorCompensation)}
+              />
+            ) : null}
+            {data.pricingErrorCompensation ? <PricingErrorCompensationBlock compensation={data.pricingErrorCompensation} type={data.type} /> : null}
+            {data.pricingErrorPayment ? <PricingErrorPaymentBlock payment={data.pricingErrorPayment} /> : null}
             {data.advisoryFee ? <AdvisoryFeeCollectionBlock transaction={data} places={places} /> : null}
             {data.fundCharge ? <FundChargeBlock charge={data.fundCharge} /> : null}
             {/* external-income D113: a hand Interest with tax has no interest detail. */}

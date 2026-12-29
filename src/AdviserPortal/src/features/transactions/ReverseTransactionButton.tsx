@@ -100,6 +100,11 @@ export function sourceLabel(kind: string | undefined) {
       return "Dealing settlement";
     case "FundChargePayment":
       return "Fund charge payment";
+    // adviser-portal-fund-pricing-errors PE32.
+    case "PricingErrorCompensation":
+      return "Pricing error compensation";
+    case "PricingErrorPayment":
+      return "Firm's payment for a pricing error";
     default:
       return kind;
   }
