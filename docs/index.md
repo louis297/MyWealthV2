@@ -16,7 +16,18 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | --- | --- | --- | --- |
 | 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
+| 2026-12-29 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | review | adviser-portal |
+| 2026-12-29 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | review | adviser-portal |
+| 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | review | adviser-portal |
+| 2026-12-29 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | review | adviser-portal |
+| 2026-12-29 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | review | adviser-portal |
+| 2026-12-29 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | review | adviser-portal |
+| 2026-12-29 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
+| 2026-12-29 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | review | backoffice |
+| 2026-12-29 | [Back Office](backoffice/README.md) | accepted | backoffice |
+| 2026-12-29 | [Customer Portal — Units of a managed fund: the tax, a compensation and the fund update](customer-portal/customer-portal-fund-tax.md) | review | customer-portal |
+| 2026-12-29 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-29 | [Database design](database-design.md) | draft | . |
 | 2026-12-29 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-29 | [Account performance](features/account-performance.md) | accepted | features |
@@ -41,6 +52,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-29 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-29 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-29 | [Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund](features/rich-seed-fund-tax.md) | review | features |
 | 2026-12-29 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-29 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-29 | [Future plans](future-plans.md) | note | . |
@@ -83,15 +95,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
-| 2026-12-27 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-27 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office — Ledger check and repair](backoffice/back-office-ledger.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-27 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-27 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | accepted | customer-portal |
 | 2026-12-27 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
-| 2026-12-27 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-27 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-27 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-27 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
