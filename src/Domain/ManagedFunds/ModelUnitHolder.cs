@@ -26,9 +26,11 @@ public sealed record ModelUnitHolder(decimal Units, decimal AccruedTax, IReadOnl
 
     /// <summary>R12: the units and the accrued tax at the end of <paramref name="to"/>. Each day is taken with the units of the end of the
     /// day before, and the days inside one quarter are taxed together. A quarter that is applied inside the period cancels units, or
-    /// adds them, at the end of its applied day; the net tax of any other is accrued.</summary>
+    /// adds them, at the end of its applied day; the net tax of any other is accrued. The last quarter of a fund ends on
+    /// <paramref name="multiRatePieTo"/>, its last PIE day, when it has one (fund-limits R25).</summary>
     public static ModelUnitHolder Walk(
-        DateOnly openingDay, DateOnly to, IEnumerable<AttributedDay> days, IReadOnlyCollection<AppliedTaxQuarter> appliedQuarters)
+        DateOnly openingDay, DateOnly to, IEnumerable<AttributedDay> days, IReadOnlyCollection<AppliedTaxQuarter> appliedQuarters,
+        DateOnly? multiRatePieTo = null)
     {
         ArgumentNullException.ThrowIfNull(days);
         ArgumentNullException.ThrowIfNull(appliedQuarters);

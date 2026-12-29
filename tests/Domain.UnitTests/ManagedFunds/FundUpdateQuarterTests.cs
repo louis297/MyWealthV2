@@ -44,4 +44,14 @@ public class FundUpdateQuarterTests
 
         FundUpdateQuarter.Readiness(Day(firstPriceDay), Day(dealtThrough), Day(pieFrom), Day(attributedThrough), EndOfMarch).ShouldBe(expected);
     }
+
+    /// <summary>Fund-limits R25: the attribution is waited for only through the earlier of the quarter end and the last PIE day.</summary>
+    [TestCase("2028-02-10", "2028-02-10", null)]
+    [TestCase("2028-02-10", "2028-02-09", FundUpdateNotReady.NotAttributed)]
+    [TestCase("2028-04-05", "2028-03-31", null)]
+    [TestCase("2028-04-05", "2028-03-30", FundUpdateNotReady.NotAttributed)]
+    public void AQuarterEnd_WaitsForNoIncomeAfterTheLastPieDay(string pieTo, string attributedThrough, FundUpdateNotReady? expected) =>
+        FundUpdateQuarter.Readiness(
+                new DateOnly(2027, 2, 1), EndOfMarch, new DateOnly(2027, 12, 29), DateOnly.Parse(attributedThrough), EndOfMarch, DateOnly.Parse(pieTo))
+            .ShouldBe(expected);
 }

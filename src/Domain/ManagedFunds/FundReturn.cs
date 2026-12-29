@@ -23,9 +23,10 @@ public sealed record DecidedPricingError(
 }
 
 /// <summary>The tax of a fund that is a multi-rate PIE, as the return after tax reads it (R13): from which day, through which day its
-/// income is attributed, each attribution and each applied quarter.</summary>
+/// income is attributed, each attribution, each applied quarter and the last PIE day, when the firm states one (fund-limits R25).</summary>
 public sealed record FundTaxHistory(
-    DateOnly MultiRatePieFrom, DateOnly? AttributedThrough, IReadOnlyList<AttributedDay> Days, IReadOnlyList<AppliedTaxQuarter> AppliedQuarters);
+    DateOnly MultiRatePieFrom, DateOnly? AttributedThrough, IReadOnlyList<AttributedDay> Days, IReadOnlyList<AppliedTaxQuarter> AppliedQuarters,
+    DateOnly? MultiRatePieTo = null);
 
 /// <summary>R13: whether the return after tax has a figure.</summary>
 public enum FundReturnTaxStatus

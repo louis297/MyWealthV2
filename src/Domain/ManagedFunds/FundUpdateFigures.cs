@@ -38,6 +38,9 @@ public enum FundUpdateNote
     ReturnsFromUnitPrices = 1,
     NoMarketIndex,
     TaxFrom,
+
+    /// <summary>Fund-limits R25: the last PIE day is before the quarter end.</summary>
+    TaxTo,
     NoTax,
     TaxIncomplete,
 
@@ -78,6 +81,7 @@ public sealed record FundUpdateFigures(
     DateOnly StartDate,
     DateOnly FirstPriceDay,
     DateOnly? MultiRatePieFrom,
+    DateOnly? MultiRatePieTo,
     FundReturnTaxStatus AfterTaxStatus,
     DateOnly? TaxFrom,
     FundPeriodReturn? PastYear,
@@ -137,6 +141,7 @@ public sealed record FundUpdateFigures(
             inputs.StartDate,
             first,
             inputs.Returns.Tax?.MultiRatePieFrom,
+            inputs.Returns.Tax?.MultiRatePieTo,
             latest.AfterTax.Status,
             ofExample.AfterTax.TaxFrom,
             Period(pastYear, 1),

@@ -32,6 +32,21 @@ public class FundTaxRulesTests
             .ShouldBe(new FundTaxPeriod(2028, 4, new DateOnly(2028, 1, 1), new DateOnly(2028, 3, 31)));
     }
 
+    /// <summary>Fund-limits R25: the last quarter ends on the last PIE day, and the days of R30 are the ends of the months after
+    /// it.</summary>
+    [Test]
+    public void TheLastQuarter_EndsOnTheLastPieDay()
+    {
+        var (from, to) = (new DateOnly(2027, 12, 29), new DateOnly(2028, 2, 10));
+
+        FundTaxRules.QuarterOf(new DateOnly(2028, 1, 1), from, to).ShouldBe(new FundTaxPeriod(2028, 4, new DateOnly(2028, 1, 1), to));
+        FundTaxRules.QuarterOf(from, from, to).ShouldBe(new FundTaxPeriod(2028, 3, from, new DateOnly(2027, 12, 31)));
+        FundTaxRules.QuarterOf(from, from, from.AddDays(1)).ShouldBe(new FundTaxPeriod(2028, 3, from, from.AddDays(1)));
+        (FundTaxRules.PaymentDueOn(to), FundTaxRules.AdjustmentDueOn(to)).ShouldBe((new DateOnly(2028, 3, 31), new DateOnly(2028, 4, 30)));
+        (FundTaxRules.PaymentDueOn(new DateOnly(2028, 3, 31)), FundTaxRules.AdjustmentDueOn(new DateOnly(2028, 3, 31)))
+            .ShouldBe((new DateOnly(2028, 4, 30), new DateOnly(2028, 5, 31)));
+    }
+
     [TestCase(5_000, 400_000, 1_000_000, 2_000)]
     [TestCase(5_000, 120_000, 1_000_000, 600)]
     [TestCase(350, 80_000, 1_000_000, 28)]

@@ -70,6 +70,17 @@ public class ManagedFundIncomeSectionTests
         content.Header.ShouldBe(without.Header);
     }
 
+    /// <summary>Fund-limits R25: the last quarter of a fund ends on its last PIE day, when that is a day of the tax year.</summary>
+    [TestCase("2026-02-10", "10 February 2026")]
+    [TestCase("2026-05-10", "31 March 2026")]
+    [TestCase(null, "31 March 2026")]
+    public void AYearThatIsNotFinal_NamesTheDayItWaitsFor(string? lastPieDay, string named)
+    {
+        var row = Row(B, "B NZD", final: false) with { LastPieDay = lastPieDay is null ? null : DateOnly.Parse(lastPieDay) };
+
+        Build(Read(Example), row).Section(7).Texts().ShouldContain(NotFinal.Replace("31 March 2026", named));
+    }
+
     [Test]
     public void WithNoSummary_ThereIsNoSection8()
     {

@@ -45,9 +45,9 @@ public static class FundTaxRules
         return new FundTaxPeriod(Domain.Tax.TaxYear.OfDay(day), quarter, first, first.AddMonths(3).AddDays(-1));
     }
 
-    /// <summary>R13: the quarter of <paramref name="day"/> for a fund that is a multi-rate PIE from
-    /// <paramref name="multiRatePieFrom"/>.</summary>
-    public static FundTaxPeriod QuarterOf(DateOnly day, DateOnly multiRatePieFrom)
+    /// <summary>R13, and fund-limits R25: the quarter of <paramref name="day"/> for a fund that is a multi-rate PIE from
+    /// <paramref name="multiRatePieFrom"/>, and through <paramref name="multiRatePieTo"/> when the firm states a last PIE day.</summary>
+    public static FundTaxPeriod QuarterOf(DateOnly day, DateOnly multiRatePieFrom, DateOnly? multiRatePieTo = null)
     {
         var quarter = QuarterOf(day);
         return multiRatePieFrom > quarter.From ? quarter with { From = multiRatePieFrom } : quarter;

@@ -65,6 +65,22 @@ public class FundTaxYearTests
         FundTaxYear.IsFinal([]).ShouldBeFalse();
     }
 
+    /// <summary>Fund-limits R25: the quarter of the last PIE day is the last of the fund, and the year is final with it.</summary>
+    [Test]
+    public void AYear_IsFinal_WhenTheQuarterOfTheLastPieDayIsApplied()
+    {
+        FundTaxYear.IsFinal([Applied()], Friday).ShouldBeTrue();
+        FundTaxYear.IsFinal([WorkedOut()], Friday).ShouldBeFalse();
+        FundTaxYear.IsFinal([Applied()], Friday.AddDays(9)).ShouldBeFalse();
+        FundTaxYear.IsFinal([], Friday).ShouldBeFalse();
+        FundTaxYear.IsFinal([Applied(), AppliedFourthQuarter()], EndOfMarch.AddDays(20)).ShouldBeTrue();
+
+        var year = FundTaxYear.Of([Applied()], Friday);
+
+        (year.Final, year.Through, year.To).ShouldBe((true, Friday, EndOfMarch));
+        year.Summaries.ShouldAllBe(summary => summary.Final);
+    }
+
     /// <summary>R31: a quarter that was held and released.</summary>
     [Test]
     public void AYearWithAReleasedQuarter_IsNotComplete()

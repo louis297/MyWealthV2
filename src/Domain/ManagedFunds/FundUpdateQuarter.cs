@@ -35,7 +35,7 @@ public static class FundUpdateQuarter
 
     /// <summary>R16: what <paramref name="quarterEnd"/> waits for; <c>null</c> when it is ready.</summary>
     public static FundUpdateNotReady? Readiness(
-        DateOnly? firstPriceDay, DateOnly? dealtThrough, DateOnly? multiRatePieFrom, DateOnly? attributedThrough, DateOnly quarterEnd)
+        DateOnly? firstPriceDay, DateOnly? dealtThrough, DateOnly? multiRatePieFrom, DateOnly? attributedThrough, DateOnly quarterEnd, DateOnly? multiRatePieTo = null)
     {
         if (firstPriceDay is null)
         {

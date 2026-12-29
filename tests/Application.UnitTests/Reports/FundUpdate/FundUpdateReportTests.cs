@@ -284,7 +284,11 @@ public class FundUpdateReportTests
         var inputs = example with
         {
             Settings = Settings(new FundUpdateTerms(SchemeName: "Demo Wealth Investment Funds", OfferRegisterUrl: "https://a.example.test/NBF", Notes: "A note of the firm.")),
-            Returns = example.Returns with { PricingErrors = [new DecidedPricingError(OpeningDay, 1.0150m, 1.0050m, 1.00m, PricingErrorStatus.Applied)] }
+            Returns = example.Returns with
+            {
+                Tax = example.Returns.Tax! with { MultiRatePieTo = new DateOnly(2028, 3, 30) },
+                PricingErrors = [new DecidedPricingError(OpeningDay, 1.0150m, 1.0050m, 1.00m, PricingErrorStatus.Applied)]
+            }
         };
 
         var content = Build(inputs);
@@ -296,6 +300,7 @@ public class FundUpdateReportTests
             "Returns are worked out from the unit prices that North Balanced Fund published. When a period starts or ends on a day with no price, the last price before that day is used.",
             "No market index return is shown. The system that made this document holds no market index for North Balanced Fund.",
             "Demo Wealth Limited states that North Balanced Fund is a multi-rate portfolio investment entity (PIE) from 29 December 2027. Returns after tax count no tax before that day.",
+            "Demo Wealth Limited states that North Balanced Fund is not a portfolio investment entity after 30 March 2028. Returns after tax count no tax after that day.",
             "The unit price of 31 March 2027 was 1.0150. Demo Wealth Limited recorded a pricing error for that day: the correct price was 1.0050. Returns in this document use the published price.",
             "The fund charges are the management fee and the expenses that North Balanced Fund recorded. The charges inside a fund that North Balanced Fund invests in are not included.",
             "The risk indicator is based on the returns of North Balanced Fund for the 60 weeks to 31 March 2028. The fund has fewer than five years of returns, and no market index return was used for the rest. The indicator may be a less reliable guide to how much the value of the fund may go up and down.",

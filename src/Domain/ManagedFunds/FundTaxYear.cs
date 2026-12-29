@@ -63,8 +63,9 @@ public sealed record FundTaxYear
     /// <summary>R32: the day the Act names for the notice to each investor.</summary>
     public DateOnly StatementsDueOn => new(TaxYear, 5, 31);
 
-    /// <summary>R3: the quarter to 31 March is applied. <paramref name="quarters"/>: those of one fund in one tax year.</summary>
-    public static bool IsFinal(IEnumerable<FundTaxQuarter> quarters)
+    /// <summary>R3: the quarter to 31 March is applied, or the one that ends on the last PIE day of the fund, after which it has none
+    /// (fund-limits R25). <paramref name="quarters"/>: those of one fund in one tax year.</summary>
+    public static bool IsFinal(IEnumerable<FundTaxQuarter> quarters, DateOnly? multiRatePieTo = null)
     {
         ArgumentNullException.ThrowIfNull(quarters);
         return quarters.Any(quarter => quarter is { Quarter: FundTaxRules.LastQuarter, Status: FundTaxQuarterStatus.Applied });
@@ -72,7 +73,7 @@ public sealed record FundTaxYear
 
     /// <summary>R30: the year of <paramref name="quarters"/>, with their lines: every quarter of one fund in one tax year. The only
     /// way to build one.</summary>
-    public static FundTaxYear Of(IReadOnlyCollection<FundTaxQuarter> quarters)
+    public static FundTaxYear Of(IReadOnlyCollection<FundTaxQuarter> quarters, DateOnly? multiRatePieTo = null)
     {
         ArgumentNullException.ThrowIfNull(quarters);
         if (quarters.Select(quarter => (quarter.ManagedFundId, quarter.TaxYear)).Distinct().Count() != 1)

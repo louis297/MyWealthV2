@@ -9,6 +9,9 @@ public sealed record UnitHolderTaxSummaryRow(UnitHolderTaxSummary Summary, Manag
 {
     /// <summary>R11: what names the summary to the Customer and to Inland Revenue.</summary>
     public string Reference => CertificateReference.Of(Account.DepositReference!, Summary.TaxYear);
+
+    /// <summary>The last PIE day of the fund, when the firm states one (fund-limits R25).</summary>
+    public DateOnly? LastPieDay { get; init; }
 }
 
 /// <summary>
