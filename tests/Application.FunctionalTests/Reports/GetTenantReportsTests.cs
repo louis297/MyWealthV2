@@ -77,7 +77,7 @@ public class GetTenantReportsTests : TestBase
             {
                 var items = json.RootElement.EnumerateArray().ToList();
                 items.Select(item => item.GetProperty("code").GetString())
-                    .ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "fund-tax-return-report", "fund-update", "pricing-error-report"]);
+                    .ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "fund-tax-return-report", "fund-update", "limit-breach-report", "pricing-error-report"]);
                 items.ShouldAllBe(item => item.GetProperty("isActive").GetBoolean());
                 items.ShouldAllBe(item => item.GetProperty("granted").GetBoolean() == false);
 
@@ -99,7 +99,7 @@ public class GetTenantReportsTests : TestBase
             after.StatusCode.ShouldBe(HttpStatusCode.OK);
             using var granted = JsonDocument.Parse(await after.Content.ReadAsStringAsync());
             var rows = granted.RootElement.EnumerateArray().ToList();
-            rows.Select(item => item.GetProperty("code").GetString()).ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "fund-tax-return-report", "fund-update", "pricing-error-report"]);
+            rows.Select(item => item.GetProperty("code").GetString()).ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-fund-exit-notice", "customer-fund-tax-statement", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "fund-tax-return-report", "fund-update", "limit-breach-report", "pricing-error-report"]);
             rows[0].GetProperty("granted").GetBoolean().ShouldBeTrue();
             rows[1].GetProperty("granted").GetBoolean().ShouldBeFalse();
             rows[2].GetProperty("granted").GetBoolean().ShouldBeFalse();

@@ -1639,8 +1639,70 @@ public class TenantCompositeKeysSchemaTests
         ("FK_FundUpdateReleases_Users_TenantId_ReleasedByUserId", "Users",
             OwnFundRow() + ReportExecutionRow() + FundUpdateReleaseRow(by: "@{p}_adviser")),
         ("FK_FundUpdateReleases_Users_TenantId_WithdrawnByUserId", "Users",
-            OwnFundRow() + ReportExecutionRow() + FundUpdateReleaseRow(withdrawal: "N'Wrong', @{p}_adviser, N'Adviser', SYSDATETIMEOFFSET()"))
+            OwnFundRow() + ReportExecutionRow() + FundUpdateReleaseRow(withdrawal: "N'Wrong', @{p}_adviser, N'Adviser', SYSDATETIMEOFFSET()")),
+        ("FK_FundLimitChecks_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnUnitRows() + ManagedFundRow("{p}") + FundLimitCheckRow(fund: "@{p}_fund")),
+        ("FK_FundLimitChecks_FundTargetInvestmentMixes_TenantId_FundTargetInvestmentMixId", "FundTargetInvestmentMixes",
+            OwnUnitRows() + ManagedFundRow("{p}") + FundTargetInvestmentMixRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + FundLimitCheckRow(mix: "@tmix")),
+        ("FK_FundLimitChecks_ValuationRuns_TenantId_ValuationRunId", "ValuationRuns",
+            OwnUnitRows() + ValuationRunRow("{p}") + FundLimitCheckRow(run: "@{p}_vrun")),
+        ("FK_FundLimitCheckLines_FundLimitChecks_TenantId_FundLimitCheckId", "FundLimitChecks",
+            ManagedFundRow("{p}") + ValuationRunRow("{p}") + FundLimitCheckRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun") + FundLimitCheckLineRow()),
+        ("FK_FundLimitCheckLines_FundLimitBreaches_TenantId_FundLimitBreachId", "FundLimitBreaches",
+            OwnUnitRows() + FundLimitCheckRow() + ManagedFundRow("{p}") + FundLimitBreachRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser")
+            + FundLimitCheckLineRow("@lbreach")),
+        ("FK_FundLimitBreaches_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnFundRow() + ManagedFundRow("{p}") + FundLimitBreachRow(fund: "@{p}_fund")),
+        ("FK_FundLimitBreaches_Users_TenantId_RecordedByUserId", "Users", OwnFundRow() + FundLimitBreachRow(by: "@{p}_adviser")),
+        ("FK_FundLimitBreaches_Users_TenantId_WithdrawnByUserId", "Users", OwnFundRow() + FundLimitBreachRow() + """
+            UPDATE [FundLimitBreaches] SET [Status] = 2, [WithdrawnReason] = N'Wrong', [WithdrawnByUserId] = @{p}_adviser, [WithdrawnByName] = N'Adviser',
+                [WithdrawnAt] = SYSDATETIMEOFFSET() WHERE [Id] = @lbreach;
+            """),
+        ("FK_FundLimitBreachAssessments_FundLimitBreaches_TenantId_FundLimitBreachId", "FundLimitBreaches",
+            ManagedFundRow("{p}") + FundLimitBreachRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + FundLimitBreachAssessmentRow()),
+        ("FK_FundLimitBreachAssessments_Users_TenantId_AssessedByUserId", "Users",
+            OwnFundRow() + FundLimitBreachRow() + FundLimitBreachAssessmentRow("@{p}_adviser")),
+        ("FK_FundTaxSettings_Users_TenantId_LastDayStatedByUserId", "Users", OwnFundRow() + FundTaxSettingsRow() + """
+            UPDATE [FundTaxSettings] SET [MultiRatePieTo] = '2028-12-31', [LastDayStatedByUserId] = @{p}_adviser, [LastDayStatedByName] = N'Adviser',
+                [LastDayStatedAt] = SYSDATETIMEOFFSET() WHERE [ManagedFundId] = @own_fund;
+            """)
     ];
+
+    /// <summary>A fund limit check with no line in <c>@lcheck</c> (script 0114).</summary>
+    private static string FundLimitCheckRow(
+        string tenant = "@a_tenant", string fund = "@own_fund", string run = "@own_vrun", string mix = "NULL") => $"""
+        INSERT INTO [FundLimitChecks]
+            ([TenantId], [ManagedFundId], [CheckDate], [UnitsOnIssue], [InvestorCount], [InvestorsAtFivePercent], [FundTargetInvestmentMixId], [Complete],
+             [ValuationRunId], [CreatedAt])
+        VALUES ({tenant}, {fund}, '2028-05-08', 0, 0, 0, {mix}, 1, {run}, SYSDATETIMEOFFSET());
+        DECLARE @lcheck bigint = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A line of tenant <c>a</c> on <c>@lcheck</c> that is outside (script 0114).</summary>
+    private static string FundLimitCheckLineRow(string breach = "NULL") => $"""
+        INSERT INTO [FundLimitCheckLines] ([TenantId], [FundLimitCheckId], [Kind], [Measured], [MinValue], [Status], [FundLimitBreachId])
+        VALUES (@a_tenant, @lcheck, 1, 5, 20, 1, {breach});
+
+        """;
+
+    /// <summary>A recorded limit breach in <c>@lbreach</c> (script 0114).</summary>
+    private static string FundLimitBreachRow(string tenant = "@a_tenant", string fund = "@own_fund", string by = "@a_adviser") => $"""
+        INSERT INTO [FundLimitBreaches]
+            ([PublicId], [TenantId], [ManagedFundId], [Source], [LimitGroup], [Title], [Description], [Status], [FirstDay], [FoundAt], [RecordedByUserId],
+             [RecordedByName])
+        VALUES (NEWID(), {tenant}, {fund}, 1, 1, N'Shareholding', N'Above 20%', 0, '2028-05-02', SYSDATETIMEOFFSET(), {by}, N'Adviser');
+        DECLARE @lbreach int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>An assessment of tenant <c>a</c> of <c>@lbreach</c> (script 0114).</summary>
+    private static string FundLimitBreachAssessmentRow(string by = "@a_adviser") => $"""
+        INSERT INTO [FundLimitBreachAssessments]
+            ([PublicId], [TenantId], [FundLimitBreachId], [Outcome], [AwareOn], [Cause], [Reason], [AssessedByUserId], [AssessedByName], [AssessedAt])
+        VALUES (NEWID(), @a_tenant, @lbreach, 2, '2028-05-10', N'Cause', N'Reason', {by}, N'Adviser', SYSDATETIMEOFFSET());
+
+        """;
 
     /// <summary>The settings of a fund update in <c>@fusettings</c> (script 0113).</summary>
     private static string FundUpdateSettingsRow(string tenant = "@a_tenant", string fund = "@own_fund", string by = "@a_adviser") => $"""
@@ -3073,7 +3135,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines", "InlandRevenueFiles", "FundUpdateSettings", "FundTargetInvestmentMixes", "FundUpdateReleases"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines", "InlandRevenueFiles", "FundUpdateSettings", "FundTargetInvestmentMixes", "FundUpdateReleases", "FundLimitChecks", "FundLimitBreaches"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
