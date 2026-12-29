@@ -214,11 +214,13 @@ internal sealed record FundUpdateWorld(FundWorld Fund)
             JOIN [FundValuations] valuation ON valuation.[ManagedFundId] = @fund AND valuation.[ValuationDate] = accrual.[Day];
             """);
 
-    /// <summary>The fund is valued, priced, dealt and attributed through <paramref name="day"/>, unless told otherwise.</summary>
+    /// <summary>The fund is valued, priced, dealt, attributed and checked through <paramref name="day"/>, unless told otherwise. No check of a
+    /// day is stored.</summary>
     public Task SetThroughAsync(DateOnly day, DateOnly? dealt = null, DateOnly? attributed = null) =>
         InFundAsync($"""
             UPDATE [ManagedFunds] SET [ValuedThrough] = '{Text(day)}', [PricedThrough] = '{Text(day)}', [IncomeThrough] = '{Text(day)}',
-                [DealtThrough] = '{Text(dealt ?? day)}', [AttributedThrough] = '{Text(attributed ?? day)}'
+                [DealtThrough] = '{Text(dealt ?? day)}', [AttributedThrough] = '{Text(attributed ?? day)}',
+                [LimitsCheckedThrough] = '{Text(dealt ?? day)}'
             WHERE [Id] = @fund;
             """);
 

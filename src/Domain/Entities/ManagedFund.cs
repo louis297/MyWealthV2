@@ -320,6 +320,15 @@ public class ManagedFund : BaseAuditableEntity
         AttributedThrough = day;
     }
 
+    /// <summary>Fund-limits R8: the next day whose limits are to be checked.</summary>
+    public DateOnly NextDayToCheckLimits => default;
+
+    /// <summary>Fund-limits R8: the check of <paramref name="day"/> was written. Only the next day, and never a day that is not
+    /// dealt.</summary>
+    public void MarkLimitsChecked(DateOnly day)
+    {
+    }
+
     private void EnsureOwn(FundTaxSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);

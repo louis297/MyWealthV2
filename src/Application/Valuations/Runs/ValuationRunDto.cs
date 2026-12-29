@@ -31,7 +31,10 @@ public sealed record ValuationRunDto(
     int FundAttributionDays,
     int FundTaxQuartersWorkedOut,
     int FundTaxQuartersHeld,
-    int FundTaxLinesApplied);
+    int FundTaxLinesApplied,
+    int FundLimitChecks,
+    int FundLimitBreachesOpened,
+    int FundLimitBreachesEnded);
 
 public sealed record ValuationRunPersonDto(Guid Id, string Name);
 
