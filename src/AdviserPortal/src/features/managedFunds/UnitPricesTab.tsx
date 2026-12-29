@@ -5,11 +5,17 @@ import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatUnitPrice, useMoney } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
-import { type ManagedFundDetail, type UnitPriceSummary, useGetUnitPricesQuery } from "@/features/managedFunds/managedFundsApi";
+import {
+  type ManagedFundDetail,
+  type UnitPricePricingError,
+  type UnitPriceSummary,
+  useGetUnitPricesQuery,
+} from "@/features/managedFunds/managedFundsApi";
 import { NoUnit } from "@/features/managedFunds/NoUnit";
 import { formatMove, holdReasonText, priceStatusWords } from "@/features/managedFunds/unitPriceText";
 import { formatUnits } from "@/features/managedFunds/units";
 import { useListParams } from "@/features/managedFunds/useListParams";
+import { differenceText, errorStatusWords } from "@/features/pricingErrors/pricingErrorText";
 import { Pager } from "@/shared/components/Pager";
 import { ValueChart } from "@/shared/components/ValueChart";
 
@@ -31,6 +37,12 @@ function PriceChart({ fund }: { fund: ManagedFundDetail }) {
         header={{ label: "Unit price", value: `${formatUnitPrice(last.value)} ${fund.baseCurrency}`, note: `for ${last.date}` }}
       />
       <Muted>The newest 100 published prices.</Muted>
+      {data?.items.some((item) => item.pricingError !== null) ? (
+        <Muted>
+          Some of these prices are named in a pricing error. A published price is never changed; the correct price is on the pricing
+          error.
+        </Muted>
+      ) : null}
     </div>
   ) : null;
 }
@@ -42,6 +54,30 @@ const workedOut = (item: UnitPriceSummary) =>
 function PriceStatus({ status }: { status: string }) {
   const words = priceStatusWords[status] ?? status;
   return status === "Held" ? <StatusBadge status={words} tone="attention" /> : <>{words}</>;
+}
+
+/** adviser-portal-fund-pricing-errors PE25: what a pricing error says of the day, as a link to it. */
+function ErrorOfDay({ error, base }: { error: UnitPricePricingError; base: string }) {
+  return (
+    <Link to={`${base}/pricing-errors/${error.id}`} className={recordLinkClass}>
+      <span className="block">{`Correct price ${formatUnitPrice(error.correctPrice)} (${differenceText(error.errorPercent)})`}</span>
+      <span className="block text-xs">{errorStatusWords[error.status] ?? error.status}</span>
+    </Link>
+  );
+}
+
+/** adviser-portal-fund-pricing-errors PE2: the pricing errors of the fund, and the check of its past prices. */
+function PricingErrorLinks({ fund, base }: { fund: ManagedFundDetail; base: string }) {
+  const open = fund.unit?.openPricingErrors ?? 0;
+  return (
+    <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+      <p>
+        <Link to={`${base}/pricing-errors`} className={recordLinkClass}>Pricing errors</Link>
+        {open > 0 ? <span className="ml-2 text-muted-foreground">{`${open} open`}</span> : null}
+      </p>
+      <p><Link to={`${base}/price-checks`} className={recordLinkClass}>Check past prices</Link></p>
+    </div>
+  );
 }
 
 function PriceTable({ fund, base }: { fund: ManagedFundDetail; base: string }) {
@@ -78,6 +114,7 @@ function PriceTable({ fund, base }: { fund: ManagedFundDetail; base: string }) {
                   <TableHead numeric>Net asset value</TableHead>
                   <TableHead numeric>Units on issue</TableHead>
                   <TableHead>Why it was held</TableHead>
+                  <TableHead>Pricing error</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -97,6 +134,7 @@ function PriceTable({ fund, base }: { fund: ManagedFundDetail; base: string }) {
                     <TableCell className="min-w-56 whitespace-normal">
                       {item.holdReasons.map((reason) => <span key={reason} className="block text-xs">{holdReasonText(reason)}</span>)}
                     </TableCell>
+                    <TableCell>{item.pricingError ? <ErrorOfDay error={item.pricingError} base={base} /> : null}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -109,7 +147,7 @@ function PriceTable({ fund, base }: { fund: ManagedFundDetail; base: string }) {
   );
 }
 
-/** adviser-portal-managed-funds "Unit prices" (FU15, FU17, FU18). */
+/** adviser-portal-managed-funds "Unit prices" (FU15, FU17, FU18; adviser-portal-fund-pricing-errors PE2, PE25). */
 export function UnitPricesTab() {
   const { fund, base } = useFundPage();
   if (!fund.unit) {
@@ -117,6 +155,7 @@ export function UnitPricesTab() {
   }
   return (
     <div className="flex flex-col gap-4">
+      <PricingErrorLinks fund={fund} base={base} />
       <PriceChart fund={fund} />
       <PriceTable fund={fund} base={base} />
     </div>
