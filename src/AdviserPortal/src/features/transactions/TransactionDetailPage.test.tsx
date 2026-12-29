@@ -19,6 +19,7 @@ import {
 import { F, fundAccountId, fundId, fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { appRoutes } from "@/app/router";
+import { compensationIssue, errorId, errorPath, unitCompensation } from "@/test/pricingErrors";
 import { instructionId, unitIssue } from "@/test/unitDealing";
 import * as officerWorld from "@/test/complianceOfficer";
 import { renderPortal } from "@/test/dueDiligence";
@@ -1157,5 +1158,109 @@ describe("TransactionDetailPage of a deal in units (adviser-portal-fund-dealing 
     expect(screen.getByText("Units cancelled")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: fundName })).not.toBeInTheDocument();
     expect(within(section()).getByText(fundName)).toBeInTheDocument();
+  });
+});
+
+describe("TransactionDetailPage of a pricing error (adviser-portal-fund-pricing-errors PE29 to PE31)", () => {
+  const path = `/transactions/${unitIssue().id}`;
+  const show = (item: Record<string, unknown>, me: CurrentUser = feeUser()) => {
+    stubBrowser(path);
+    renderFees(me, [{ path: "/transactions/:id", element: <TransactionDetailPage /> }], path, (request) =>
+      new URL(request.url).pathname === `/api${path}` ? json(item) : undefined);
+  };
+  const section = async (name = "Pricing error compensation") => (await screen.findByRole("heading", { level: 2, name })).closest("section")!;
+  const managedFundLinks = () => screen.queryAllByRole("link").filter((link) => link.getAttribute("href")!.startsWith("/managed-funds"));
+  const corrected = "A compensation for a pricing error is corrected by its fund.";
+
+  it("shows the units that were issued at no cost, with the notice and no Reverse", async () => {
+    show(compensationIssue());
+
+    const root = await section();
+    expect(screen.getByText("Units issued")).toBeInTheDocument();
+    expect(screen.getByText("Source: Pricing error compensation")).toBeInTheDocument();
+    expect(within(root).getByRole("link", { name: fundName })).toHaveAttribute("href", `/managed-funds/${fundId}`);
+    expect(within(root).getByRole("link", { name: "Open the pricing error" })).toHaveAttribute("href", errorPath);
+    expect(within(root).getByRole("button", { name: "Notice" })).toBeInTheDocument();
+    expect(
+      within(root).getByText("These units were issued at no cost, for a pricing error of the fund: the units the account was short of."),
+    ).toBeInTheDocument();
+    expect(within(root).getByText(corrected)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("shows the deal of such an issue with no instruction, no unit confirmation and the currency of the unit", async () => {
+    show(compensationIssue());
+
+    const root = await section("Unit dealing");
+    const price = within(root).getByText("Price per unit").parentElement!;
+    expect(price).toHaveTextContent("1.0432 NZD");
+    expect(within(root).queryByRole("link", { name: "Instruction" })).not.toBeInTheDocument();
+    expect(within(root).queryByText(/unit confirmation/i)).not.toBeInTheDocument();
+    expect(
+      within(root).getByText(
+        "Booked when the pricing error was applied. The pricing day is the day it was applied on, and the price is the published price of that day.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(root).queryByText("Booked when the instruction was dealt, not on its pricing day.")).not.toBeInTheDocument();
+  });
+
+  it("shows no dead link and no sentence of an instruction on another deal that has none", async () => {
+    show(compensationIssue({ pricingErrorCompensation: null, source: { kind: "FundTax", id: "q-1" } }));
+
+    const root = await section("Unit dealing");
+    expect(within(root).queryByRole("link", { name: "Instruction" })).not.toBeInTheDocument();
+    expect(within(root).queryByText(/^Booked when/)).not.toBeInTheDocument();
+  });
+
+  it("shows the money that was paid, and what it can do until the fund has paid it", async () => {
+    show(unitCompensation());
+
+    const root = await section();
+    expect(screen.getByText("Compensation for a pricing error")).toBeInTheDocument();
+    expect(
+      within(root).getByText(
+        "This money was paid for a pricing error of the fund. Until the fund has paid it into the client money account it can buy and cannot be withdrawn.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(root).getByText(corrected)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Unit dealing" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("shows an Adviser the fund as text, the notice as a download and no link to a fund", async () => {
+    show(unitCompensation(), adviser());
+
+    const root = await section();
+    expect(root).toHaveTextContent(fundName);
+    expect(within(root).getByRole("button", { name: "Notice" })).toBeInTheDocument();
+    expect(within(root).queryByText("Open the pricing error")).not.toBeInTheDocument();
+    expect(managedFundLinks()).toEqual([]);
+  });
+
+  it("shows a ComplianceOfficer the state of the notice and no link to it", async () => {
+    show(unitCompensation(), feeUser({ role: "complianceOfficer", name: "Morgan Reid" }));
+
+    const root = await section();
+    expect(within(root).getByText("Notice: Made")).toBeInTheDocument();
+    expect(within(root).queryByRole("button")).not.toBeInTheDocument();
+    expect(managedFundLinks()).toHaveLength(2);
+  });
+
+  it("shows the firm's payment into the fund, with the links to the fund and to the error (PE30)", async () => {
+    const [leg] = unitIssue().cash;
+    show(
+      unitIssue({
+        type: "Deposit", source: { kind: "PricingErrorPayment", id: errorId }, unitDealing: null,
+        cash: [{ ...leg, accountId: fundAccountId, customerId: null, customerName: null, ...ofFund, amount: 239.3 }],
+        pricingErrorPayment: { managedFundId: fundId, pricingErrorId: errorId },
+      }),
+    );
+
+    const root = await section("Pricing error payment");
+    expect(within(root).getByText("The firm's payment into the fund for a pricing error.")).toBeInTheDocument();
+    expect(within(root).getByRole("link", { name: "Fund" })).toHaveAttribute("href", `/managed-funds/${fundId}`);
+    expect(within(root).getByRole("link", { name: "Pricing error" })).toHaveAttribute("href", errorPath);
+    expect(screen.getByText("Source: Firm's payment for a pricing error")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
   });
 });

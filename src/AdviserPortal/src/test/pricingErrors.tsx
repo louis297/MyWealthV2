@@ -1,4 +1,5 @@
-import { F, fund, fundAccountId, unit } from "@/test/managedFunds";
+import { F, fund, fundAccountId, ofFund, unit } from "@/test/managedFunds";
+import { unitIssue } from "@/test/unitDealing";
 
 // adviser-portal-fund-pricing-errors "Tests": the reads of the price check and of the pricing errors of a fund.
 
@@ -129,3 +130,28 @@ export const deal = (overrides: Record<string, unknown> = {}) => ({
   amount: 20000, correctUnits: 18173.5574, correctAmount: 20000, unitsShort: 88.7397, cashShort: 0, loss: 97.66, compensationLineId: "l-2",
   fundTaxLineId: null as string | null, ...overrides,
 });
+
+const ofCompensation = {
+  source: { kind: "PricingErrorCompensation", id: "l-1" },
+  pricingErrorCompensation: { ...ofFund, pricingErrorId: errorId, compensationLineId: "l-1", documents: { notice: notice("Succeeded") } },
+};
+
+/** fund-pricing-errors R44: the units that an account was short of. It has no cash leg, and its deal names no instruction. */
+export const compensationIssue = (overrides: Record<string, unknown> = {}) => {
+  const issue = unitIssue();
+  const [{ amount: _amount, currency: _currency, fee: _fee, role: _role, ...holder }] = issue.cash;
+  return {
+    ...issue,
+    ...ofCompensation,
+    cash: [],
+    security: [{ ...holder, instrumentId: "ins-1", symbol: "EXBF", instrumentName: "Example Balanced Fund", quantity: 88.7397, cost: 0, costCurrency: "NZD" }],
+    unitDealing: { ...issue.unitDealing, dealingInstructionId: null, units: 88.7397, documents: { confirmation: null } },
+    ...overrides,
+  };
+};
+
+/** fund-pricing-errors R44: the money of an account that holds no unit any more. */
+export const unitCompensation = (overrides: Record<string, unknown> = {}) => {
+  const issue = unitIssue();
+  return { ...issue, ...ofCompensation, type: "UnitCompensation", cash: [{ ...issue.cash[0], amount: 14.65 }], unitDealing: null, ...overrides };
+};

@@ -1,4 +1,4 @@
-import type { TradeDocuments } from "@/features/reports/reportsApi";
+import type { TradeDocument, TradeDocuments } from "@/features/reports/reportsApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -146,13 +146,26 @@ export type Transaction = {
   unitDealing?: TransactionUnitDealing | null;
   /** fund-charges R40: the payment behind a `Fee` of a fund charge; otherwise null. */
   fundCharge?: TransactionFundCharge | null;
+  /** fund-pricing-errors R44: the pricing error behind a `UnitIssue` or a `UnitCompensation`; otherwise null. */
+  pricingErrorCompensation?: TransactionPricingErrorCompensation | null;
+  /** fund-pricing-errors R44: the pricing error that the firm paid the fund for; otherwise null. */
+  pricingErrorPayment?: { managedFundId: string; pricingErrorId: string } | null;
 };
 
-/** fund-dealing R45. */
+/** fund-pricing-errors R44. */
+export type TransactionPricingErrorCompensation = {
+  managedFundId: string;
+  managedFundName: string;
+  pricingErrorId: string;
+  compensationLineId: string;
+  documents: { notice: TradeDocument | null };
+};
+
+/** fund-dealing R45. A compensation of a pricing error and the tax of a fund name no instruction. */
 export type TransactionUnitDealing = {
   managedFundId: string;
   managedFundName: string;
-  dealingInstructionId: string;
+  dealingInstructionId: string | null;
   pricingDay: string;
   unitPrice: number;
   units: number;
