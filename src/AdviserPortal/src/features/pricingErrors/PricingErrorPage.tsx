@@ -4,7 +4,9 @@ import { Messages, Muted, recordLinkClass, Section } from "@/components/portal";
 import { isNotFound } from "@/features/dueDiligence/problems";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { useGetPricingErrorQuery } from "@/features/pricingErrors/pricingErrorsApi";
+import { CompensationLines } from "@/features/pricingErrors/CompensationLines";
 import { ErrorActions, FollowUpAction } from "@/features/pricingErrors/PricingErrorActions";
+import { PricingErrorDeals } from "@/features/pricingErrors/PricingErrorDeals";
 import { Days, FirmPayment, FollowUp, Outcome, TheRecord, Totals, WhatItWaitsFor } from "@/features/pricingErrors/PricingErrorSections";
 import { PricingErrorStatus } from "@/features/pricingErrors/PricingErrorStatus";
 import { errorDays } from "@/features/pricingErrors/pricingErrorText";
@@ -55,6 +57,8 @@ export function PricingErrorPage() {
       <FirmPayment error={error} />
       <Outcome error={error} />
       <FollowUp error={error} action={mayWrite ? <FollowUpAction error={error} onAsk={onAsk} onConflict={onConflict} /> : null} />
+      <CompensationLines error={error} />
+      <PricingErrorDeals error={error} />
       {mayWrite && error.status !== "Draft" ? (
         <p className="text-sm">
           {"The Pricing Error Report of this error is asked for on the Reports page. "}

@@ -23,6 +23,31 @@ export const errorStatus = ({ status, settled }: StatusOfError) =>
 /** What a person proposed, or two people decided. */
 export const outcomeWords: Record<string, string> = { Material: "Material", NotMaterial: "Not material" };
 
+export const positionWords: Record<string, string> = {
+  Disadvantaged: "Got too little",
+  Advantaged: "Got too much",
+  Unaffected: "No difference",
+};
+
+export const remedyWords: Record<string, string> = {
+  Units: "Units issued",
+  Payment: "Money paid into the account",
+  OutsidePlatform: "Paid by the firm, outside the platform",
+};
+
+export const expectedRemedyWords: Record<string, string> = {
+  Units: "Expected: units",
+  Payment: "Expected: money into the account",
+  OutsidePlatform: "Expected: the firm pays outside the platform",
+};
+
+export const dealKindWords: Record<string, string> = {
+  Application: "Application",
+  Redemption: "Redemption",
+  TaxCancellation: "Units cancelled for tax",
+  TaxIssue: "Units issued for a tax credit",
+};
+
 /** What waits for a person, and what waits for a run; every other status is plain text. */
 export function errorTone({ status, settled }: StatusOfError): StatusTone | null {
   if (status === "Approved") {

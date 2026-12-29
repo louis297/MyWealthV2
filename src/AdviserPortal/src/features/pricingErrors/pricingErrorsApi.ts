@@ -1,4 +1,5 @@
 import { query } from "@/features/managedFunds/managedFundsApi";
+import type { TradeDocument } from "@/features/reports/reportsApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -128,6 +129,55 @@ export type PricingErrorBody = {
   days: { date: string | null; correctNetAssetValue: number | null }[];
 };
 
+/** fund-pricing-errors R43: what one account is owed, or gained. `expectedRemedy` is what the line would get now. */
+export type CompensationLine = {
+  id: string;
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  position: string;
+  /** Below 0 for an account that got too much. */
+  loss: number;
+  units: number | null;
+  amount: number | null;
+  belowMinimum: boolean;
+  remedy: string | null;
+  expectedRemedy: string | null;
+  transactionId: string | null;
+  dealingSettlementId: string | null;
+  /** Of a line that a settlement pays. */
+  settled: boolean | null;
+  appliedAt: string | null;
+  paidOutside: { paidOn: string; note: string; by: PersonRef; at: string } | null;
+  documents: { notice: TradeDocument | null };
+  rowVersion: string;
+};
+
+/** fund-pricing-errors R43: a deal at a price of the error, as it was dealt and at the correct price. */
+export type PricingErrorDeal = {
+  /** Null on a deal of tax. */
+  dealingInstructionId: string | null;
+  pricingDay: string;
+  kind: string;
+  form: string | null;
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  publishedPrice: number;
+  correctPrice: number;
+  units: number;
+  amount: number;
+  correctUnits: number;
+  correctAmount: number;
+  unitsShort: number;
+  cashShort: number;
+  loss: number;
+  compensationLineId: string;
+  fundTaxLineId: string | null;
+};
+
 /** fund-pricing-errors R21, R22: the steps to an outcome, and what each sends. */
 export type PricingErrorStep =
   | { action: "propose"; body: { outcome: string; reason: string; rowVersion: string } }
@@ -161,6 +211,24 @@ export const pricingErrorsApi = api.injectEndpoints({
       query: (ids) => errorPath(ids),
       providesTags: ["ManagedFund"],
     }),
+    getCompensationLines: builder.query<
+      PagedList<CompensationLine>,
+      OfError<{ position?: string; remedy?: string; belowMinimum?: boolean; page: number; pageSize: number }>
+    >({
+      query: ({ fundId, errorId, ...args }) => `${errorPath({ fundId, errorId })}/compensation-lines${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getPricingErrorDeals: builder.query<PagedList<PricingErrorDeal>, OfError<{ page: number; pageSize: number }>>({
+      query: ({ fundId, errorId, ...args }) => `${errorPath({ fundId, errorId })}/deals${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    recordCompensationPayment: builder.mutation<
+      void,
+      OfError<{ lineId: string; body: { paidOn: string; note: string; rowVersion: string } }>
+    >({
+      query: ({ lineId, body, ...ids }) => ({ url: `${errorPath(ids)}/compensation-lines/${lineId}/record-payment`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     recordPricingError: builder.mutation<{ id: string }, OfFund<{ body: PricingErrorBody }>>({
       query: ({ fundId, body }) => ({ url: `${fundPath(fundId)}/pricing-errors`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -192,6 +260,9 @@ export const {
   useGetUnitPriceDayCheckQuery,
   useGetPricingErrorsQuery,
   useGetPricingErrorQuery,
+  useGetCompensationLinesQuery,
+  useGetPricingErrorDealsQuery,
+  useRecordCompensationPaymentMutation,
   useRecordPricingErrorMutation,
   useChangePricingErrorMutation,
   useDeletePricingErrorMutation,
