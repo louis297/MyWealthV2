@@ -1,5 +1,3 @@
-using MyWealthV2.Domain.Instruments;
-
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
@@ -11,6 +9,8 @@ public class FundTargetInvestmentMix : BaseEntity
 {
     public const string RowsMessage =
         "Rows must list each asset category at most once, each with a whole percentage from 1 to 100, and the percentages must add up to 100.";
+    public const string RangeMessage =
+        "A range needs both Min and Max, each a whole percentage from 0 to 100, with Min not above Percent and Percent not above Max. Only a row with a range may have a Percent of 0.";
     public const string EffectiveFromMessage = "EffectiveFrom must be after today (UTC).";
     public const string FirstRowMessage = "The first target mix of a fund holds from its first day and takes no EffectiveFrom.";
 
@@ -39,19 +39,24 @@ public class FundTargetInvestmentMix : BaseEntity
     public IReadOnlyList<FundTargetInvestmentMixRow> Rows => _rows;
 
     /// <summary>R7: the first row of a fund, which holds from its first day.</summary>
-    public static FundTargetInvestmentMix First(ManagedFund fund, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateTimeOffset now) =>
+    public static FundTargetInvestmentMix First(ManagedFund fund, IReadOnlyList<TargetMixRowInput> rows, int byUserId, DateTimeOffset now) =>
         New(fund, null, rows, byUserId, now);
 
     /// <summary>R8: a row from <paramref name="effectiveFrom"/>, a day after <paramref name="today"/>.</summary>
     public static FundTargetInvestmentMix From(
-        ManagedFund fund, DateOnly effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateOnly today, DateTimeOffset now)
+        ManagedFund fund, DateOnly effectiveFrom, IReadOnlyList<TargetMixRowInput> rows, int byUserId, DateOnly today, DateTimeOffset now)
     {
         EnsureAfterToday(effectiveFrom, today);
         return New(fund, effectiveFrom, rows, byUserId, now);
     }
 
-    /// <summary>R7: whether <paramref name="rows"/> are a whole mix.</summary>
-    public static bool AreRows(IReadOnlyList<AssetCategoryInput> rows) =>
+    /// <summary>Fund-limits R5: the rows that have a range, in the order of the asset categories.</summary>
+    public IReadOnlyList<FundTargetInvestmentMixRow> Limits => [];
+
+    /// <summary>R7, and fund-limits R5: why <paramref name="rows"/> are no target mix; <c>null</c> when they are one.</summary>
+    public static string? Refusal(IReadOnlyList<TargetMixRowInput> rows) => AreRows(rows) ? null : RowsMessage;
+
+    private static bool AreRows(IReadOnlyList<TargetMixRowInput> rows) =>
         rows.Count > 0
         && rows.All(row => Enum.IsDefined(row.Category) && row.Percent is >= 1m and <= 100m && row.Percent == decimal.Truncate(row.Percent))
         && rows.DistinctBy(row => row.Category).Count() == rows.Count
@@ -70,7 +75,7 @@ public class FundTargetInvestmentMix : BaseEntity
     }
 
     /// <summary>R8: replaces the whole of a pending row.</summary>
-    public void Change(DateOnly effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, DateOnly today)
+    public void Change(DateOnly effectiveFrom, IReadOnlyList<TargetMixRowInput> rows, DateOnly today)
     {
         EnsurePending(today);
         EnsureAfterToday(effectiveFrom, today);
@@ -84,7 +89,7 @@ public class FundTargetInvestmentMix : BaseEntity
         rows.Where(row => row.IsInEffect(day)).MaxBy(row => row.EffectiveFrom ?? DateOnly.MinValue);
 
     private static FundTargetInvestmentMix New(
-        ManagedFund fund, DateOnly? effectiveFrom, IReadOnlyList<AssetCategoryInput> rows, int byUserId, DateTimeOffset now)
+        ManagedFund fund, DateOnly? effectiveFrom, IReadOnlyList<TargetMixRowInput> rows, int byUserId, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(fund);
         var mix = new FundTargetInvestmentMix
@@ -101,11 +106,11 @@ public class FundTargetInvestmentMix : BaseEntity
     }
 
     /// <summary>A category that stays keeps its row.</summary>
-    private void Set(IReadOnlyList<AssetCategoryInput> rows)
+    private void Set(IReadOnlyList<TargetMixRowInput> rows)
     {
-        if (!AreRows(rows))
+        if (Refusal(rows) is { } refusal)
         {
-            throw new DomainException(RowsMessage);
+            throw new DomainException(refusal);
         }
 
         _rows.RemoveAll(existing => rows.All(row => row.Category != existing.Category));
@@ -151,6 +156,9 @@ public class FundTargetInvestmentMixRow : BaseEntity
     public int? Min { get; private set; }
 
     public int? Max { get; private set; }
+
+    /// <summary>Fund-limits R5: the range; <c>null</c> on a row with none.</summary>
+    public MixLimitRange? Range => null;
 
     internal static FundTargetInvestmentMixRow Of(int tenantId, AssetCategory category) => new() { TenantId = tenantId, Category = category };
 

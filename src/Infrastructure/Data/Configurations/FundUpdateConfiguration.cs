@@ -69,6 +69,7 @@ public class FundTargetInvestmentMixConfiguration : IEntityTypeConfiguration<Fun
     public void Configure(EntityTypeBuilder<FundTargetInvestmentMix> builder)
     {
         builder.ToTable("FundTargetInvestmentMixes");
+        builder.Ignore(mix => mix.Limits);
         builder.Property(mix => mix.PublicId).IsRequired();
         builder.Property(mix => mix.EffectiveFrom).HasColumnType("date");
         builder.Property(mix => mix.RowVersion).IsRowVersion();
@@ -108,6 +109,7 @@ public class FundTargetInvestmentMixRowConfiguration : IEntityTypeConfiguration<
         builder.Property(row => row.Category).HasColumnType("tinyint").HasConversion<byte>().IsRequired();
         builder.Property(row => row.Percent).HasColumnName("PercentValue").HasColumnType("tinyint").HasConversion<byte>().IsRequired();
         // Fund limits R5 (script 0114).
+        builder.Ignore(row => row.Range);
         builder.Property(row => row.Min).HasColumnName("MinPercent").HasColumnType("tinyint").HasConversion<byte?>();
         builder.Property(row => row.Max).HasColumnName("MaxPercent").HasColumnType("tinyint").HasConversion<byte?>();
         builder.HasIndex(row => new { row.FundTargetInvestmentMixId, row.Category }).IsUnique();

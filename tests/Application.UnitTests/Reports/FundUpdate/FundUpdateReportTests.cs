@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Reports.FundUpdate;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.UnitTests.ManagedFunds;
 using NUnit.Framework;
@@ -105,6 +106,16 @@ public class FundUpdateReportTests
         Texts(content, 2)[3].ShouldStartWith("This risk indicator is not a guarantee of a fund's future performance. While risk indicators");
         Texts(content, 9).ShouldContain("Demo Wealth Limited worked out the risk indicator itself: An index fills the missing years.");
         Texts(content, 9).ShouldNotContain(text => text.StartsWith("The risk indicator is based on"));
+    }
+
+    /// <summary>Fund-limits R5: a category that the fund does not aim at is no row of the document, and no range is printed.</summary>
+    [Test]
+    public void TheTargetMix_HasNoRange_AndNoRowOfZero()
+    {
+        var target = FundTargetInvestmentMix.First(
+            DealingFixtures.Fund(), [new(AssetCategory.CashAndCashEquivalents, 100, 98, 100), new(AssetCategory.Other, 0, 0, 2)], 41, MadeAt);
+
+        Rows(Tables(Build(FundUpdateFixtures.Example() with { TargetMix = target }), 6)[1]).ShouldBe(["Cash and cash equivalents | 100.00%"]);
     }
 
     /// <summary>R37: the two returns of the past year, and a graph of one year and the time since the start.</summary>
