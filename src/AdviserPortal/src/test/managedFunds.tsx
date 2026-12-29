@@ -173,6 +173,13 @@ export const settingsRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** adviser-portal-fund-pricing-errors PE27: the list of the Open funds, one for each number of open pricing errors and one with no
+ * unit. */
+export function fundsWithOpenErrors(...open: number[]) {
+  const items = [...open.map((openPricingErrors, index) => fund({ id: `errors-${index}`, unit: { ...unit, openPricingErrors } })), fund({ id: "no-unit", unit: null })];
+  return { items, page: 1, pageSize: 100, totalCount: items.length };
+}
+
 /** adviser-portal-managed-funds FU2: the list of the Open funds, `held` of them with a held price, one priced and one with no unit. */
 export function fundsWithHeldPrices(held: number) {
   const items = [

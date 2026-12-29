@@ -10,7 +10,7 @@ import { api } from "@/shared/api/api";
 import { adviser, feeUser, json, renderFees, requestsTo, type Handler } from "@/test/fees";
 
 import { dayTexts, markerKind } from "@/test/chart";
-import { fundsWithHeldPrices } from "@/test/managedFunds";
+import { fundsWithHeldPrices, fundsWithOpenErrors } from "@/test/managedFunds";
 const netWorth = {
   asOf: "2026-10-12T16:00:00.000Z",
   currencies: [
@@ -1113,6 +1113,39 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
 
     const card = await panel();
     await waitFor(() => expect(lines(card!)).toContainEqual(["Unit prices held, not loaded", "/managed-funds"]));
+  });
+
+  // adviser-portal-fund-pricing-errors PE27.
+  const withFunds = (funds: unknown): Handler => (request) =>
+    new URL(request.url).pathname === "/api/managed-funds" ? json(funds) : serve(waiting)(request);
+
+  it("shows a TenantAdmin the open pricing errors of the funds, counts them in the title, and sends no call for them (pricing errors PE27)", async () => {
+    const { requests } = renderFees(feeUser(), inShell, "/dashboard", withFunds(fundsWithOpenErrors(1, 0, 3)));
+
+    const card = await panel();
+    await waitFor(() => expect(within(card!).getByText("40")).toBeInTheDocument());
+    expect(lines(card!).slice(-3)).toEqual([
+      ["Transfers, 2 waiting for approval", "/transfers"],
+      ["Pricing errors, 4 open", "/managed-funds"],
+      ["Adjustments, 4 waiting for approval", "/adjustments"],
+    ]);
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
+  });
+
+  it("puts Pricing errors after Unit prices held, and leaves it out with none (pricing errors PE27)", async () => {
+    const held = fundsWithHeldPrices(1);
+    renderFees(feeUser(), inShell, "/dashboard", withFunds({ ...held, items: [...held.items, ...fundsWithOpenErrors(2).items] }));
+
+    const card = await panel();
+    await waitFor(() => expect(within(card!).getByText("39")).toBeInTheDocument());
+    expect(lines(card!).slice(-3, -1)).toEqual([["Unit prices held, 1 to settle", "/managed-funds"], ["Pricing errors, 2 open", "/managed-funds"]]);
+  });
+
+  it("says that the open pricing errors are not loaded when the call of the funds failed (pricing errors PE27)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", serve({ ...waiting, "/managed-funds": "fails" }));
+
+    const card = await panel();
+    await waitFor(() => expect(lines(card!)).toContainEqual(["Pricing errors, not loaded", "/managed-funds"]));
   });
 
   it("puts the panel first in the first row, before the net worth card (WF6)", async () => {

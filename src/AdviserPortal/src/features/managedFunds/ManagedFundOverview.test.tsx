@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, json, problem } from "@/test/fees";
-import { F, fund, fundAccountId, page, queriesTo, renderFund, requestsOf, sentTo, tableRows, valuation } from "@/test/managedFunds";
+import { F, fund, fundAccountId, page, queriesTo, renderFund, requestsOf, sentTo, tableRows, unit, valuation } from "@/test/managedFunds";
 
 const bank = (currency: string, isActive = true) => ({
   id: `b-${currency}`, currency, bankName: "Simulator Bank", accountName: "Example", accountNumber: `SIM-${currency}`, isActive,
@@ -107,6 +107,22 @@ describe("The charges of a fund on Overview (adviser-portal-fund-charges FC15)",
     }
     await waitFor(() => expect(queriesTo(requests, `${F}/expenses`)).toEqual([{ status: "Proposed", pageSize: "1" }]));
     expect(within(root).queryAllByRole("link", { name: /^\d+ (payment|expense)\(s\)/ })).toHaveLength(sentences.length);
+  });
+});
+
+describe("The pricing errors of a fund on Overview (adviser-portal-fund-pricing-errors PE26)", () => {
+  it.each([
+    ["a fund with open ones", { unit: { ...unit, openPricingErrors: 2 } }, ["2 pricing error(s) are open."]],
+    ["a fund with none", {}, []],
+    ["a fund with no unit", { unit: null }, []],
+  ])("says how many are open, as a link to them: %s", async (_case, ofFund, sentences) => {
+    renderFund(F, { [F]: fund(ofFund) });
+
+    const root = await section("The fund");
+    const links = within(root).queryAllByRole("link", { name: /pricing error/ });
+    expect(links.map((link) => link.textContent)).toEqual(sentences);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(sentences.map(() => `${F}/pricing-errors?open=true`));
+    expect(links.every((link) => link.closest("p")!.classList.contains("text-status-attention-foreground"))).toBe(true);
   });
 });
 
