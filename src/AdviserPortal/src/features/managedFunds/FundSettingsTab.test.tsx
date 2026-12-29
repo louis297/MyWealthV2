@@ -8,10 +8,12 @@ const path = `${F}/settings`;
 const rows = `${F}/unit-pricing-settings`;
 const pending = settingsRow({
   id: "s-2", effectiveFrom: "2027-02-01", state: "Pending", pricingWeekdays: ["Monday", "Wednesday"], cutOffTime: "03:00", minimumApplicationAmount: 1000,
-  minimumHoldingUnits: 500,
+  minimumHoldingUnits: 500, pricingErrorThresholdPercent: 0.25, minimumCompensationAmount: 5,
 });
 const header = [
   "From", "State", "Pricing days", "Price decimals", "Unit decimals", "Price move limit", "Cut-off", "Least application", "Least holding",
+  // adviser-portal-fund-pricing-errors PE28.
+  "Materiality threshold", "Least compensation",
 ];
 
 describe("The tab Settings of a fund (adviser-portal-managed-funds FU28)", () => {
@@ -21,8 +23,8 @@ describe("The tab Settings of a fund (adviser-portal-managed-funds FU28)", () =>
     const table = await screen.findByRole("table", { name: "Pricing and dealing settings" });
     expect(tableRows(table)).toEqual([
       [...header, ""],
-      ["The fund's first day", "In effect", "Mon to Fri", "4", "4", "5%", "02:00 UTC", "0.00 NZD", "0.0000", ""],
-      ["2027-02-01", "Not yet in effect", "Mon, Wed", "4", "4", "5%", "03:00 UTC", "1,000.00 NZD", "500.0000", "EditRemove"],
+      ["The fund's first day", "In effect", "Mon to Fri", "4", "4", "5%", "02:00 UTC", "0.00 NZD", "0.0000", "0.30%", "None", ""],
+      ["2027-02-01", "Not yet in effect", "Mon, Wed", "4", "4", "5%", "03:00 UTC", "1,000.00 NZD", "500.0000", "0.25%", "5.00 NZD", "EditRemove"],
     ]);
     const details = screen.getByRole("heading", { level: 2, name: "Details" }).closest("section")!;
     for (const words of ["Example Balanced Fund", "2026-09-01", "Example Supervisors Limited", "Example Custody Nominees Limited"]) {

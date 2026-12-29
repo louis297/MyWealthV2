@@ -8,14 +8,14 @@ const fresh = `${F}/settings/pricing/new`;
 const edit = `${F}/settings/pricing/s-2/edit`;
 const pending = settingsRow({ id: "s-2", effectiveFrom: "2027-02-01", state: "Pending", cutOffTime: "03:00", rowVersion: "AAA2" });
 /** The row in effect is the later one of the two. */
-const inEffect = settingsRow({ id: "s-1", effectiveFrom: "2026-10-01", pricingWeekdays: ["Monday", "Thursday"], priceMoveLimitPercent: 7.5, minimumHoldingUnits: 100 });
+const inEffect = settingsRow({ id: "s-1", effectiveFrom: "2026-10-01", pricingWeekdays: ["Monday", "Thursday"], priceMoveLimitPercent: 7.5, minimumHoldingUnits: 100, pricingErrorThresholdPercent: 0.25, minimumCompensationAmount: 5 });
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
 const over =
   "A row takes effect on its day and cannot be changed from then on. A change is made by a new row from a later day. None of these values is a rule of law: set them to your firm's governing document.";
 
 describe("The form of a row of pricing settings (adviser-portal-managed-funds FU29)", () => {
-  it("starts a new row from the row in effect today, and sends the seven fields and the day", async () => {
+  it("starts a new row from the row in effect today, and sends the nine fields and the day", async () => {
     const { requests, router } = renderFund(fresh, {
       [rows]: page([settingsRow(), inEffect, pending]),
       [`POST ${rows}`]: () => json({ id: "s-9" }, 201),
@@ -32,7 +32,7 @@ describe("The form of a row of pricing settings (adviser-portal-managed-funds FU
     await waitFor(() => expect(router.state.location.pathname).toBe(`${F}/settings`));
     expect(await sentTo(requests, "POST", rows)).toEqual({
       effectiveFrom: "2027-03-01", pricingWeekdays: ["Monday", "Thursday"], priceDecimals: 4, unitDecimals: 4, priceMoveLimitPercent: 7.5,
-      cutOffTime: "04:15", minimumApplicationAmount: 0, minimumHoldingUnits: 100,
+      cutOffTime: "04:15", minimumApplicationAmount: 0, minimumHoldingUnits: 100, pricingErrorThresholdPercent: 0.25, minimumCompensationAmount: 5,
     });
   });
 
@@ -47,8 +47,44 @@ describe("The form of a row of pricing settings (adviser-portal-managed-funds FU
     await waitFor(() => expect(router.state.location.pathname).toBe(`${F}/settings`));
     expect(await sentTo(requests, "PUT", `${rows}/s-2`)).toEqual({
       effectiveFrom: "2027-02-01", pricingWeekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], priceDecimals: 4, unitDecimals: 4,
-      priceMoveLimitPercent: 5, cutOffTime: "03:00", minimumApplicationAmount: 2500, minimumHoldingUnits: 0, rowVersion: "AAA2",
+      priceMoveLimitPercent: 5, cutOffTime: "03:00", minimumApplicationAmount: 2500, minimumHoldingUnits: 0, pricingErrorThresholdPercent: 0.3,
+      minimumCompensationAmount: 0, rowVersion: "AAA2",
     });
+  });
+
+  it("changes the threshold and the least compensation, and says what they do (adviser-portal-fund-pricing-errors PE28)", async () => {
+    const { requests } = renderFund(edit, {
+      [`${rows}/s-2`]: { ...pending, pricingErrorThresholdPercent: 0.25, minimumCompensationAmount: 5 }, [`PUT ${rows}/s-2`]: noContent,
+    });
+
+    await waitFor(() => expect(screen.getByLabelText("Materiality threshold (%)")).toHaveValue("0.25"));
+    expect(screen.getByLabelText("Least compensation (NZD)")).toHaveValue("5");
+    expect(
+      screen.getByText(
+        "A day of a pricing error is shown as at or above the threshold when its published price differs from the correct price by this much or more. Your firm still says whether an error is material.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("An account whose difference is below this amount is issued and paid nothing, and is told so. 0 is no minimum.")).toBeInTheDocument();
+    type("Materiality threshold (%)", "0.5");
+    type("Least compensation (NZD)", "7.5");
+    save();
+
+    await waitFor(() => expect(requestsOf(requests, "PUT", `${rows}/s-2`)).toHaveLength(1));
+    expect(await sentTo(requests, "PUT", `${rows}/s-2`)).toMatchObject({ pricingErrorThresholdPercent: 0.5, minimumCompensationAmount: 7.5 });
+  });
+
+  it("shows a 400 at the threshold and at the least compensation (adviser-portal-fund-pricing-errors PE28)", async () => {
+    renderFund(fresh, {
+      [rows]: page([settingsRow()]),
+      [`POST ${rows}`]: () => problem(400, { errors: { PricingErrorThresholdPercent: ["At most 100."], MinimumCompensationAmount: ["Not below 0."] } }),
+    });
+
+    await screen.findByLabelText("From");
+    save();
+
+    const part = async (message: string) => (await screen.findByText(message)).closest("[data-slot=form-part]");
+    expect(await part("At most 100.")).toContainElement(screen.getByLabelText("Materiality threshold (%)"));
+    expect(await part("Not below 0.")).toContainElement(screen.getByLabelText("Least compensation (NZD)"));
   });
 
   it("shows a 400 at its field", async () => {
