@@ -46,3 +46,40 @@ export const errorSummary = (overrides: Record<string, unknown> = {}) => ({
   id: errorId, status: "Draft", settled: false, firstDay: "2026-12-21", lastDay: "2026-12-22", dayCount: 2, largestErrorPercent: 0.49,
   reachesThreshold: true, currency: "NZD", dealCount: 5, firmPaymentAmount: 239.3, foundOn: "2026-12-28", enteredAt: "2026-12-28T09:30:05Z", ...overrides,
 });
+
+/** The signed-in TenantAdmin of `feeUser`, and the second one. */
+export const me = { id: "11111111-1111-1111-1111-111111111111", name: "Pat Admin" };
+export const colleague = { id: "22222222-0000-4000-8000-000000000002", name: "Blair Admin" };
+
+const errorDay = (date: string, publishedPrice: number, pricedNetAssetValue: number, unitsOnIssue: number, correctPrice: number, dealCount: number) => ({
+  date, publishedPrice, basis: "NetAssetValue", pricedNetAssetValue, unitsOnIssue, priceDecimals: 5, correctNetAssetValue: pricedNetAssetValue - 5400,
+  correctPrice, errorPercent: 0.49, thresholdPercent: 0.3, reachesThreshold: true, overstatement: 5400, managementFeeExcess: 0.14794521, dealCount,
+});
+
+/** fund-pricing-errors §8.1: a draft of two days, with its deals and lines worked out and nothing posted. */
+export const pricingError = (overrides: Record<string, unknown> = {}) => ({
+  ...errorSummary(),
+  managedFundId: "f",
+  cause: "A consolidation was entered three days late.",
+  noticeText: "One holding of the fund was counted at too high a value.",
+  days: [errorDay("2026-12-21", 1.1059, 1107560, 1001508.1781, 1.1005, 3), errorDay("2026-12-22", 1.1078, 1126950, 1017305.7184, 1.1025, 2)],
+  totals: {
+    disadvantagedCount: 3, advantagedCount: 2, unaffectedCount: 0, belowMinimumCount: 1, compensation: 112.31, belowMinimumAmount: 2.39,
+    unitsIssued: null as number | null, amountPaid: null as number | null, amountOutsidePlatform: null as number | null, fundLoss: 239,
+    managementFeeExcess: 0.29589042, minimumCompensationAmount: 5,
+  },
+  firmPayment: {
+    amount: 239.3, reference: "PE-7C1E44B09A3F", status: "None", receivedAt: null as string | null, transactionId: null as string | null,
+  },
+  proposal: null as unknown,
+  approvedBy: null as unknown,
+  approvedAt: null as string | null,
+  enteredBy: me,
+  appliedDay: null as string | null,
+  appliedAt: null as string | null,
+  correctedOn: null as string | null,
+  preventionSteps: null as string | null,
+  allowed: ["Change", "Delete", "Propose"],
+  rowVersion: "AAAR",
+  ...overrides,
+});

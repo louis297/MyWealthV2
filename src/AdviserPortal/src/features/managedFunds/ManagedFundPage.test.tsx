@@ -112,6 +112,8 @@ describe("The pages under the tab Unit prices (adviser-portal-fund-pricing-error
     ["a ComplianceOfficer", officer(), `${F}/price-checks`],
     ["a TenantAdmin", feeUser(), `${F}/price-checks/2026-12-22`],
     ["a TenantAdmin", feeUser(), `${F}/pricing-errors`],
+    ["a TenantAdmin", feeUser(), `${F}/pricing-errors/new`],
+    ["a ComplianceOfficer", officer(), `${F}/pricing-errors/7c1e`],
   ])("keep the header and the seven tabs for %s, with Unit prices current: %s", async (_who, me, path) => {
     renderFund(path, {}, me);
 
@@ -119,5 +121,11 @@ describe("The pages under the tab Unit prices (adviser-portal-fund-pricing-error
     const nav = screen.getByRole("navigation", { name: "Fund pages" });
     expect(within(nav).getAllByRole("link").map((tab) => tab.textContent)).toEqual(tabs);
     expect(within(nav).getAllByRole("link", { current: "page" }).map((tab) => tab.textContent)).toEqual(["Unit prices"]);
+  });
+
+  it.each([`${F}/pricing-errors/new`, `${F}/pricing-errors/7c1e/edit`])("sends a ComplianceOfficer from the form %s to /forbidden", async (path) => {
+    renderFund(path, {}, officer());
+
+    expect(await screen.findByText("Forbidden page")).toBeInTheDocument();
   });
 });
