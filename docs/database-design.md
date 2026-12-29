@@ -25,6 +25,7 @@ related:
   - features/fund-tax.md
   - features/fund-tax-statements.md
   - features/fund-update.md
+  - features/fund-limits.md
 ---
 
 # Database design
@@ -456,6 +457,7 @@ Beyond PK / unique constraints already listed:
 0111_fund_tax.sql                          -- CustomerInvestorRateNotices, FundAttributions, FundAttributionLines, FundTaxQuarters, FundTaxLines; columns on six tables; the source kinds of Transactions
 0112_fund_tax_statements.sql               -- InlandRevenueFiles; three columns on CustomerTaxProfiles, one on FundTaxSettings; three Reports rows
 0113_fund_update.sql                       -- FundUpdateSettings, FundKeyPersonnel, FundTargetInvestmentMixes, FundTargetInvestmentMixRows, FundUpdateReleases; one Reports row
+0114_fund_limits.sql                       -- FundLimitChecks, FundLimitCheckLines, FundLimitBreaches, FundLimitBreachAssessments; columns on FundTargetInvestmentMixRows, FundTaxSettings, ManagedFunds, ValuationRuns; one Reports row
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1267,6 +1269,21 @@ Feature spec: [features/fund-update.md](features/fund-update.md) §6. Script `01
 
 All FKs RESTRICT and with `TenantId`. No back-fill. A return, a figure and a risk indicator are worked out on the read, and no table holds one.
 
+### 11.56 Fund limits (accepted 2026-12-29, not landed)
+
+Feature spec: [features/fund-limits.md](features/fund-limits.md) §6. Script `0114_fund_limits.sql`; it runs after the script of §11.55. It adds four tables:
+
+- `FundLimitChecks` — one row per fund and day (unique `(ManagedFundId, CheckDate)`), never updated. `UnitsOnIssue`, `InvestorCount`, `LargestInvestorPercent decimal(9,4) NULL`, `InvestorsAtFivePercent`, `MixTotal` and `UnknownPercent` (both NULL when no mix was worked out), `FundTargetInvestmentMixId NULL`, `Complete`, `ValuationRunId`, `CreatedAt`. The key is `bigint`.
+- `FundLimitCheckLines` — one row per limit of a check (unique `(FundLimitCheckId, Kind, Category)`). `Measured decimal(9,4) NULL`, `MinValue`, `MaxValue`, `Status`, `Reason NULL`, `FundLimitBreachId NULL`. CHECK: a category only and always on `MixRange`; no measure only and always on `NotChecked`, which has a reason; a breach only on `Outside`.
+- `FundLimitBreaches` — never deleted. `Source`, `LimitGroup`, `Kind NULL`, `Category NULL`, `Title NULL`, `Description NULL`, `Status`, `EndReason NULL`, `FirstDay`, `LastDay NULL`, the range and the three measures (NULL on a recorded breach), `NetAssetValueOnFirstDay NULL`, `FoundAt`, who recorded it, the four columns of a withdrawal, `RowVersion`. A filtered unique index on `(ManagedFundId, Kind, Category)`: one open measured breach per limit.
+- `FundLimitBreachAssessments` — rows that are never updated. `Outcome`, `AwareOn`, `Cause`, `Reason`, `CorrectionSteps NULL`, `PreventionSteps NULL`, `Timeframe NULL`, `ReportedOn NULL` (CHECK on or after `AwareOn`), who and when. That the outcome is one of the breach's group is held by the Domain.
+- `FundTargetInvestmentMixRows` — gains `MinPercent` and `MaxPercent`, `tinyint NULL`; its CHECK allows a `PercentValue` of 0 with a range.
+- `FundTaxSettings` — gains `MultiRatePieTo date NULL` (CHECK on or after `MultiRatePieFrom`) and who stated it and when.
+- `ManagedFunds` — gains `LimitsCheckedThrough date NULL`. `ValuationRuns` — gains `FundLimitChecks`, `FundLimitBreachesOpened` and `FundLimitBreachesEnded`.
+- `Reports` — the row `limit-breach-report`.
+
+All FKs with `TenantId`; RESTRICT. No back-fill: the first run after the deploy stores the checks of the past days. No table holds a quarter end of a PIE or a count of days.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1480,6 +1497,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-28 | `0111` | Fund tax (§11.53): tables `CustomerInvestorRateNotices`, `FundAttributions`, `FundAttributionLines`, `FundTaxQuarters` and `FundTaxLines`; columns on `ManagedFunds`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines`, `PricingErrorDeals` and `ValuationRuns`; more values in their CHECKs and in that of the source kind of `Transactions`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
 | 2026-12-28 | `0112` | Fund tax statements (§11.54): table `InlandRevenueFiles`; an IRD number on `CustomerTaxProfiles` and on `FundTaxSettings`; three `Reports` rows. No back-fill. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
 | 2026-12-29 | `0113` | Fund update (§11.55): tables `FundUpdateSettings`, `FundKeyPersonnel`, `FundTargetInvestmentMixes`, `FundTargetInvestmentMixRows` and `FundUpdateReleases`; one `Reports` row. No back-fill. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-update.md](features/fund-update.md)) |
+| 2026-12-29 | `0114` | Fund limits (§11.56): tables `FundLimitChecks`, `FundLimitCheckLines`, `FundLimitBreaches` and `FundLimitBreachAssessments`; columns on `FundTargetInvestmentMixRows`, `FundTaxSettings`, `ManagedFunds` and `ValuationRuns`; one `Reports` row. No back-fill. Accepted 2026-12-29, not landed ([features/fund-limits.md](features/fund-limits.md)) |
 
 ---
 

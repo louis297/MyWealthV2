@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-15
-last_updated: 2026-12-17
+last_updated: 2026-12-29
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/fif-roadmap.md
@@ -44,6 +44,7 @@ related:
   - ../known-issues/request-log-prints-record-requests.md
   - due-diligence-file-and-register.md
   - due-diligence-reliance.md
+  - fund-limits.md
 ---
 
 # Companies, trusts and related parties
@@ -89,7 +90,7 @@ Nothing in this spec claims that a firm which fills in such a record has found t
 | What the Customer reads | Their own particulars | The Customer party, the names and positions of the related parties, and in full only the particulars of the party that holds the login (R44) |
 | A Custodial account | Opens for an approved Customer | Unchanged, for every kind (R36) |
 
-The rule that distinguishes this slice: the firm says who is behind a Customer, and the platform holds each of them to what the law asks of that kind of person. The platform works out no ownership, follows no chain and finds no beneficial owner (roadmap P1).
+The rule that distinguishes this slice: the firm says who is behind a Customer, and the platform holds each of them to what the law asks of that kind of person. The platform works out no ownership, follows no chain and finds no beneficial owner (roadmap P1). Nor does the daily check of a managed fund read a beneficial owner to find investors who are associated with each other ([fund-limits.md](fund-limits.md) R7; accepted 2026-12-29, not landed).
 
 ### 1.1 Worked example
 
@@ -1054,3 +1055,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) | §9: the form of the record shows a guard for a record of a company or a trust until the pages of this spec land. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](../adviser-portal/adviser-portal-due-diligence-entities.md) | R43: `name` on the entry of a former party of the evidence read (S1 there). §8.1: an entry of a former party. §9: the staff pages are that file. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](../adviser-portal/adviser-portal-due-diligence-entities.md) | The staff pages landed. §9: the bullets of the pages until then are a paragraph of what the pages do now, and a sentence on the Customer's Profile page stays. R43: a missing name of a former party is left out. No other rule changed |
+| 2026-12-29 | [fund-limits.md](fund-limits.md) | §1: a pointer, the beneficial owners of a record are not read for associated investors. No rule changed. Accepted 2026-12-29, not landed |

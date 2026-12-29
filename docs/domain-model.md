@@ -24,6 +24,7 @@ related:
   - features/fund-tax.md
   - features/fund-tax-statements.md
   - features/fund-update.md
+  - features/fund-limits.md
 ---
 
 # Domain model
@@ -1551,6 +1552,32 @@ Invariants:
 
 Field rules: [features/fund-update.md](features/fund-update.md).
 
+### 8.59 The limits of a managed fund: checks, breaches and the last PIE day (accepted 2026-12-29, not landed — fund-limits slice)
+
+Feature spec: [features/fund-limits.md](features/fund-limits.md) §5. A **fund limit check** is a stored result of a day, one more that [ADR 0022](adr/0022-derived-cost-restated-in-place.md) rule 14 keeps as written. A **limit breach** is a stretch of days that the checks open, continue and end, or one that a person records. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `MixLimitRange` | Value | `Min` and `Max` on a row of `FundTargetInvestmentMix` (§8.58), around its `Percent`; a `Percent` of 0 only with a range |
+| `PieRequirements` | Static | The numbers of the Act, 20, 20% and 5%, and `IsDisregarded(quarterStart, multiRatePieFrom)` |
+| `FundInvestorCount` | Value | The units on issue at the end of a day by Customer: how many investors, the largest one, and those at 5% or more, compared without rounding |
+| `FundLimitCheck`, `FundLimitCheckLine` | Aggregate | One per fund and day, with a line per limit: `Inside`, `Outside` or `NotChecked` with a reason. Never changed |
+| `FundLimitBreach` | Aggregate | `Open`, `Continue`, `End` by a check; `Record`, `EndByPerson`, `Withdraw` by a person; `Assess` |
+| `FundLimitBreachAssessment` | Entity | What a TenantAdmin says of a breach. Never changed; the latest is the current one |
+| `PieQuarterEnds` | Static | The quarter ends of a PIE and the state of each requirement, worked out on the read and stored nowhere |
+| `FundTaxSettings` (§8.55) | Aggregate (changed) | `MultiRatePieTo`, `StateLastDay(...)`, `HasEnded(today)`, `IsTaxedOn(day)` |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `LimitsCheckedThrough` |
+
+Invariants:
+
+- A fund has at most one check per day, the checks have no gap, and a stored check never changes.
+- A fund has at most one `Open` measured breach per kind and category. A check opens and ends it, and no person does.
+- A recorded breach is ended and withdrawn by a person, and no check does. No breach is deleted.
+- An assessment never changes, and its outcome is one of its breach's group.
+- `MultiRatePieFrom <= MultiRatePieTo`, and a last PIE day that has passed never changes. No fund income, fund attribution or investor line is for a day after it.
+
+No domain event. Field rules: [features/fund-limits.md](features/fund-limits.md).
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1729,3 +1756,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-28 | The tax of the unit holders of a managed fund (§8.56, with §8.6, §8.9, §8.23, §8.49 to §8.51 and §8.54): `InvestorRateNotice` and `PrescribedInvestorRates`; `FundAttribution`, `FundTaxQuarter` and `FundTaxLine` with their enums, and `FundTaxRules`; `AttributedThrough` on `ManagedFund`; two reasons of a register line, two source kinds, one match method, two kinds of a fund valuation line and the kind of a pricing error deal; four counts on `ValuationRun`. No domain event. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax.md](features/fund-tax.md)) |
 | 2026-12-28 | The tax year of a unit holder and the figures for Inland Revenue (§8.57, with §6, §8.55, §8.56 and `CustomerTaxProfile`): `IrdNumber`; `UnitHolderTaxSummary`, `FundTaxYear`, `QuarterReturnFigures`, `UnitHolderParticulars` and `InlandRevenueFileLayout`, all worked out and stored nowhere; the entity `InlandRevenueFile`; an IRD number on the tax profile of a Customer and on the tax settings of a fund; the domain event `FundTaxQuarterApplied`. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
 | 2026-12-29 | The fund update of a managed fund (§8.58, with §8.56): `FundPriceSeries`, `FundReturn`, `ModelUnitHolder`, `FundUpdateQuarter`, `FundChargesOfYear`, `FundAssetMix`, `FundTopAssets`, `RiskIndicator` and `FundUpdateFigures`, all worked out and stored nowhere; the aggregates `FundUpdateSettings` and `FundTargetInvestmentMix`; the entity `FundUpdateRelease`; `PrescribedInvestorRates.Top`. No domain event. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-update.md](features/fund-update.md)) |
+| 2026-12-29 | The limits of a managed fund (§8.59, with §8.49, §8.55 and §8.58): `FundLimitCheck`, `FundLimitBreach` with its assessments, `FundInvestorCount`, `PieRequirements`, `PieQuarterEnds` and `MixLimitRange`; `MultiRatePieTo` on the fund tax settings. No domain event. Accepted 2026-12-29, not landed ([features/fund-limits.md](features/fund-limits.md)) |

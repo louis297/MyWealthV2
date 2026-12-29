@@ -35,6 +35,7 @@ related:
   - ../glossary.md
   - fund-units.md
   - fund-update.md
+  - fund-limits.md
 ---
 
 # What a portfolio is for
@@ -244,7 +245,7 @@ What the example shows:
 | --- | --- |
 | R1 | **Access.** No new permission. `PUT /instruments/{id}/asset-categories` takes `instruments.manage`, with the rules of `PUT /instruments/{id}` (instruments R1, R2, R4, R4a): missing or dead Bearer → 401, never 302; an Adviser, a ComplianceOfficer and a Customer → 403; a caller of a disabled Tenant → 403; another Tenant's id or an unknown id → 404 for a TenantAdmin, not 403; a SystemAdmin writes any Tenant's Instrument by its PublicId. `PUT /portfolios/{id}/purpose` takes `portfolios.manage`, with the rules of `PUT /portfolios/{id}` (portfolios R1, R2, R3, R16, R17): a ComplianceOfficer and a Customer → 403; another Tenant's id or an unknown id → 404 for a TenantAdmin and an Adviser; a SystemAdmin writes any Tenant's portfolio. The new fields of an Instrument are read with `instruments.read` and those of a portfolio with `portfolios.read`, by everyone who reads the item today. `{id}` and every JSON `id` are PublicIds. |
 | R2 | **Who states.** A person with `instruments.manage` states the asset categories of an Instrument, by hand, per Tenant, because the catalog is the Tenant's. A person with `portfolios.manage` states the purpose of a portfolio. Two Tenants may hold the same symbol and categorise it differently. The platform never sets, suggests or changes an asset category or a purpose outside the seeds of §4.7 (roadmap P1). |
-| R3 | **It stops nothing.** No assign, rebalance, order, valuation, report or job reads an asset category or a purpose in this slice. A portfolio with no purpose is assigned and rebalanced as today, and an Instrument that is not categorised is traded, valued and reported as today (roadmap P5). The fund update of a managed fund is the first document that reads the asset categories of what is held; it stops nothing either ([fund-update.md](fund-update.md) R23, R25; accepted 2026-12-29, landed 2026-12-29). |
+| R3 | **It stops nothing.** No assign, rebalance, order, valuation, report or job reads an asset category or a purpose in this slice. A portfolio with no purpose is assigned and rebalanced as today, and an Instrument that is not categorised is traded, valued and reported as today (roadmap P5). The fund update of a managed fund is the first document that reads the asset categories of what is held; it stops nothing either ([fund-update.md](fund-update.md) R23, R25; accepted 2026-12-29, landed 2026-12-29). The daily check of a managed fund reads them too, and stops nothing ([fund-limits.md](fund-limits.md) R9, R14; accepted 2026-12-29, not landed). |
 
 ### 4.2 The asset categories of an Instrument
 
@@ -297,7 +298,7 @@ Each rule here is a pure function of the target lines of a portfolio and of the 
 | R22 | **Asset mix.** For each category, the **share** is the sum over the target lines of `targetWeight × percent / 100`, where `percent` is the row of that category on the Instrument of the line. A share is exact: a weight has 2 decimals and a percentage has none, so a share has at most 4 decimals, and nothing is rounded. The mix lists the categories with a share above 0, in the order of R4. |
 | R23 | **Not categorised.** `notCategorised` is the sum of the target weights of the lines whose Instrument has no row. The shares of the mix and `notCategorised` add up to exactly 100. A disabled Instrument counts as any other. |
 | R24 | **Growth share.** The sum of the shares of `AustralasianEquities`, `InternationalEquities`, `ListedProperty` and `UnlistedProperty`. These four are the **growth assets** of this spec: shares and property, as Sorted groups them (§11). The Regulations name no growth asset. `Commodities` and `Other` are not counted. While `notCategorised` is above 0 the growth share is `null`: a figure that leaves a part of the portfolio out is not given. It is a share of the target weights. It is not a level of risk, and the platform reads no risk profile from it. |
-| R25 | **Worked out at the read.** Nothing of the mix is stored. It follows the target weights and the asset categories as they are when the portfolio is read, so a new statement about an Instrument changes the mix of every portfolio that names it. An advice record keeps what it showed (R29). |
+| R25 | **Worked out at the read.** Nothing of the mix is stored. It follows the target weights and the asset categories as they are when the portfolio is read, so a new statement about an Instrument changes the mix of every portfolio that names it. An advice record keeps what it showed (R29). The fund limit check of a day reads the asset categories as they are when it is stored, and keeps what it measured ([fund-limits.md](fund-limits.md) R8, R9; accepted 2026-12-29, not landed). |
 
 ### 4.5 The reads
 
@@ -787,3 +788,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-25 | R20, R26, R27, R29, §5, §6, P21: a portfolio keeps who stated its purpose, the staff read it, and a given advice record keeps it ([departure-reason-can-be-avoided.md](../known-issues/resolved/departure-reason-can-be-avoided.md)). Accepted and landed |
 | 2026-12-25 | R5: a note that the asset categories of the unit Instrument of a managed fund are stated by hand ([fund-units.md](fund-units.md) R5). No rule changed. Accepted, landed 2026-12-26 |
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R3, R30, the first document that reads the asset categories of what is held. No rule changed. Accepted 2026-12-29, landed 2026-12-29 |
+| 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R3, R25, the daily check of a managed fund reads the asset categories as they are when it is stored. No rule changed. Accepted 2026-12-29, not landed |
