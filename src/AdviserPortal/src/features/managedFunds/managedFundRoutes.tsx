@@ -20,6 +20,7 @@ import { UnitPricesTab } from "@/features/managedFunds/UnitPricesTab";
 import { UnitRegisterTab } from "@/features/managedFunds/UnitRegisterTab";
 import { UnitSetupPage } from "@/features/managedFunds/UnitSetupPage";
 import { PricingErrorFormPage } from "@/features/pricingErrors/PricingErrorFormPage";
+import { PricingErrorsPage } from "@/features/pricingErrors/PricingErrorsPage";
 import { PriceCheckDayPage } from "@/features/pricingErrors/PriceCheckDayPage";
 import { PriceChecksPage } from "@/features/pricingErrors/PriceChecksPage";
 import { RoleGate } from "@/features/session/RoleGate";
@@ -47,6 +48,7 @@ export const managedFundRoutes: RouteObject = {
         // adviser-portal-fund-pricing-errors "Routes".
         { path: "price-checks", element: <PriceChecksPage /> },
         { path: "price-checks/:date", element: <PriceCheckDayPage /> },
+        { path: "pricing-errors", element: <PricingErrorsPage /> },
         { path: "register", element: <UnitRegisterTab /> },
         // adviser-portal-fund-dealing "Routes".
         { path: "dealing", element: <FundDealingTab /> },

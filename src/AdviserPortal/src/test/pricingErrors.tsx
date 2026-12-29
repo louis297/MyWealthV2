@@ -40,3 +40,9 @@ export const dayCheck = (overrides: Record<string, unknown> = {}) => ({
   ...check(), managedFundId: "f", unitsOnIssue: 1001508.1781, priceDecimals: 5, storedNetAssetValue: 1107561, checkedAt: "2026-12-29T09:00:31Z",
   lines: [checkLine()], ...overrides,
 });
+
+/** fund-pricing-errors R41: a pricing error as the list has it. */
+export const errorSummary = (overrides: Record<string, unknown> = {}) => ({
+  id: errorId, status: "Draft", settled: false, firstDay: "2026-12-21", lastDay: "2026-12-22", dayCount: 2, largestErrorPercent: 0.49,
+  reachesThreshold: true, currency: "NZD", dealCount: 5, firmPaymentAmount: 239.3, foundOn: "2026-12-28", enteredAt: "2026-12-28T09:30:05Z", ...overrides,
+});

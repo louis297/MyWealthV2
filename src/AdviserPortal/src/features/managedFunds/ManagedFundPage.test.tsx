@@ -111,6 +111,7 @@ describe("The pages under the tab Unit prices (adviser-portal-fund-pricing-error
     ["a TenantAdmin", feeUser(), `${F}/price-checks`],
     ["a ComplianceOfficer", officer(), `${F}/price-checks`],
     ["a TenantAdmin", feeUser(), `${F}/price-checks/2026-12-22`],
+    ["a TenantAdmin", feeUser(), `${F}/pricing-errors`],
   ])("keep the header and the seven tabs for %s, with Unit prices current: %s", async (_who, me, path) => {
     renderFund(path, {}, me);
 
