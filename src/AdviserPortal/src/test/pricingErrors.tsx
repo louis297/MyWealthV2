@@ -83,3 +83,27 @@ export const pricingError = (overrides: Record<string, unknown> = {}) => ({
   rowVersion: "AAAR",
   ...overrides,
 });
+
+/** An outcome that `by` proposed. */
+export const proposal = (overrides: Record<string, unknown> = {}) => ({
+  outcome: "Material", reason: "Both days are above the threshold of the fund.", proposedBy: colleague, proposedAt: "2026-12-28T10:00:12Z", ...overrides,
+});
+
+export const proposedError = (overrides: Record<string, unknown> = {}) =>
+  pricingError({ status: "Proposed", proposal: proposal(), allowed: ["Withdraw", "Approve"], ...overrides });
+
+export const approvedError = (overrides: Record<string, unknown> = {}) =>
+  pricingError({ status: "Approved", proposal: proposal(), approvedBy: me, approvedAt: "2026-12-28T11:00:40Z", allowed: [], ...overrides });
+
+export const appliedError = (overrides: Record<string, unknown> = {}) =>
+  approvedError({
+    status: "Applied",
+    appliedDay: "2026-12-26",
+    appliedAt: "2026-12-28T13:00:58Z",
+    totals: { ...pricingError().totals, unitsIssued: 88.7397, amountPaid: 14.65, amountOutsidePlatform: 0 },
+    firmPayment: { ...pricingError().firmPayment, status: "AwaitingReceipt" },
+    ...overrides,
+  });
+
+export const notMaterialError = (overrides: Record<string, unknown> = {}) =>
+  approvedError({ status: "NotMaterial", settled: true, proposal: proposal({ outcome: "NotMaterial", reason: "It is a rounding." }), ...overrides });
