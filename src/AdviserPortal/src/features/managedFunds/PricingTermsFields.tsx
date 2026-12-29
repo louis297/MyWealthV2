@@ -3,18 +3,20 @@ import { ChoiceBox } from "@/features/dueDiligence/formFields";
 import { FieldMessages } from "@/features/dueDiligence/problems";
 import { FormPart, numberOf } from "@/features/managedFunds/formParts";
 import type { PricingTerms } from "@/features/managedFunds/managedFundsApi";
+import { formatAmount } from "@/shared/format/money";
 
 export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** The seven fields as they are typed. */
+/** The nine fields as they are typed. */
 export type TermsDraft = { pricingWeekdays: string[] } & Record<Exclude<keyof PricingTerms, "pricingWeekdays">, string>;
 
-/** fund-units R9, fund-dealing R4: the names the server gives a 400 of each. */
+/** fund-units R9, fund-dealing R4, fund-pricing-errors R4: the names the server gives a 400 of each. */
 export const termsFieldNames = [
   "PricingWeekdays", "PriceDecimals", "UnitDecimals", "PriceMoveLimitPercent", "CutOffTime", "MinimumApplicationAmount", "MinimumHoldingUnits",
+  "PricingErrorThresholdPercent", "MinimumCompensationAmount",
 ];
 
-/** The starting values of a first row (fund-units R9, fund-dealing R4). */
+/** The starting values of a first row (fund-units R9, fund-dealing R4, fund-pricing-errors R4). */
 export const startingTerms: PricingTerms = {
   pricingWeekdays: weekdays.slice(0, 5),
   priceDecimals: 4,
@@ -23,6 +25,8 @@ export const startingTerms: PricingTerms = {
   cutOffTime: "02:00",
   minimumApplicationAmount: 0,
   minimumHoldingUnits: 0,
+  pricingErrorThresholdPercent: 0.3,
+  minimumCompensationAmount: 0,
 };
 
 export const termsDraft = (terms: PricingTerms): TermsDraft => ({
@@ -33,6 +37,9 @@ export const termsDraft = (terms: PricingTerms): TermsDraft => ({
   cutOffTime: terms.cutOffTime,
   minimumApplicationAmount: String(terms.minimumApplicationAmount),
   minimumHoldingUnits: String(terms.minimumHoldingUnits),
+  // "0.30": the two decimals the server keeps.
+  pricingErrorThresholdPercent: formatAmount(terms.pricingErrorThresholdPercent, 2),
+  minimumCompensationAmount: String(terms.minimumCompensationAmount),
 });
 
 /** The fields as a body has them. An empty number is sent as null, and the server says at the field what it asks. */
@@ -45,6 +52,8 @@ export const termsOf = (draft: TermsDraft) =>
     cutOffTime: draft.cutOffTime,
     minimumApplicationAmount: numberOf(draft.minimumApplicationAmount),
     minimumHoldingUnits: numberOf(draft.minimumHoldingUnits),
+    pricingErrorThresholdPercent: numberOf(draft.pricingErrorThresholdPercent),
+    minimumCompensationAmount: numberOf(draft.minimumCompensationAmount),
   }) as PricingTerms;
 
 /** adviser-portal-managed-funds: the fields of a row of pricing settings, in the form of the units and in the form of a row. */
@@ -99,6 +108,27 @@ export function PricingTermsFields({
       </FormPart>
       <FormPart messages={fields.MinimumHoldingUnits}>
         <TextField id="least-holding" label="Least holding (units)" inputMode="decimal" value={draft.minimumHoldingUnits} onChange={set("minimumHoldingUnits")} />
+      </FormPart>
+      {/* adviser-portal-fund-pricing-errors PE28. */}
+      <FormPart
+        messages={fields.PricingErrorThresholdPercent}
+        hints={[
+          "A day of a pricing error is shown as at or above the threshold when its published price differs from the correct price by this much or more. Your firm still says whether an error is material.",
+        ]}
+      >
+        <TextField
+          id="materiality-threshold" width="short" label="Materiality threshold (%)" inputMode="decimal"
+          value={draft.pricingErrorThresholdPercent} onChange={set("pricingErrorThresholdPercent")}
+        />
+      </FormPart>
+      <FormPart
+        messages={fields.MinimumCompensationAmount}
+        hints={["An account whose difference is below this amount is issued and paid nothing, and is told so. 0 is no minimum."]}
+      >
+        <TextField
+          id="least-compensation" label={`Least compensation (${currency})`} inputMode="decimal" value={draft.minimumCompensationAmount}
+          onChange={set("minimumCompensationAmount")}
+        />
       </FormPart>
     </>
   );

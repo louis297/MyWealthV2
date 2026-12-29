@@ -204,7 +204,8 @@ export type UnitRegisterLine = {
   transactionId: string;
 };
 
-/** fund-units R9, fund-dealing R4: the seven fields of a row of pricing settings. */
+/** fund-units R9, fund-dealing R4, fund-pricing-errors R4: the nine fields of a row of pricing settings. A field that a body leaves
+ * out takes its starting value, so a form sends every one. */
 export type PricingTerms = {
   pricingWeekdays: string[];
   priceDecimals: number;
@@ -214,6 +215,8 @@ export type PricingTerms = {
   cutOffTime: string;
   minimumApplicationAmount: number;
   minimumHoldingUnits: number;
+  pricingErrorThresholdPercent: number;
+  minimumCompensationAmount: number;
 };
 
 /** fund-units R46: a row of pricing settings. `effectiveFrom` is null on the first row. */
