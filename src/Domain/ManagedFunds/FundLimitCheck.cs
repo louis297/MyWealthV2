@@ -59,7 +59,43 @@ public class FundLimitCheck
         ManagedFund fund, FundValuation valuation, FundTargetInvestmentMix? target, FundAssetMix? mix, FundInvestorCount investors, bool taxed,
         int runId, DateTimeOffset at)
     {
-        return new FundLimitCheck();
+        ArgumentNullException.ThrowIfNull(fund);
+        ArgumentNullException.ThrowIfNull(valuation);
+        ArgumentNullException.ThrowIfNull(investors);
+        if (valuation.TenantId != fund.TenantId || valuation.ManagedFundId != fund.Id
+            || (target is not null && (target.TenantId != fund.TenantId || target.ManagedFundId != fund.Id)))
+        {
+            throw new DomainException("The limits of a managed fund are checked on its own fund valuation and its own target mix.");
+        }
+
+        var limits = target?.Limits ?? [];
+        var held = limits.Count == 0 || !valuation.Complete
+            ? null
+            : mix ?? throw new DomainException("A range of a managed fund is checked against what the fund held.");
+        var check = new FundLimitCheck
+        {
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            Date = valuation.Date,
+            UnitsOnIssue = investors.UnitsOnIssue,
+            InvestorCount = investors.Count,
+            LargestInvestorPercent = investors.LargestPercent,
+            InvestorsAtFivePercent = investors.Large.Count,
+            MixTotal = held?.Total,
+            UnknownPercent = held?.PercentOf(FundAssetCategory.Unknown),
+            FundTargetInvestmentMixId = target?.Id,
+            ValuationRunId = runId,
+            CreatedAt = at
+        };
+        check._lines.AddRange(limits.Select(limit => FundLimitCheckLine.OfMix(fund.TenantId, limit.Category, limit.Range!, held)));
+        if (taxed)
+        {
+            check._lines.Add(FundLimitCheckLine.OfInvestorNumber(fund.TenantId, investors));
+            check._lines.Add(FundLimitCheckLine.OfLargestInvestor(fund.TenantId, investors));
+        }
+
+        check.Complete = check._lines.TrueForAll(line => line.Status != FundLimitStatus.NotChecked);
+        return check;
     }
 }
 
@@ -96,4 +132,47 @@ public class FundLimitCheckLine
     public int? FundLimitBreachId { get; private set; }
 
     public FundLimitBreach? Breach { get; private set; }
+
+    /// <summary>R15: the fund, the kind and the category are the key of a limit.</summary>
+    internal (FundLimitKind Kind, AssetCategory? Category) Key => (Kind, Category);
+
+    /// <summary>R10: <paramref name="held"/> is <c>null</c> when the fund valuation of the day left something out.</summary>
+    internal static FundLimitCheckLine OfMix(int tenantId, AssetCategory category, MixLimitRange range, FundAssetMix? held)
+    {
+        var measured = held?.PercentOf((FundAssetCategory)category);
+        return new FundLimitCheckLine
+        {
+            TenantId = tenantId,
+            Kind = FundLimitKind.MixRange,
+            Category = category,
+            Measured = measured,
+            Min = range.Min,
+            Max = range.Max,
+            Status = measured is null ? FundLimitStatus.NotChecked : Of(measured >= range.Min && measured <= range.Max),
+            Reason = measured is not null ? null : held is null ? FundLimitReason.ValuationIncomplete : FundLimitReason.NoAssets
+        };
+    }
+
+    /// <summary>R11: checked also with no unit on issue, when it reads 0.</summary>
+    internal static FundLimitCheckLine OfInvestorNumber(int tenantId, FundInvestorCount investors) => new()
+    {
+        TenantId = tenantId,
+        Kind = FundLimitKind.MinimumInvestors,
+        Measured = investors.Count,
+        Min = PieRequirements.MinimumInvestors,
+        Status = Of(investors.Count >= PieRequirements.MinimumInvestors)
+    };
+
+    /// <summary>R11: compared without rounding, so a line can read 20.0000 and be outside.</summary>
+    internal static FundLimitCheckLine OfLargestInvestor(int tenantId, FundInvestorCount investors) => new()
+    {
+        TenantId = tenantId,
+        Kind = FundLimitKind.MaximumInvestorInterest,
+        Measured = investors.LargestPercent,
+        Max = PieRequirements.MaximumInvestorInterestPercent,
+        Status = investors.LargestPercent is null ? FundLimitStatus.NotChecked : Of(!investors.LargestIsAboveMaximum),
+        Reason = investors.LargestPercent is null ? FundLimitReason.NoUnits : null
+    };
+
+    private static FundLimitStatus Of(bool inside) => inside ? FundLimitStatus.Inside : FundLimitStatus.Outside;
 }
