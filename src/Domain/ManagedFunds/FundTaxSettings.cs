@@ -76,6 +76,18 @@ public class FundTaxSettings : BaseAuditableEntity
         Apply(fund, multiRatePieFrom, by, today, now);
     }
 
+    /// <summary>Fund-limits R24: the last PIE day has passed, and what the settings state is fixed.</summary>
+    public bool HasEnded(DateOnly today) => false;
+
+    /// <summary>Fund-limits R24: why <paramref name="day"/> cannot be the last PIE day; <c>null</c> when it can, and for no day.</summary>
+    public string? LastDayRefusal(DateOnly? day, DateOnly today) => null;
+
+    /// <summary>Fund-limits R24: the firm states that the fund is a multi-rate PIE through <paramref name="day"/> and not after it, or takes
+    /// that day away with <c>null</c>. Never after the last PIE day has passed.</summary>
+    public void StateLastDay(DateOnly? day, int by, string byName, DateOnly today, DateTimeOffset now)
+    {
+    }
+
     /// <summary>R5: the day is on or before <paramref name="today"/>.</summary>
     public bool IsInEffect(DateOnly today) => MultiRatePieFrom <= today;
 

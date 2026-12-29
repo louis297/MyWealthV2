@@ -85,7 +85,7 @@ public class FundTaxSettingsRouteTests : TestBase
         settings.EnumerateObject().Select(field => field.Name).ShouldBe(
         [
             "id", "multiRatePieFrom", "state", "attributionPeriod", "calculationOption", "incomeThrough", "attributedThrough", "waitingFor", "statedBy", "statedAt",
-            "irdNumber", "rowVersion"
+            "multiRatePieTo", "lastDayStatedBy", "lastDayStatedAt", "ended", "irdNumber", "rowVersion"
         ]);
         (settings.GetProperty("id").GetGuid(), FundHttp.Text(settings, "multiRatePieFrom"), FundHttp.Text(settings, "state"))
             .ShouldBe((id, Day(11), "Pending"));

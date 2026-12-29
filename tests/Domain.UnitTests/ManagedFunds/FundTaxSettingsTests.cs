@@ -115,6 +115,77 @@ public class FundTaxSettingsTests
         (settings.MultiRatePieFrom, settings.StatedByUserId).ShouldBe((October, Alex));
     }
 
+    /// <summary>Fund-limits R24: today or a day to come, changed and taken away while it has not passed.</summary>
+    [Test]
+    public void TheLastPieDay_IsStated_Changed_AndTakenAway()
+    {
+        var settings = Settings();
+
+        settings.StateLastDay(October, Blair, "Blair Admin", Today, Now);
+        (settings.MultiRatePieTo, settings.LastDayStatedByUserId, settings.LastDayStatedByName, settings.LastDayStatedAt)
+            .ShouldBe((October, Blair, "Blair Admin", Now));
+        (settings.MultiRatePieFrom, settings.StatedByUserId, settings.StatedAt).ShouldBe((October, Alex, Now));
+
+        settings.StateLastDay(October.AddDays(4), Alex, "Alex Admin", October, Now.AddDays(11));
+        (settings.MultiRatePieTo, settings.LastDayStatedByUserId).ShouldBe((October.AddDays(4), Alex));
+
+        settings.StateLastDay(null, Alex, "Alex Admin", October.AddDays(4), Now.AddDays(15));
+        (settings.MultiRatePieTo, settings.LastDayStatedByUserId, settings.LastDayStatedByName, settings.LastDayStatedAt).ShouldBe((null, null, null, null));
+        settings.StateLastDay(October.AddDays(4), Alex, "Alex Admin", October.AddDays(4), Now.AddDays(15));
+        settings.MultiRatePieTo.ShouldBe(October.AddDays(4));
+    }
+
+    [Test]
+    public void TheLastPieDay_IsNotBeforeToday_AndNotBeforeTheFirst()
+    {
+        var settings = Settings();
+
+        settings.LastDayRefusal(October, Today).ShouldBeNull();
+        settings.LastDayRefusal(null, Today).ShouldBeNull();
+        settings.LastDayRefusal(October.AddDays(-1), Today).ShouldBe("MultiRatePieTo cannot be before MultiRatePieFrom.");
+        settings.LastDayRefusal(October, October.AddDays(1)).ShouldBe("MultiRatePieTo cannot be before today (UTC).");
+        Should.Throw<DomainException>(() => settings.StateLastDay(October.AddDays(-1), Alex, "Alex Admin", Today, Now))
+            .Message.ShouldBe("MultiRatePieTo cannot be before MultiRatePieFrom.");
+        settings.MultiRatePieTo.ShouldBeNull();
+    }
+
+    [Test]
+    public void SettingsThatHaveEnded_AreNeverStatedAgain()
+    {
+        var settings = Settings();
+        settings.HasEnded(October.AddYears(9)).ShouldBeFalse();
+        settings.StateLastDay(October, Alex, "Alex Admin", Today, Now);
+
+        settings.HasEnded(October).ShouldBeFalse();
+        settings.HasEnded(October.AddDays(1)).ShouldBeTrue();
+        Should.Throw<FundTaxSettingsEndedException>(() => settings.StateLastDay(October.AddDays(9), Blair, "Blair Admin", October.AddDays(1), Now));
+        Should.Throw<FundTaxSettingsEndedException>(() => settings.StateLastDay(null, Blair, "Blair Admin", October.AddDays(1), Now));
+        (settings.MultiRatePieTo, settings.LastDayStatedByUserId).ShouldBe((October, Alex));
+    }
+
+    [Test]
+    public void AChangeOfPendingSettings_KeepsTheFirstDayBeforeTheLast()
+    {
+        var settings = Settings();
+        settings.StateLastDay(October.AddDays(4), Alex, "Alex Admin", Today, Now);
+
+        Should.Throw<DomainException>(() => settings.Change(DealingFixtures.Fund(), October.AddDays(5), Alex, Today, Now))
+            .Message.ShouldBe("MultiRatePieFrom cannot be after MultiRatePieTo.");
+        settings.Change(DealingFixtures.Fund(), October.AddDays(4), Alex, Today, Now);
+        (settings.MultiRatePieFrom, settings.MultiRatePieTo).ShouldBe((October.AddDays(4), October.AddDays(4)));
+    }
+
+    /// <summary>Fund-limits R3: the days on which the fund is taxed.</summary>
+    [Test]
+    public void TheFund_IsTaxedFromTheFirstDayThroughTheLast()
+    {
+        var settings = Settings();
+        (settings.IsTaxedOn(October.AddDays(-1)), settings.IsTaxedOn(October), settings.IsTaxedOn(October.AddYears(9))).ShouldBe((false, true, true));
+
+        settings.StateLastDay(October.AddDays(4), Alex, "Alex Admin", Today, Now);
+        (settings.IsTaxedOn(October.AddDays(4)), settings.IsTaxedOn(October.AddDays(5))).ShouldBe((true, false));
+    }
+
     [Test]
     public void TheSettings_AreChangedForTheirOwnFundOnly() =>
         Should.Throw<DomainException>(() => Settings().Change(DealingFixtures.Fund(id: 99), October.AddDays(1), Alex, Today, Now));
