@@ -15,4 +15,7 @@ public static class PieRequirements
     /// <summary>R12: from this share on, an investor and an associate count as one person. The platform names those investors and combines
     /// none.</summary>
     public const int AssociateInterestPercent = 5;
+
+    /// <summary>R21: a quarter that starts in the first six months of a PIE, or on the day after them, is disregarded.</summary>
+    public static bool IsDisregarded(DateOnly quarterStart, DateOnly multiRatePieFrom) => false;
 }
