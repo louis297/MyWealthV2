@@ -113,6 +113,10 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(WithdrawFundUpdate, "{id}/fund-updates/{quarterEnd}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundLimitChecks, "{id}/limit-checks").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundLimitCheckByDate, "{id}/limit-checks/{date}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundLimitBreachById, "{id}/limit-breaches/{breachId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(RecordFundLimitBreach, "{id}/limit-breaches").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(EndFundLimitBreach, "{id}/limit-breaches/{breachId}/end").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(WithdrawFundLimitBreach, "{id}/limit-breaches/{breachId}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
@@ -620,6 +624,38 @@ public class ManagedFunds : IEndpointGroup
     [EndpointDescription("Returns a line for each limit of the day, with the breach of one that was outside, and the customers who held 5% of the units or more. A day that is not checked is 404 (fund-limits R31).")]
     public static async Task<Ok<FundLimitCheckDto>> GetFundLimitCheckByDate(ISender sender, Guid id, string date, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetFundLimitCheckByDateQuery(id, date, tenantId)));
+
+    [EndpointSummary("Get a limit breach of a managed fund")]
+    [EndpointDescription("Returns one limit breach with everything the firm said of it, the newest first (fund-limits R32).")]
+    public static async Task<Ok<FundLimitBreachDto>> GetFundLimitBreachById(ISender sender, Guid id, Guid breachId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundLimitBreachByIdQuery(id, breachId, tenantId)));
+
+    [EndpointSummary("Record a limit breach of a managed fund")]
+    [EndpointDescription("Puts a breach on the list that the platform does not measure. TenantAdmin only (fund-limits R17).")]
+    public static async Task<Created<CreatedFundLimitBreachDto>> RecordFundLimitBreach(ISender sender, Guid id, RecordFundLimitBreachCommand command)
+    {
+        command.FundId = id;
+        var breachId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/limit-breaches/{breachId}", new CreatedFundLimitBreachDto(breachId));
+    }
+
+    [EndpointSummary("End a recorded limit breach")]
+    [EndpointDescription("Writes the last day of a breach that a person recorded. A measured breach is ended by a check only. TenantAdmin only (fund-limits R17).")]
+    public static async Task<NoContent> EndFundLimitBreach(ISender sender, Guid id, Guid breachId, EndFundLimitBreachCommand command)
+    {
+        (command.FundId, command.BreachId) = (id, breachId);
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw a recorded limit breach")]
+    [EndpointDescription("Keeps a breach that was recorded by mistake, with the reason, and counts it nowhere. TenantAdmin only (fund-limits R17).")]
+    public static async Task<NoContent> WithdrawFundLimitBreach(ISender sender, Guid id, Guid breachId, WithdrawFundLimitBreachCommand command)
+    {
+        (command.FundId, command.BreachId) = (id, breachId);
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 
     [EndpointSummary("Delete the pending tax settings of a managed fund")]
     [EndpointDescription("Deletes the settings of a day that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]

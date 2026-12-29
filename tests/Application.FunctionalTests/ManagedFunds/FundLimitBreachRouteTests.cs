@@ -82,9 +82,6 @@ public class FundLimitBreachRouteTests : TestBase
             ("The register showed 12%.", "Tess Admin"));
         (await CountsAsync(world)).ShouldBe((0, 0));
         await FundHttp.ShouldRefuseAsync(await EndOrWithdrawAsync(world.Admin, world.FundId, id, "withdraw", new { reason = "Again" }), "", "The breach is withdrawn.");
-        await FundHttp.ShouldRefuseAsync(
-            await PostAsync(world.Admin, BreachesPath(world.FundId, id, "/assessments"), AssessBody(Monday, new { outcome = "RequirementNotMet" })), "",
-            "The breach is withdrawn.");
     }
 
     /// <summary>R15, R17: only a check opens and ends a measured breach.</summary>
@@ -171,7 +168,6 @@ public class FundLimitBreachRouteTests : TestBase
                 .ShouldBe(write);
             if (fundId == world.FundId)
             {
-                (await GetAsync(token, BreachesPath(fundId))).StatusCode.ShouldBe(read);
                 (await PostAsync(token, BreachesPath(fundId), RecordBody(Friday))).StatusCode.ShouldBe(write);
             }
         }

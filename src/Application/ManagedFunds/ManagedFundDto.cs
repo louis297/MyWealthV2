@@ -55,6 +55,15 @@ public class ManagedFundDto
     /// <summary>The latest quarter end whose fund update is released; <c>null</c> for a fund with none (fund-update R42).</summary>
     public required DateOnly? LatestFundUpdate { get; init; }
 
+    /// <summary>The last day whose limits are checked; <c>null</c> before the first and for a fund with no unit (fund-limits R8, R34).</summary>
+    public required DateOnly? LimitsCheckedThrough { get; init; }
+
+    /// <summary>The limit breaches that are open (fund-limits R34).</summary>
+    public required int OpenLimitBreaches { get; init; }
+
+    /// <summary>The limit breaches that nobody assessed, without those that were withdrawn (fund-limits R34).</summary>
+    public required int UnassessedLimitBreaches { get; init; }
+
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
     public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }

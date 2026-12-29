@@ -3,6 +3,7 @@ using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Limits;
 using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.ManagedFunds.Updates;
@@ -69,6 +70,7 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
         var targetMixes = await FundTargetInvestmentMixReader.OfFundsAsync(
             db, [.. funds.Select(row => row.Id)], UnitPricingSettingsRules.Today(time), cancellationToken);
         var released = await FundUpdateReleaseReader.LatestAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
+        var breaches = await FundLimitReader.CountsAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
         var openPayments = await FundChargePaymentReader.OpenCountsAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
 
         return new PagedList<ManagedFundDto>
@@ -79,7 +81,7 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
                     fund, tenant.PublicId, accounts[fund.Id], units.GetValueOrDefault(fund.Id), fees.GetValueOrDefault(fund.Id),
                     openPayments.GetValueOrDefault(fund.Id), pieDays.TryGetValue(fund.Id, out var pieDay) ? pieDay : null,
                     openQuarters.GetValueOrDefault(fund.Id), targetMixes.GetValueOrDefault(fund.Id),
-                    released.TryGetValue(fund.Id, out var quarterEnd) ? quarterEnd : null))
+                    released.TryGetValue(fund.Id, out var quarterEnd) ? quarterEnd : null, breaches.GetValueOrDefault(fund.Id)))
             ],
             Page = request.Page,
             PageSize = request.PageSize,
