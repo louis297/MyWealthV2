@@ -1,8 +1,35 @@
+import type { StatusTone } from "@/components/portal";
 import type { ManagedFundUnit } from "@/features/managedFunds/managedFundsApi";
-import type { UnitPriceCheck } from "@/features/pricingErrors/pricingErrorsApi";
+import type { PricingErrorSummary, UnitPriceCheck } from "@/features/pricingErrors/pricingErrorsApi";
 import { formatAmount } from "@/shared/format/money";
 
 // adviser-portal-fund-pricing-errors "Dates, amounts and words". Every figure is a field of a read; nothing is worked out here.
+
+/** The status of a pricing error, but for whether an applied one is settled. */
+export const errorStatusWords: Record<string, string> = {
+  Draft: "Draft",
+  Proposed: "Proposed, waits for a second person",
+  Approved: "Approved, waits for the valuation run",
+  Applied: "Applied",
+  NotMaterial: "Not material",
+};
+
+type StatusOfError = Pick<PricingErrorSummary, "status" | "settled">;
+
+export const errorStatus = ({ status, settled }: StatusOfError) =>
+  status === "Applied" ? `Applied, ${settled ? "settled" : "not settled"}` : (errorStatusWords[status] ?? status);
+
+/** What waits for a person, and what waits for a run; every other status is plain text. */
+export function errorTone({ status, settled }: StatusOfError): StatusTone | null {
+  if (status === "Approved") {
+    return "progress";
+  }
+  return status === "Proposed" || (status === "Applied" && !settled) ? "attention" : null;
+}
+
+/** "2026-12-21 to 2026-12-22", or the one day. */
+export const errorDays = ({ firstDay, lastDay }: Pick<PricingErrorSummary, "firstDay" | "lastDay">) =>
+  firstDay === lastDay ? firstDay : `${firstDay} to ${lastDay}`;
 
 /** "+0.49%", "-0.12%": a difference with its sign and the two decimals the server keeps. */
 export const differenceText = (percent: number) => `${percent > 0 ? "+" : ""}${formatAmount(percent, 2)}%`;
