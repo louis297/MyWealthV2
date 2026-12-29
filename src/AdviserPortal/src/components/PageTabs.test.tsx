@@ -20,6 +20,8 @@ function renderAt(path: string, shown: PageTab[] = tabs) {
       { path: "/things/1/holdings", element },
       { path: "/things/1/holdings/:lineId", element },
       { path: "/things/1/activity", element },
+      { path: "/things/1/notes/:noteId?", element },
+      { path: "/things/1/notes-of-others", element },
     ],
     { initialEntries: [path] },
   );
@@ -48,6 +50,20 @@ describe("PageTabs (adviser-portal-page-structure PS1, PS6, PS7)", () => {
       .getAllByRole("link")
       .filter((link) => link.getAttribute("aria-current") === "page");
     expect(current.map((link) => link.textContent)).toEqual([label]);
+  });
+
+  // adviser-portal-fund-pricing-errors PE1.
+  it.each([
+    ["/things/1/notes", ["Holdings"]],
+    ["/things/1/notes/7", ["Holdings"]],
+    ["/things/1/holdings", ["Holdings"]],
+    ["/things/1/notes-of-others", []],
+  ])("marks a tab current on the other paths it names, and under them: %s", (path, labels) => {
+    renderAt(path, [tabs[0], { ...tabs[1], also: ["/things/1/notes"] }, tabs[2]]);
+    const nav = screen.getByRole("navigation", { name: "Thing pages" });
+    const current = within(nav).queryAllByRole("link", { current: "page" });
+    expect(current.map((link) => link.textContent)).toEqual(labels);
+    expect(within(nav).getAllByRole("link").filter((link) => link.className.includes("shadow-sm"))).toEqual(current);
   });
 
   it("draws only the tabs it is given: a tab left out is not shown, and none is disabled (PS6)", () => {

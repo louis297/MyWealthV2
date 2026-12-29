@@ -42,7 +42,13 @@ export function PageHeading({
 }
 
 /** A tab of the page tabs: the route it opens and its label. `end` marks the tab of the subject's own address. */
-export type PageTab = { to: string; label: string; end?: boolean };
+export type PageTab = {
+  to: string;
+  label: string;
+  end?: boolean;
+  /** Other paths the tab is current on, and what is under them (adviser-portal-page-structure PS1). */
+  also?: string[];
+};
 
 /**
  * The page tabs, the one form of the secondary navigation (adviser-portal-page-structure PS1, PS2, PS7): a row of

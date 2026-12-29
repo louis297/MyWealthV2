@@ -254,7 +254,9 @@ describe("app routes", () => {
   });
 
   it.each(["", "/new", "/f0f0", "/f0f0/edit", "/f0f0/valuations", "/f0f0/valuations/2026-12-23", "/f0f0/unit-prices", "/f0f0/unit-prices/2026-12-23", "/f0f0/unit/new", "/f0f0/register", "/f0f0/settings", "/f0f0/settings/pricing/new", "/f0f0/settings/pricing/5e5e/edit",
-    "/f0f0/charges", "/f0f0/charges/rates/new", "/f0f0/charges/rates/5e5e/edit", "/f0f0/charges/expenses/new", "/f0f0/charges/expenses/5e5e", "/f0f0/charges/expenses/5e5e/edit", "/f0f0/charges/accruals", "/f0f0/charges/payments/5e5e"])(
+    "/f0f0/charges", "/f0f0/charges/rates/new", "/f0f0/charges/rates/5e5e/edit", "/f0f0/charges/expenses/new", "/f0f0/charges/expenses/5e5e", "/f0f0/charges/expenses/5e5e/edit", "/f0f0/charges/accruals", "/f0f0/charges/payments/5e5e",
+    // adviser-portal-fund-pricing-errors PE1.
+    "/f0f0/price-checks"])(
     "sends an Adviser on /managed-funds%s to /forbidden, with none of its calls (adviser-portal-managed-funds FU1)",
     async (path) => {
       renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), `/managed-funds${path}`);

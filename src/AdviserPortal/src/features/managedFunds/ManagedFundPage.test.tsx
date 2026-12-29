@@ -103,3 +103,19 @@ describe("The header of a fund (adviser-portal-managed-funds FU5, FU6, FU32)", (
     expect(screen.queryByText(/is held/)).not.toBeInTheDocument();
   });
 });
+
+describe("The pages under the tab Unit prices (adviser-portal-fund-pricing-errors PE1)", () => {
+  const tabs = ["Overview", "Valuation", "Unit prices", "Register", "Dealing", "Charges", "Settings"];
+
+  it.each([
+    ["a TenantAdmin", feeUser(), `${F}/price-checks`],
+    ["a ComplianceOfficer", officer(), `${F}/price-checks`],
+  ])("keep the header and the seven tabs for %s, with Unit prices current: %s", async (_who, me, path) => {
+    renderFund(path, {}, me);
+
+    await header();
+    const nav = screen.getByRole("navigation", { name: "Fund pages" });
+    expect(within(nav).getAllByRole("link").map((tab) => tab.textContent)).toEqual(tabs);
+    expect(within(nav).getAllByRole("link", { current: "page" }).map((tab) => tab.textContent)).toEqual(["Unit prices"]);
+  });
+});
