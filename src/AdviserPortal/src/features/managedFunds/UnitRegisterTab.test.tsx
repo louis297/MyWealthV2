@@ -91,6 +91,20 @@ describe("The lines of the register (adviser-portal-managed-funds FU27)", () => 
     expect(queriesTo(requests, lines)).toEqual([{ page: "1", pageSize: "20" }]);
   });
 
+  it("link a line of a compensation to its pricing error, in the place of an instruction (adviser-portal-fund-pricing-errors PE35)", async () => {
+    renderFund(path, {
+      [register]: answer([holder()]),
+      [lines]: page([line({ reason: "PricingErrorCompensation", dealingInstructionId: null, pricingErrorId: "e-1" })]),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Lines" }));
+
+    const table = await screen.findByRole("table", { name: "Lines of the register" });
+    const [, cells] = tableRows(table);
+    expect([cells[2], cells[6]]).toEqual(["Pricing error compensation", "Pricing errorTransaction"]);
+    expect(within(table).getByRole("link", { name: "Pricing error" })).toHaveAttribute("href", `${F}/pricing-errors/e-1`);
+  });
+
   it("have filters and a pager of their own", async () => {
     const { requests } = renderFund(path, { [register]: answer([holder()], 45), [lines]: page([line()], 45) });
 

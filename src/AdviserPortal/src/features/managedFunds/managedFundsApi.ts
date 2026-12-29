@@ -100,7 +100,10 @@ export type FundValuationLine = {
   symbol?: string;
   name?: string;
   exDay?: string;
-  /** fund-dealing R45: the dealing settlement of an ApplicationsReceivable or a RedemptionsPayable line. */
+  /** fund-pricing-errors R44: the pricing error of a CompensationReceivable line. */
+  pricingErrorId?: string;
+  /** fund-dealing R45, fund-pricing-errors R44: the dealing settlement of an ApplicationsReceivable, a RedemptionsPayable or a
+   * CompensationPayable line. */
   dealingSettlementId?: string;
   pricingDay?: string;
   direction?: string;
@@ -202,6 +205,8 @@ export type UnitRegisterLine = {
   reason: string;
   dealingInstructionId: string | null;
   transactionId: string;
+  /** fund-pricing-errors R44: the pricing error of a line of a compensation. */
+  pricingErrorId?: string | null;
 };
 
 /** fund-units R9, fund-dealing R4, fund-pricing-errors R4: the nine fields of a row of pricing settings. A field that a body leaves

@@ -118,6 +118,8 @@ export type DealingSettlementDetail = DealingSettlement & {
   payingAccount: DealingBankAccount | null;
   receivingAccount: DealingBankAccount | null;
   instructions: { id: string; accountName: string; customerName: string; amount: number }[];
+  /** fund-pricing-errors R44: what a settlement of the direction `Compensation` pays; empty on any other. */
+  compensationLines: { id: string; pricingErrorId: string; accountName: string; customerName: string; amount: number }[];
   payments: OutgoingPayment[];
   rowVersion: string;
 };
