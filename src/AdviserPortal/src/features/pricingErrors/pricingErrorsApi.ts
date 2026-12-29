@@ -128,6 +128,11 @@ export type PricingErrorBody = {
   days: { date: string | null; correctNetAssetValue: number | null }[];
 };
 
+/** fund-pricing-errors R21, R22: the steps to an outcome, and what each sends. */
+export type PricingErrorStep =
+  | { action: "propose"; body: { outcome: string; reason: string; rowVersion: string } }
+  | { action: "withdraw" | "approve"; body: { rowVersion: string } };
+
 const fundPath = (fundId: string) => `/managed-funds/${fundId}`;
 
 type OfFund<T = object> = { fundId: string } & T;
@@ -164,6 +169,21 @@ export const pricingErrorsApi = api.injectEndpoints({
       query: ({ body, ...ids }) => ({ url: errorPath(ids), method: "PUT", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
+    deletePricingError: builder.mutation<void, OfError>({
+      query: (ids) => ({ url: errorPath(ids), method: "DELETE" }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
+    takePricingErrorStep: builder.mutation<void, OfError<{ step: PricingErrorStep }>>({
+      query: ({ step, ...ids }) => ({ url: `${errorPath(ids)}/${step.action}`, method: "POST", body: step.body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
+    writePricingErrorFollowUp: builder.mutation<
+      void,
+      OfError<{ body: { correctedOn: string | null; preventionSteps: string | null; rowVersion: string } }>
+    >({
+      query: ({ body, ...ids }) => ({ url: `${errorPath(ids)}/follow-up`, method: "PUT", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
   }),
 });
 
@@ -174,4 +194,7 @@ export const {
   useGetPricingErrorQuery,
   useRecordPricingErrorMutation,
   useChangePricingErrorMutation,
+  useDeletePricingErrorMutation,
+  useTakePricingErrorStepMutation,
+  useWritePricingErrorFollowUpMutation,
 } = pricingErrorsApi;

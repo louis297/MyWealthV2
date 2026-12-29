@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { Muted, recordLinkClass, Section } from "@/components/portal";
+import { Messages, Muted, recordLinkClass, Section } from "@/components/portal";
 import { isNotFound } from "@/features/dueDiligence/problems";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { useGetPricingErrorQuery } from "@/features/pricingErrors/pricingErrorsApi";
+import { ErrorActions, FollowUpAction } from "@/features/pricingErrors/PricingErrorActions";
 import { Days, FirmPayment, FollowUp, Outcome, TheRecord, Totals, WhatItWaitsFor } from "@/features/pricingErrors/PricingErrorSections";
 import { PricingErrorStatus } from "@/features/pricingErrors/PricingErrorStatus";
 import { errorDays } from "@/features/pricingErrors/pricingErrorText";
@@ -10,8 +12,9 @@ import { errorDays } from "@/features/pricingErrors/pricingErrorText";
 /** adviser-portal-fund-pricing-errors "The page of a pricing error" (PE11 to PE24). */
 export function PricingErrorPage() {
   const { errorId = "" } = useParams();
-  const { fund, base, mayWrite } = useFundPage();
-  const { data: error, error: failure } = useGetPricingErrorQuery({ fundId: fund.id, errorId });
+  const { fund, base, mayWrite, mayChange } = useFundPage();
+  const { data: error, error: failure, refetch } = useGetPricingErrorQuery({ fundId: fund.id, errorId });
+  const [messages, setMessages] = useState<string[]>([]);
   const all = <p className="text-sm"><Link to={`${base}/pricing-errors`} className={recordLinkClass}>All pricing errors</Link></p>;
 
   if (isNotFound(failure)) {
@@ -25,6 +28,12 @@ export function PricingErrorPage() {
   if (!error) {
     return <Muted>{failure ? "The pricing error could not be read." : "Loading…"}</Muted>;
   }
+  function onConflict() {
+    setMessages(["Another person changed this pricing error. It is shown as it is now."]);
+    void refetch();
+  }
+  const onAsk = () => setMessages([]);
+
   return (
     <div className="flex flex-col gap-6">
       <Section
@@ -35,7 +44,9 @@ export function PricingErrorPage() {
           </span>
         }
       >
+        <Messages messages={messages} />
         <WhatItWaitsFor error={error} />
+        {mayChange ? <ErrorActions error={error} onAsk={onAsk} onConflict={onConflict} /> : null}
         <TheRecord error={error} />
         {all}
       </Section>
@@ -43,7 +54,7 @@ export function PricingErrorPage() {
       <Totals error={error} />
       <FirmPayment error={error} />
       <Outcome error={error} />
-      <FollowUp error={error} />
+      <FollowUp error={error} action={mayWrite ? <FollowUpAction error={error} onAsk={onAsk} onConflict={onConflict} /> : null} />
       {mayWrite && error.status !== "Draft" ? (
         <p className="text-sm">
           {"The Pricing Error Report of this error is asked for on the Reports page. "}

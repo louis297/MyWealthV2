@@ -7,11 +7,55 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { numberOf } from "@/features/managedFunds/formParts";
 
-/** A field of a dialog. `name` is the name the server gives a 400 of it; `missing` is said when it is empty. */
-export type DialogField = { name: string; label: string; kind: "text" | "number" | "date"; missing: string; maxLength?: number };
+/** An option of a choice. One that cannot be chosen now says why. */
+type DialogOption = { value: string; label: string; refused?: string | false };
 
 /**
- * The one dialog of the pages of a fund: a question with its sentences and its fields. Every field is required. `send` makes the
+ * A field of a dialog. `name` is the name the server gives a 400 of it; `missing` is said when it is empty, and a field with no
+ * `missing` may stay empty. `start` is what it holds when the dialog opens.
+ */
+export type DialogField = {
+  name: string;
+  label: string;
+  missing?: string;
+  start?: string;
+  maxLength?: number;
+} & ({ kind: "text" | "number" | "date" } | { kind: "choice"; options: DialogOption[] });
+
+/** A choice of one of a few options, with none chosen at the start. */
+function Choice({
+  field,
+  value,
+  messages,
+  onChange,
+}: {
+  field: Extract<DialogField, { kind: "choice" }>;
+  value: string;
+  messages?: string[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2 text-sm">
+      <legend className="mb-2 font-medium">{field.label}</legend>
+      {field.options.map((option) => (
+        <div key={option.value} className="flex flex-col gap-1">
+          <label className="flex items-start gap-2">
+            <input
+              type="radio" name={`fund-dialog-${field.name}`} className="mt-0.5 size-4 shrink-0 accent-primary" value={option.value}
+              checked={value === option.value} disabled={Boolean(option.refused)} onChange={() => onChange(option.value)}
+            />
+            <span>{option.label}</span>
+          </label>
+          {option.refused ? <p className="pl-6 text-xs text-muted-foreground">{option.refused}</p> : null}
+        </div>
+      ))}
+      <FieldMessages messages={messages} />
+    </fieldset>
+  );
+}
+
+/**
+ * The one dialog of the pages of a fund: a question with its sentences and its fields, and `note` under them. `send` makes the
  * call. A 400 stays in the dialog, at its field or over the buttons; after a call that worked the dialog closes. A 409 of a
  * `rowVersion` closes it and calls `onConflict`, for the page to read its record again.
  */
@@ -26,6 +70,7 @@ export function FundDialog({
   onConflict,
   onClose,
   children,
+  note,
 }: {
   title: string;
   sentences: string[];
@@ -39,16 +84,22 @@ export function FundDialog({
   onConflict?: () => void;
   onClose: () => void;
   children?: ReactNode;
+  note?: string;
 }) {
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(fields.map((field) => [field.name, field.start ?? ""])),
+  );
   const [problems, setProblems] = useState<Problems>(noProblems);
   const [busy, setBusy] = useState(false);
 
   async function onConfirm() {
     const trimmed = Object.fromEntries(fields.map((field) => [field.name, (values[field.name] ?? "").trim()]));
-    const missing = fields.filter((field) => (field.kind === "number" ? numberOf(trimmed[field.name]) === null : trimmed[field.name] === ""));
+    const missing = fields.flatMap((field) => {
+      const isEmpty = field.kind === "number" ? numberOf(trimmed[field.name]) === null : trimmed[field.name] === "";
+      return field.missing && isEmpty ? [[field.name, [field.missing]]] : [];
+    });
     if (missing.length > 0) {
-      setProblems({ fields: Object.fromEntries(missing.map((field) => [field.name, [field.missing]])), general: [] });
+      setProblems({ fields: Object.fromEntries(missing), general: [] });
       return;
     }
     setProblems(noProblems);
@@ -81,6 +132,9 @@ export function FundDialog({
         {fields.map((field) => {
           const id = `fund-dialog-${field.name}`;
           const set = (value: string) => setValues((current) => ({ ...current, [field.name]: value }));
+          if (field.kind === "choice") {
+            return <Choice key={field.name} field={field} value={values[field.name]} messages={problems.fields[field.name]} onChange={set} />;
+          }
           return field.kind !== "text" ? (
             <div key={field.name} className="flex flex-col gap-1">
               <TextField
@@ -97,6 +151,7 @@ export function FundDialog({
             </Field>
           );
         })}
+        {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
         <Messages messages={problems.general} />
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
