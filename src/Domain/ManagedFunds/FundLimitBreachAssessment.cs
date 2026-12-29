@@ -57,4 +57,41 @@ public class FundLimitBreachAssessment : BaseEntity
     public string AssessedByName { get; private set; } = string.Empty;
 
     public DateTimeOffset AssessedAt { get; private set; }
+
+    internal static FundLimitBreachAssessment Of(
+        FundLimitBreach breach, LimitBreachStatement statement, int byUserId, string byName, DateTimeOffset now) => new()
+    {
+        PublicId = Guid.NewGuid(),
+        TenantId = breach.TenantId,
+        FundLimitBreachId = breach.Id,
+        Outcome = statement.Outcome,
+        AwareOn = statement.AwareOn,
+        Cause = statement.Cause.Trim(),
+        Reason = statement.Reason.Trim(),
+        CorrectionSteps = statement.CorrectionSteps?.Trim(),
+        PreventionSteps = statement.PreventionSteps?.Trim(),
+        Timeframe = statement.Timeframe?.Trim(),
+        ReportedOn = statement.ReportedOn,
+        AssessedByUserId = byUserId,
+        AssessedByName = byName,
+        AssessedAt = now
+    };
+}
+
+/// <summary>What a person states in an assessment (docs/features/fund-limits.md R18). An optional text is <c>null</c> or has a
+/// character.</summary>
+public sealed record LimitBreachStatement(
+    LimitBreachOutcome Outcome, DateOnly AwareOn, string Cause, string Reason, string? CorrectionSteps = null, string? PreventionSteps = null,
+    string? Timeframe = null, DateOnly? ReportedOn = null)
+{
+    public const string InvestmentPolicyOutcomeMessage = "Outcome must be Material or NotMaterial for a limit of the investment policy.";
+    public const string PieRequirementOutcomeMessage = "Outcome must be RequirementNotMet or ExceptionApplies for a requirement of a PIE.";
+    public const string AwareOnMessage = "AwareOn must be from the first day of the breach to today (UTC).";
+    public const string ReportedOnMessage = "ReportedOn must be from AwareOn to today (UTC).";
+
+    /// <summary>Why this cannot be said of <paramref name="breach"/>, with the field; <c>null</c> when it can.</summary>
+    public (string Field, string Message)? RefusalFor(FundLimitBreach breach, DateOnly today)
+    {
+        return null;
+    }
 }

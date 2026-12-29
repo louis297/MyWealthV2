@@ -78,6 +78,8 @@ public class FundLimitBreachConfiguration : IEntityTypeConfiguration<FundLimitBr
     public void Configure(EntityTypeBuilder<FundLimitBreach> builder)
     {
         builder.ToTable("FundLimitBreaches");
+        builder.Ignore(breach => breach.CurrentAssessment);
+        builder.Ignore(breach => breach.PeakDistance);
         builder.Property(breach => breach.PublicId).IsRequired();
         builder.Property(breach => breach.Source).HasColumnType("tinyint").HasConversion<byte>().IsRequired();
         builder.Property(breach => breach.Group).HasColumnName("LimitGroup").HasColumnType("tinyint").HasConversion<byte>().IsRequired();

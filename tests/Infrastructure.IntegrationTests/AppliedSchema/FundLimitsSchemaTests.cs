@@ -89,6 +89,8 @@ public class FundLimitsSchemaTests
     [TestCase("[Title] = N'x'", "CK_FundLimitBreaches_Source")]
     [TestCase("[LastDay] = NULL", "CK_FundLimitBreaches_Source")]
     [TestCase("[PeakMeasured] = NULL", "CK_FundLimitBreaches_Source")]
+    [TestCase("[PeakDistance] = NULL", "CK_FundLimitBreaches_Source")]
+    [TestCase("[PeakDistance] = -1", "CK_FundLimitBreaches_PeakDistance")]
     [TestCase("[RecordedByUserId] = @a_adviser, [RecordedByName] = N'A'", "CK_FundLimitBreaches_Source")]
     [TestCase("[Source] = 1", "CK_FundLimitBreaches_Source")]
     [TestCase("[Source] = 2", "CK_FundLimitBreaches_Source")]
@@ -263,7 +265,7 @@ public class FundLimitsSchemaTests
                 AssetCategory.AustralasianEquities, LimitBreachStatus.Open, null));
         (measured.FirstDay, measured.LastDay, measured.Min, measured.Max, measured.FirstMeasured, measured.LastMeasured, measured.PeakMeasured)
             .ShouldBe((new DateOnly(2028, 5, 8), new DateOnly(2028, 5, 11), 35, 50, 50.19m, 50.53m, 50.70m));
-        measured.NetAssetValueOnFirstDay.ShouldBe(871_159.75m);
+        (measured.PeakDistance, measured.NetAssetValueOnFirstDay).ShouldBe((0.70m, 871_159.75m));
         measured.RowVersion.Length.ShouldBe(8);
         var assessment = measured.Assessments.Single();
         (assessment.TenantId, assessment.Outcome, assessment.AwareOn, assessment.Cause, assessment.Reason, assessment.CorrectionSteps, assessment.PreventionSteps)
@@ -372,8 +374,8 @@ public class FundLimitsSchemaTests
     private static string Measured(string name = "breach") => $"""
 
         INSERT INTO [FundLimitBreaches] ([PublicId], [TenantId], [ManagedFundId], [Source], [LimitGroup], [Kind], [Category], [Status], [FirstDay], [LastDay],
-            [MinValue], [MaxValue], [FirstMeasured], [LastMeasured], [PeakMeasured], [NetAssetValueOnFirstDay], [FoundAt])
-        VALUES (NEWID(), @a_tenant, @fund, 0, 0, 0, 4, 0, '2028-05-08', '2028-05-11', 35, 50, 50.19, 50.53, 50.70, 871159.75, SYSDATETIMEOFFSET());
+            [MinValue], [MaxValue], [FirstMeasured], [LastMeasured], [PeakMeasured], [PeakDistance], [NetAssetValueOnFirstDay], [FoundAt])
+        VALUES (NEWID(), @a_tenant, @fund, 0, 0, 0, 4, 0, '2028-05-08', '2028-05-11', 35, 50, 50.19, 50.53, 50.70, 0.70, 871159.75, SYSDATETIMEOFFSET());
         DECLARE @{name} int = SCOPE_IDENTITY();
 
         """;

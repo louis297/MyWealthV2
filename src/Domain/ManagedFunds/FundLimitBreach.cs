@@ -39,6 +39,11 @@ public class FundLimitBreach : BaseEntity
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
     public const int WithdrawnReasonMaxLength = 500;
+    public const string MeasuredMessage = "A breach that the platform measured is ended by a check and cannot be withdrawn.";
+    public const string NotOpenMessage = "The breach is not open.";
+    public const string WithdrawnMessage = "The breach is withdrawn.";
+    public const string FirstDayMessage = "FirstDay must be from the start day of the fund to today (UTC).";
+    public const string LastDayMessage = "LastDay must be from the first day of the breach to today (UTC).";
 
     private readonly List<FundLimitBreachAssessment> _assessments = [];
 
@@ -87,6 +92,9 @@ public class FundLimitBreach : BaseEntity
     /// <summary>The measure of the day on which it was furthest from the range of that day.</summary>
     public decimal? PeakMeasured { get; private set; }
 
+    /// <summary>How far <see cref="PeakMeasured"/> was from the range of its day, which need not be the range of the first day.</summary>
+    public decimal? PeakDistance { get; private set; }
+
     /// <summary><c>null</c> when the first day has no fund valuation.</summary>
     public decimal? NetAssetValueOnFirstDay { get; private set; }
 
@@ -110,5 +118,66 @@ public class FundLimitBreach : BaseEntity
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>In the order in which they were made.</summary>
-    public IReadOnlyList<FundLimitBreachAssessment> Assessments => _assessments;
+    public IReadOnlyList<FundLimitBreachAssessment> Assessments => [.. _assessments.OrderBy(row => row.Id == 0).ThenBy(row => row.Id)];
+
+    /// <summary>R18: the latest assessment; <c>null</c> on a breach that is not assessed.</summary>
+    public FundLimitBreachAssessment? CurrentAssessment => null;
+
+    /// <summary>R16: calendar days, the first and the last one counted. A recorded breach that is open runs to <paramref name="today"/>;
+    /// <c>null</c> for one that was withdrawn before anyone ended it.</summary>
+    public int? Days(DateOnly today) => null;
+
+    /// <summary>R28: the breach is in the document of the quarter that ends on <paramref name="quarterEnd"/>.</summary>
+    public bool IsOfQuarter(DateOnly quarterEnd) => false;
+
+    /// <summary>R21, R28: the breach, which nobody withdrew, was outside on a day from <paramref name="from"/> to <paramref name="to"/>, or is
+    /// open since before the end of it.</summary>
+    public bool WasOutsideIn(DateOnly from, DateOnly to) => false;
+
+    /// <summary>
+    /// R15: what the lines of <paramref name="check"/> do to the <paramref name="open"/> measured breaches of the fund: a line outside its range
+    /// opens a breach or continues it, one inside ends it, one that was not checked leaves it, and a breach whose limit has no line ends.
+    /// Every line outside names its breach.
+    /// </summary>
+    public static FundLimitBreachChanges Follow(
+        FundLimitCheck check, IReadOnlyCollection<FundLimitBreach> open, decimal? netAssetValue, DateTimeOffset now)
+    {
+        return new FundLimitBreachChanges([], []);
+    }
+
+    /// <summary>R17: a breach that a person found. The texts are trimmed.</summary>
+    public static FundLimitBreach Record(
+        ManagedFund fund, FundLimitGroup group, string title, string description, DateOnly firstDay, decimal? netAssetValue, int byUserId, string byName,
+        DateOnly today, DateTimeOffset now)
+    {
+        return new FundLimitBreach();
+    }
+
+    /// <summary>R17: why a person cannot end this breach; <c>null</c> when they can.</summary>
+    public string? EndRefusal => null;
+
+    /// <summary>R17: why a person cannot withdraw this breach; <c>null</c> when they can.</summary>
+    public string? WithdrawRefusal => null;
+
+    /// <summary>R17: whether <paramref name="lastDay"/> can end this breach.</summary>
+    public bool CanEndOn(DateOnly lastDay, DateOnly today) => false;
+
+    /// <summary>R17: a person ends a recorded breach.</summary>
+    public void EndByPerson(DateOnly lastDay, DateOnly today)
+    {
+    }
+
+    /// <summary>R17: a person was wrong to record it. It keeps its last day, if it has one, and loses its end reason.</summary>
+    public void Withdraw(string reason, int byUserId, string byName, DateTimeOffset now)
+    {
+    }
+
+    /// <summary>R18: what the firm says of the breach, kept beside every earlier one.</summary>
+    public FundLimitBreachAssessment Assess(LimitBreachStatement statement, int byUserId, string byName, DateOnly today, DateTimeOffset now)
+    {
+        return null!;
+    }
 }
+
+/// <summary>What a check did to the measured breaches of a fund (docs/features/fund-limits.md R13, R15).</summary>
+public sealed record FundLimitBreachChanges(IReadOnlyList<FundLimitBreach> Opened, IReadOnlyList<FundLimitBreach> Ended);

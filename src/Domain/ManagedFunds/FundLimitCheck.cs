@@ -133,8 +133,16 @@ public class FundLimitCheckLine
 
     public FundLimitBreach? Breach { get; private set; }
 
+    public FundLimitGroup Group => Kind == FundLimitKind.MixRange ? FundLimitGroup.InvestmentPolicy : FundLimitGroup.PieRequirement;
+
+    /// <summary>R16: how far the measure is from the range of the day; 0 inside it.</summary>
+    internal decimal Distance => Measured is not { } measured ? 0m : measured < Min ? Min.Value - measured : measured > Max ? measured - Max.Value : 0m;
+
     /// <summary>R15: the fund, the kind and the category are the key of a limit.</summary>
     internal (FundLimitKind Kind, AssetCategory? Category) Key => (Kind, Category);
+
+    /// <summary>R16: the breach that this line, which is outside its range, opened or continued.</summary>
+    internal void Name(FundLimitBreach breach) => Breach = breach;
 
     /// <summary>R10: <paramref name="held"/> is <c>null</c> when the fund valuation of the day left something out.</summary>
     internal static FundLimitCheckLine OfMix(int tenantId, AssetCategory category, MixLimitRange range, FundAssetMix? held)
