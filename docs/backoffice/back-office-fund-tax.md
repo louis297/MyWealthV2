@@ -1,5 +1,5 @@
 ---
-title: Back Office — Managed funds: pricing errors, tax and limits
+title: "Back Office — Managed funds: pricing errors, tax and limits"
 status: review
 language: en
 created: 2026-12-29

@@ -1,5 +1,5 @@
 ---
-title: Adviser Portal — Managed funds: the limits of a fund
+title: "Adviser Portal — Managed funds: the limits of a fund"
 status: review
 language: en
 created: 2026-12-29

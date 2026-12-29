@@ -1,5 +1,5 @@
 ---
-title: Adviser Portal — Managed funds: pricing errors
+title: "Adviser Portal — Managed funds: pricing errors"
 status: review
 language: en
 created: 2026-12-29

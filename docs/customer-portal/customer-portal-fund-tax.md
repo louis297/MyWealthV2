@@ -1,5 +1,5 @@
 ---
-title: Customer Portal — Units of a managed fund: the tax, a compensation and the fund update
+title: "Customer Portal — Units of a managed fund: the tax, a compensation and the fund update"
 status: review
 language: en
 created: 2026-12-29
