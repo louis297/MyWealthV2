@@ -3,6 +3,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Limits;
 using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Domain.Entities;
@@ -17,7 +18,7 @@ namespace MyWealthV2.Application.Valuations.Runs;
 /// <c>Id</c> order through the through date. First every fund account of the Tenant; then every managed fund, valued from
 /// what the first step stored and, when it has a unit, priced and dealt in (fund-dealing R13), and after that has paid its
 /// management fee (fund-charges R24) and has its income worked out (fund-income R26) and attributed to its unit holders (fund-tax
-/// R36); then every other Account of the Tenant,
+/// R36), and last has its limits checked (fund-limits R13); then every other Account of the Tenant,
 /// any status and either custody mode, an External account only through the close date of the Tenant. So an Account that
 /// holds units is valued with the price of the day. A failure on one account or fund is logged and does not stop the others. Reads ignore the
 /// tenant filter and name the Tenant themselves. It reads local tables only.
@@ -29,6 +30,7 @@ public class RunValuations(
     IPayManagementFees fees,
     IWorkOutFundIncome incomes,
     IAttributeFundIncome attributions,
+    ICheckFundLimits limits,
     TimeProvider time,
     ILogger<RunValuations> logger) : IRunValuations
 {
@@ -135,7 +137,8 @@ public class RunValuations(
         var (paid, paymentFailed) = await PayFeesAsync(fund, run, cancellationToken);
         var income = await WorkOutIncomeAsync(fund, run, cancellationToken);
         var attributed = await AttributeAsync(fund, run, cancellationToken);
-        var laterStepFailed = paymentFailed || income.Failure is not null || attributed.Failure is not null;
+        var checkedDays = await CheckLimitsAsync(fund, run, cancellationToken);
+        var laterStepFailed = paymentFailed || income.Failure is not null || attributed.Failure is not null || checkedDays.Failure is not null;
         counts = counts with
         {
             FundChargePayments = counts.FundChargePayments + (paid ? 1 : 0),
@@ -144,12 +147,15 @@ public class RunValuations(
             FundsIncomeWaiting = counts.FundsIncomeWaiting + (income.WaitsAt is null ? 0 : 1),
             FundAttributionDays = counts.FundAttributionDays + attributed.Days,
             FundTaxQuartersWorkedOut = counts.FundTaxQuartersWorkedOut + (attributed.Quarter is null ? 0 : 1),
-            FundTaxQuartersHeld = counts.FundTaxQuartersHeld + (attributed.Quarter == FundTaxQuarterStatus.Held ? 1 : 0)
+            FundTaxQuartersHeld = counts.FundTaxQuartersHeld + (attributed.Quarter == FundTaxQuarterStatus.Held ? 1 : 0),
+            FundLimitChecks = counts.FundLimitChecks + checkedDays.Checks,
+            FundLimitBreachesOpened = counts.FundLimitBreachesOpened + checkedDays.Opened,
+            FundLimitBreachesEnded = counts.FundLimitBreachesEnded + checkedDays.Ended
         };
         if (!result.HadDays)
         {
-            // Fund-charges R24, fund-income R25, fund-tax R26: a fund whose payment step, whose income or whose attribution failed is
-            // processed, also when it had no day. One whose income was stored and that had no day is not (fund-income R26).
+            // Fund-charges R24, fund-income R25, fund-tax R26, fund-limits R13: a fund whose payment step, whose income, whose attribution or
+            // whose check of the limits failed is processed, also when it had no day. One whose income was stored and that had no day is not (fund-income R26).
             return laterStepFailed ? counts with { FundsProcessed = counts.FundsProcessed + 1, FundsFailed = counts.FundsFailed + 1 } : counts;
         }
 
@@ -247,6 +253,20 @@ public class RunValuations(
             logger.LogWarning(
                 "Valuation run {RunId} holds the tax of a quarter of managed fund {ManagedFundId}: the income of a day of it is not complete.",
                 run.PublicId, fund.PublicId);
+        }
+
+        return result;
+    }
+
+    /// <summary>Fund-limits R13: the limits of one fund through the last day it is dealt for, whatever became of its other steps.</summary>
+    private async Task<FundLimitDays> CheckLimitsAsync(ManagedFund fund, ValuationRun run, CancellationToken cancellationToken)
+    {
+        var result = await limits.CheckAsync(fund, run, cancellationToken);
+        if (result.Failure is { } failure)
+        {
+            logger.LogError(failure,
+                "Valuation run {RunId} failed to check the limits of managed fund {ManagedFundId} for {Day}; the next run goes on there.",
+                run.PublicId, fund.PublicId, result.FailedDay);
         }
 
         return result;

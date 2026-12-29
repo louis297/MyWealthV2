@@ -53,8 +53,8 @@ internal static class FundUpdateFiguresReader
     }
 
     /// <summary>R23, R25: the cash and the holdings of each account line that is counted, and the amounts the fund is owed. A line that is not
-    /// counted, and a holding that had no value, are in no part.</summary>
-    private static async Task<FundAssetsOfDay> AssetsAsync(
+    /// counted, and a holding that had no value, are in no part. The check of a day reads it too (fund-limits R10).</summary>
+    internal static async Task<FundAssetsOfDay> AssetsAsync(
         IApplicationDbContext db, FundValuation valuation, int moneyDecimals, CancellationToken cancellationToken)
     {
         var assets = valuation.Lines

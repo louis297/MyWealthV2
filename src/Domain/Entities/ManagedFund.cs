@@ -321,12 +321,18 @@ public class ManagedFund : BaseAuditableEntity
     }
 
     /// <summary>Fund-limits R8: the next day whose limits are to be checked.</summary>
-    public DateOnly NextDayToCheckLimits => default;
+    public DateOnly NextDayToCheckLimits => LimitsCheckedThrough?.AddDays(1) ?? StartDate;
 
     /// <summary>Fund-limits R8: the check of <paramref name="day"/> was written. Only the next day, and never a day that is not
     /// dealt.</summary>
     public void MarkLimitsChecked(DateOnly day)
     {
+        if (!HasUnit || day != NextDayToCheckLimits || DealtThrough is not { } dealt || day > dealt)
+        {
+            throw new DomainException("The limits of a managed fund are checked one day at a time, and never for a day that is not dealt.");
+        }
+
+        LimitsCheckedThrough = day;
     }
 
     private void EnsureOwn(FundTaxSettings settings)

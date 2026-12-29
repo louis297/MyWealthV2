@@ -80,7 +80,7 @@ public class FundTaxSettings : BaseAuditableEntity
     public bool IsInEffect(DateOnly today) => MultiRatePieFrom <= today;
 
     /// <summary>Fund-limits R3: the fund is a multi-rate PIE on <paramref name="day"/>, as the firm states it.</summary>
-    public bool IsTaxedOn(DateOnly day) => false;
+    public bool IsTaxedOn(DateOnly day) => MultiRatePieFrom <= day && !(MultiRatePieTo < day);
 
     /// <summary>R5: refuses the change and the delete of settings in effect.</summary>
     public void EnsurePending(DateOnly today)

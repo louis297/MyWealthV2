@@ -1,4 +1,5 @@
 using MyWealthV2.Application.FunctionalTests.Orders;
+using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
@@ -157,6 +158,7 @@ public class FundLimitStepTests : TestBase
         var world = await CreateAsync();
         await world.RunAsync(Wednesday);
         (await SharesAsync(world)).Status.ShouldBe(LimitBreachStatus.Open);
+        await ValuationHttp.AddPriceAsync(world.Koru, "NZD", FundChargeHttp.Today, 14.90m);
 
         (await OrderHttp.PlaceAsync(world.Admin, world.Nzd, world.Koru, "Buy", 100m)).ShouldNotBe(Guid.Empty);
     }

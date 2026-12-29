@@ -154,7 +154,8 @@ public class ValuationRun : BaseAuditableEntity
             || counts.FundIncomeDays < 0 || counts.FundIncomeDaysIncomplete < 0 || counts.FundIncomeDaysIncomplete > counts.FundIncomeDays
             || counts.FundsIncomeWaiting < 0
             || counts.FundAttributionDays < 0 || counts.FundTaxQuartersWorkedOut < 0 || counts.FundTaxQuartersHeld < 0
-            || counts.FundTaxQuartersHeld > counts.FundTaxQuartersWorkedOut || counts.FundTaxLinesApplied < 0)
+            || counts.FundTaxQuartersHeld > counts.FundTaxQuartersWorkedOut || counts.FundTaxLinesApplied < 0
+            || counts.FundLimitChecks < 0 || counts.FundLimitBreachesOpened < 0 || counts.FundLimitBreachesEnded < 0)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -182,6 +183,9 @@ public class ValuationRun : BaseAuditableEntity
         FundTaxQuartersWorkedOut = counts.FundTaxQuartersWorkedOut;
         FundTaxQuartersHeld = counts.FundTaxQuartersHeld;
         FundTaxLinesApplied = counts.FundTaxLinesApplied;
+        FundLimitChecks = counts.FundLimitChecks;
+        FundLimitBreachesOpened = counts.FundLimitBreachesOpened;
+        FundLimitBreachesEnded = counts.FundLimitBreachesEnded;
         CompletedAt = completedAt;
     }
 }
