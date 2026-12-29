@@ -20,6 +20,9 @@ type StatusOfError = Pick<PricingErrorSummary, "status" | "settled">;
 export const errorStatus = ({ status, settled }: StatusOfError) =>
   status === "Applied" ? `Applied, ${settled ? "settled" : "not settled"}` : (errorStatusWords[status] ?? status);
 
+/** What a person proposed, or two people decided. */
+export const outcomeWords: Record<string, string> = { Material: "Material", NotMaterial: "Not material" };
+
 /** What waits for a person, and what waits for a run; every other status is plain text. */
 export function errorTone({ status, settled }: StatusOfError): StatusTone | null {
   if (status === "Approved") {

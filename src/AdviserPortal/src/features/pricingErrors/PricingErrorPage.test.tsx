@@ -20,8 +20,8 @@ import {
 const title = "Pricing error of 2026-12-21 to 2026-12-22";
 const heading = () => screen.findByRole("heading", { level: 2, name: new RegExp(`^${title}`) });
 const open = (error: unknown, me = feeUser(), ofFund = fundWithUnit()) => renderFund(errorPath, { [F]: ofFund, [errorPath]: error }, me);
-const section = (name: string) => within(screen.getByRole("heading", { name }).closest("section")!);
-const item = (label: string, name: string) => section(name).getByText(label, { selector: "dt" }).parentElement?.querySelector("dd")?.textContent;
+const section = (name: string | RegExp) => within(screen.getByRole("heading", { name }).closest("section")!);
+const item = (label: string, name: string | RegExp) => section(name).getByText(label, { selector: "dt" }).parentElement?.querySelector("dd")?.textContent;
 
 describe("What a pricing error waits for (adviser-portal-fund-pricing-errors PE11)", () => {
   const approved =
@@ -75,7 +75,7 @@ describe("The figures of a pricing error (adviser-portal-fund-pricing-errors PE1
     open(pricingError({ noticeText: null }));
 
     await heading();
-    const of = (label: string) => item(label, title);
+    const of = (label: string) => item(label, new RegExp(`^${title}`));
     expect(["Found on", "Entered", "Deals", "Largest difference", "Cause", "What the notice tells a unit holder"].map(of)).toEqual([
       "2026-12-28", `Pat Admin, ${formatInstant("2026-12-28T09:30:05Z")}`, "5", "+0.49%At or above the threshold", "A consolidation was entered three days late.",
       "Not written yet.",
