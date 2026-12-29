@@ -294,8 +294,8 @@ The notes (R30). `{firm}` is the first line of the firm block, and `{fund}` the 
 | `CalendarDays` | Always | "Periods are counted in calendar days." |
 | `SchemeValue` | A breach is printed in full | "The system that made this document does not hold the net asset value of the scheme as a whole." |
 | `Recorded` | A recorded breach is printed | "A breach marked \"recorded\" was entered by {firm}. The system did not measure it." |
-| `NotAssessed` | A breach of the quarter is not assessed | "{n} breaches of the quarter have no assessment yet." |
-| `ChecksIncomplete` | A mix line of a day of the quarter is `NotChecked` for `ValuationIncomplete`; `{n}` counts those days | "On {n} days of the quarter a range could not be checked, because the value of the fund left an asset out." |
+| `NotAssessed` | A breach of the quarter is not assessed | "{n} breaches of the quarter have no assessment yet."; for one, "1 breach of the quarter has no assessment yet." |
+| `ChecksIncomplete` | A mix line of a day of the quarter is `NotChecked` for `ValuationIncomplete`; `{n}` counts those days | "On {n} days of the quarter a range could not be checked, because the value of the fund left an asset out."; for one, "On 1 day of the quarter …" |
 | `NoRanges` | No day of the quarter had a mix limit | "{firm} stated no range for {fund} in the quarter. Nothing was measured." |
 | `PieRequirements` | The fund has tax settings | "This report is about the limits of the investment policy of {fund}. What a portfolio investment entity (PIE) must meet is not part of it." |
 
