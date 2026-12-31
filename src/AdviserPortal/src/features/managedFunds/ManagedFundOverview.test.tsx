@@ -126,6 +126,39 @@ describe("The pricing errors of a fund on Overview (adviser-portal-fund-pricing-
   });
 });
 
+describe("The tax of a fund on Overview (adviser-portal-fund-income FI30)", () => {
+  const behind = "The income is behind the valuation of the fund.";
+  const taxed = (overrides: Record<string, unknown> = {}) => fund({ multiRatePieFrom: "2026-11-01", incomeThrough: "2026-12-24", ...overrides });
+  const title = "Tax, fund update and limits";
+
+  it.each([
+    ["with an income", {}, "Tax settings from 2026-11-01. Income worked out through 2026-12-24.", false],
+    ["whose income is behind", { incomeThrough: "2026-12-20" }, "Tax settings from 2026-11-01. Income worked out through 2026-12-20.", true],
+    ["with no income yet", { multiRatePieFrom: "2027-01-01", incomeThrough: null }, "Tax settings from 2027-01-01. No income is worked out yet.", false],
+    ["with no tax settings", { multiRatePieFrom: null, incomeThrough: null }, "No tax settings.", false],
+  ])("is one line with the link to its page, for a fund %s", async (_case, overrides, line, isBehind) => {
+    const { requests } = renderFund(F, { [F]: taxed(overrides) });
+
+    const root = await section(title);
+    const row = within(root).getByText("Tax").parentElement as HTMLElement;
+    expect(within(row).getByText(line)).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "Tax of the fund" })).toHaveAttribute("href", `${F}/tax`);
+    const words = within(row).queryByText(behind);
+    expect(words !== null).toBe(isBehind);
+    expect(words === null || words.classList.contains("text-status-attention-foreground")).toBe(true);
+    expect(requests.filter((request) => /tax-settings|\/income/.test(request.url))).toEqual([]);
+  });
+
+  it.each([["a TenantAdmin", feeUser()], ["a ComplianceOfficer", officer()]])("stands for %s after what comes next and before the accounts", async (_who, me) => {
+    renderFund(F, { [F]: fund({ unit: null }) }, me);
+
+    await section(title);
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    expect(titles.filter((name) => name !== "What comes next")).toEqual(["The fund", title, "Accounts", "Where the assets are held"]);
+    expect(titles.indexOf("What comes next")).toBe(me.role === "tenantAdmin" ? 1 : -1);
+  });
+});
+
 describe("The accounts of a fund (adviser-portal-managed-funds FU9)", () => {
   it("lists them, each as a link", async () => {
     renderFund(F);

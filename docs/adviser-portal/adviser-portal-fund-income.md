@@ -1,9 +1,9 @@
 ---
 title: "Adviser Portal — Managed funds: the tax settings and the income of a fund"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -43,7 +43,7 @@ It **opens the tax pages** of a fund, which three later cuts add to: a nav item 
 
 It needs **no server change**. Its calls are under `/managed-funds`, which [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1 put on the allow-list of the BFF. The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md). The pages are proved with fixtures.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The fourteen points of "Points to confirm" wait for confirmation. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), which has landed, and before [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) and [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md), which add to the pages it opens.
+**Status is `accepted`** (2027-01-01), landed 2027-01-01. Its fourteen points were confirmed as recommended ("Points confirmed"). What building it found is in "Found while building". It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), which has landed, and before [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) and [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md), which add to the pages it opens.
 
 Nothing on a page of this cut says that a fund is a portfolio investment entity, that a figure is the taxable income the law gives the fund, that a holding is treated as the law treats it, or that the firm meets the law (fund-income R3; roadmap P9). A page says what the firm stated, what the platform worked out from it, and which figure each line read.
 
@@ -328,14 +328,14 @@ A day with no fund income (404), or an address that is not a date (400), shows "
 | Not income | `NotIncome` | Not shown |
 | Not worked out | `NotWorkedOut` | Not shown |
 
-Columns: What (the words of the kind, and under them the detail of the line); Currency; Amount read (`sourceAmount`); Exchange rate (`fx.rate`, with "<fx.date>, <fx.source>" under it; empty when `fx` is `null`); Amount in NZD (`amount`). The table Not income has a last column Why, with the sentence of the reason. The table Not worked out has no column Amount in NZD, and its last column Why has the sentence of the reason in the tone of something that waits.
+Columns: What (it begins with the word of the kind, and has the detail of the line under it); Currency; Amount read (`sourceAmount`); Exchange rate (`fx.rate`, with "<fx.date>, <fx.source>" under it; empty when `fx` is `null`); Amount in NZD (`amount`). The table Not income has a last column Why, with the sentence of the reason. The table Not worked out has no column Amount in NZD, and its last column Why has the sentence of the reason in the tone of something that waits.
 
 The detail of each kind:
 
 | Kind | What | Under it |
 | --- | --- | --- |
-| `Holding` | "<symbol> <name>" | "Held at the start of the day: <quantity>, in <accountName>", where the name of the account is a link to `/accounts/:accountId/valuation?date=<valuationDate>`, the valuation of that account on the day before, which has the row of the Instrument. "Value at the end of <valuationDate>: <openingValue> NZD." "Fair dividend rate <fairDividendRate>." "Classified as <treatment>." |
-| `Dividend` | "<symbol> <name>, ex day <exDay>" | "In <accountName>" (a link to `/accounts/:accountId`). "Gross <grossAmount> <currency>." "Imputation credit <imputationCredit> NZD, foreign tax <foreignTax> NZD." "Classified as <treatment>." The link "Corporate action" (`/corporate-actions/:corporateActionId`), for a TenantAdmin |
+| `Holding` | "Holding: <symbol> <name>" | "Held at the start of the day: <quantity>, in <accountName>", where the name of the account is a link to `/accounts/:accountId/valuation?date=<valuationDate>`, the valuation of that account on the day before, which has the row of the Instrument. "Value at the end of <valuationDate>: <openingValue> NZD." "Fair dividend rate <fairDividendRate>." "Classified as <treatment>." |
+| `Dividend` | "Dividend: <symbol> <name>, ex day <exDay>" | "In <accountName>" (a link to `/accounts/:accountId`). "Gross <grossAmount> <currency>." "Imputation credit <imputationCredit> NZD, foreign tax <foreignTax> NZD." "Classified as <treatment>." The link "Corporate action" (`/corporate-actions/:corporateActionId`), for a TenantAdmin |
 | `Interest` | "Interest the bank paid" | "In <accountName>" (a link). "Booked <bookedAt>." The link "Transaction" (`/transactions/:transactionId`) |
 | `Disposal` | "Sale of <symbol> <name>" | "In <accountName>" (a link). "Booked <bookedAt>." "Classified as <treatment>." The link "Transaction" |
 | `ManagementFee` | "Management fee of the day" | The link "Its accrual" (`/managed-funds/:id/charges/accruals?kind=ManagementFee&from=<date>&to=<date>`). No account |
@@ -420,9 +420,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+All fourteen were confirmed as recommended on 2027-01-01, with the acceptance. Each point states the recommendation, which the sections above are written by, and the alternative.
 
 1. **A nav item and a page of its own for the tax of a fund.** Recommended: the page of a fund has its seven tabs (PS7, PS37), and the tax of a fund will have six views. The page is under `/managed-funds/:id/tax`, so an address still names its fund. Alternative: raise the limit of PS7 and add a tab Tax, which then needs tabs inside a tab.
 2. **The current nav item on the tax page is Fund tax, not Funds.** Recommended: the reader came from that item, and its group is the same. It is an exception to the rule that a path marks the item whose route it starts with. Alternative: Funds stays current, and Fund tax is current on `/fund-tax` only.
@@ -438,6 +438,21 @@ Each point states the recommendation, which the sections above are written by, a
 12. **`netAmount` and `runId` are not shown.** Recommended: the net amount equals the taxable amount in this version (fund-income R18), and a valuation run has no page in this portal. Alternative: a figure Net amount beside Taxable amount.
 13. **"Multi-rate PIE" stands on the tax page only, as the firm's statement.** Recommended: the row on Overview of a fund says "Tax settings from", so FU31 and its test keep refusing the word on the page of a fund. Alternative: change FU31 to allow the one phrase.
 14. **A fund valuation of a day links to the income of that day, and back.** Recommended: the income rests on the rows of that valuation, and a person who checks one opens the other. It adds no call.
+
+### Found at acceptance
+
+- **"Exempt: other" is shorter than the words of the Back Office.** The Back Office offers "Exempt: other (name it in the note)". The words in brackets tell the person who classifies what to do, so a line of an income leaves them out.
+- **A fund with a last PIE day reads as behind until the cut of the limits lands.** The server takes a last PIE day since 2026-12-29 and no page states one, so only a call of the API sets it. From the day after it the income stops and `valuedThrough` goes on, and the rule of this file calls that behind. [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) (FL31) moves the bound to the earlier of the two days. This file does not change.
+
+### Found while building
+
+- **What a line is begins with the word of its kind**: "Holding: <symbol> <name>" and "Dividend: <symbol> <name>, ex day <exDay>", as "Expense: <fundExpenseName>" does. The first text gave a holding and a dividend of one Instrument the same words, and the table of the words named both kinds. The table of the lines is corrected.
+- **A line with a status that has no words** has a table of its own under the word of the server, after the four, with the column Why (FI29).
+- **"The income of a fund is worked out for a fund in NZD only."** is shown to both roles and for a Closed fund too: it is the reason and no action.
+- **An empty day of the form is sent as `null`**, and the server refuses it at the field.
+- **The filter Tax year is typed**, so it is sent once the typing stops. The other filters are sent at once.
+- **After "Remove" the settings are read once more** and answer 404, which the page reads as no tax settings. The dialog stands outside the section, so a refusal stays readable when the fund, read again, has none.
+- **The words of a grid value break anywhere**, as an id must. The row Tax on Overview of a fund has sentences, and keeps its words whole.
 
 ### Found while writing
 
@@ -464,7 +479,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2027-01-01). When it landed, the notes of those docs that said "not landed" were changed.
 
 | Doc | Change |
 | --- | --- |
@@ -487,3 +502,5 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Fourteen points wait for confirmation |
+| 2027-01-01 | Accepted. The fourteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the words of one treatment, and a fund with a last PIE day. Not landed |
+| 2027-01-01 | Landed. "Found while building" added; the words of a line of a holding and of a dividend. No row changed |

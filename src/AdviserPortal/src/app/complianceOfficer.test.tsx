@@ -12,6 +12,7 @@ import {
 import {
   F, fund, fundAccountId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
 } from "@/test/managedFunds";
+import * as fundTax from "@/test/fundTax";
 import * as pricingErrors from "@/test/pricingErrors";
 import { dealingFund, dealingSettlement, instruction, instructionDetail, instructionId, settlementDetail, settlementId } from "@/test/unitDealing";
 import { disclosureReads, disclosureWorld, firstLineId, noAdviserStatement, nothingGiven } from "@/test/disclosure";
@@ -395,6 +396,63 @@ describe("the pages of the pricing errors of a fund for a ComplianceOfficer (adv
   });
 });
 
+describe("the pages of the tax of a fund for a ComplianceOfficer (adviser-portal-fund-income FI31)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  /** A fund on which a TenantAdmin has every action of the cut: settings that are not in effect yet, and an income that waits. */
+  const waits = fundTax.taxedFund({ valuedThrough: "2027-10-09" });
+  const { T, incomeCall, settingsCall } = fundTax;
+  const day = `${T}/income/2027-10-01`;
+  const reads = fundReads({
+    "/managed-funds": pageOf([waits]),
+    [F]: waits,
+    [settingsCall]: fundTax.taxSettings({ state: "Pending", waitingFor: fundTax.waiting }),
+    [incomeCall]: pageOf([fundTax.incomeSummary()]),
+    [`${incomeCall}/2027-10-01`]: fundTax.firstDay(),
+  });
+  const world = (request: Request) => reads(request) ?? handler(request);
+  /** What a page only shows: another page of a table. */
+  const reading = /^(Previous|Next)$/;
+
+  it.each([
+    ["/fund-tax", "Fund tax", "The income of this fund is behind its valuation."],
+    [T, `Tax of ${fundName}`, "Not yet in effect"],
+    [`${T}/income`, `Tax of ${fundName}`, "4,165.53410420"],
+    [day, `Tax of ${fundName}`, "Management fee of the day"],
+  ])("opens %s with no button, no form and no dialog, and marks Fund tax as current", async (path, title, shown) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { level: 1, name: title }, { timeout: 3000 })).toBeInTheDocument();
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+    const main = screen.getByRole("main");
+    // The bar of the shell stands in the same landmark.
+    const buttons = within(main).queryAllByRole("button").filter((button) => !button.closest("header"));
+    expect(buttons.map((button) => button.textContent ?? "").filter((name) => !reading.test(name))).toEqual([]);
+    expect(within(main).queryAllByRole("link", { name: /^(State the tax settings|Change the day|Corporate action)$/ })).toEqual([]);
+    expect(main.querySelectorAll("form")).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fund tax" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: /^Funds/ })).not.toHaveAttribute("aria-current");
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it.each([T, `${T}/income`, day])("shows the notice of an income that waits on %s", async (path) => {
+    renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByText(/^The income of this fund waits at 2027-10-08\./, {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it.each([`${T}/settings/new`, `${T}/settings/edit`])("shows /forbidden on the form %s", async (path) => {
+    renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+});
+
 describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-fund-dealing UD26)", () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -465,7 +523,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     },
   );
 
-  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its twelve items", async (path) => {
+  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its 13 items", async (path) => {
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
@@ -488,6 +546,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/reliance-arrangements",
       "/managed-funds",
       "/dealing-instructions",
+      "/fund-tax",
       "/disclosure-statement",
     ]);
   });

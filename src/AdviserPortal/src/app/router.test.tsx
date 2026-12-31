@@ -257,7 +257,9 @@ describe("app routes", () => {
     "/f0f0/charges", "/f0f0/charges/rates/new", "/f0f0/charges/rates/5e5e/edit", "/f0f0/charges/expenses/new", "/f0f0/charges/expenses/5e5e", "/f0f0/charges/expenses/5e5e/edit", "/f0f0/charges/accruals", "/f0f0/charges/payments/5e5e",
     // adviser-portal-fund-pricing-errors PE1.
     "/f0f0/price-checks", "/f0f0/price-checks/2026-12-23", "/f0f0/pricing-errors",
-    "/f0f0/pricing-errors/new", "/f0f0/pricing-errors/7c1e", "/f0f0/pricing-errors/7c1e/edit"])(
+    "/f0f0/pricing-errors/new", "/f0f0/pricing-errors/7c1e", "/f0f0/pricing-errors/7c1e/edit",
+    // adviser-portal-fund-income FI3.
+    "/f0f0/tax", "/f0f0/tax/settings/new", "/f0f0/tax/settings/edit", "/f0f0/tax/income", "/f0f0/tax/income/2027-10-01"])(
     "sends an Adviser on /managed-funds%s to /forbidden, with none of its calls (adviser-portal-managed-funds FU1)",
     async (path) => {
       renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), `/managed-funds${path}`);
@@ -267,6 +269,20 @@ describe("app routes", () => {
       expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
     },
   );
+
+  it("sends an Adviser on /fund-tax to /forbidden, with no call of the funds (adviser-portal-fund-income FI3)", async () => {
+    renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/fund-tax");
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+    const sent = vi.mocked(fetch).mock.calls.map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)));
+    expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
+  });
+
+  it("lets a TenantAdmin open /fund-tax (adviser-portal-fund-income FI3)", async () => {
+    renderApp(user(), "/fund-tax");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Fund tax" }, { timeout: 3000 })).toBeInTheDocument();
+  });
 
   it("lets a TenantAdmin open /managed-funds (adviser-portal-managed-funds FU1)", async () => {
     renderApp(user(), "/managed-funds");

@@ -208,8 +208,8 @@ const adminNav: [string, ...[string, string][]][] = [
     ["Transfers", "/transfers"],
     ["Corporate actions", "/corporate-actions"],
   ],
-  // adviser-portal-managed-funds FU1; adviser-portal-fund-dealing UD12.
-  ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"]],
+  // adviser-portal-managed-funds FU1; adviser-portal-fund-dealing UD12; adviser-portal-fund-income FI1.
+  ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"], ["Fund tax", "/fund-tax"]],
   ["Ledger", ["Adjustments", "/adjustments"], ["Period close", "/period-close"], ["Ledger check", "/ledger-check"]],
   [
     "Firm setup",
@@ -287,12 +287,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     localStorage.clear();
   });
 
-  it("shows a TenantAdmin the nine groups and their 34 items in the order of the spec (NG1; managed funds FU1, UD12; CL1, LC1, F1; advice review AR32; disclosure DS1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
+  it("shows a TenantAdmin the nine groups and their 35 items in the order of the spec (NG1; managed funds FU1, UD12; fund income FI1; CL1, LC1, F1; advice review AR32; disclosure DS1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: true }));
 
     expect(shownNav()).toEqual(adminNav);
     expect(adminNav).toHaveLength(9);
-    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(34);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(35);
     expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
     for (const label of adminNav.map(([group]) => group)) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -304,11 +304,11 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     }
   });
 
-  it("shows a TenantAdmin of a Tenant that reserves compliance nine groups and 31 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
+  it("shows a TenantAdmin of a Tenant that reserves compliance nine groups and 32 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: false }));
 
     expect(shownNav()).toEqual(reservedAdminNav);
-    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(31);
+    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(32);
     expect(screen.queryByRole("link", { name: /^Screening hits/ })).not.toBeInTheDocument();
   });
 
@@ -321,7 +321,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
-  it("shows a ComplianceOfficer five groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records, Reliance arrangements, Funds, Unit dealing and Disclosure statement (NG2; managed funds FU1; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1; disclosure DS1)", () => {
+  it("shows a ComplianceOfficer five groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records, Reliance arrangements, Funds, Unit dealing, Fund tax and Disclosure statement (NG2; managed funds FU1; fund income FI1; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1; disclosure DS1)", () => {
     renderShell(user({ role: "complianceOfficer", name: "Morgan Reid", compliancePermissions: true }));
 
     expect(shownNav()).toEqual([
@@ -335,7 +335,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
         ["Suspicion records", "/suspicion-records"],
         ["Reliance arrangements", "/reliance-arrangements"],
       ],
-      ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"]],
+      ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"], ["Fund tax", "/fund-tax"]],
       ["Firm setup", ["Disclosure statement", "/disclosure-statement"]],
     ]);
   });
@@ -477,6 +477,16 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     ["/ledger-check", "Ledger check"],
     ["/ledger-replays", "Ledger check"],
     ["/ledger-replays/aaaa", "Ledger check"],
+    // adviser-portal-fund-income FI2: the tax of a fund is the page of Fund tax, and every other path of a fund that of Funds.
+    ["/fund-tax", "Fund tax"],
+    ["/managed-funds/f0f0/tax", "Fund tax"],
+    ["/managed-funds/f0f0/tax/settings/new", "Fund tax"],
+    ["/managed-funds/f0f0/tax/income/2027-10-01", "Fund tax"],
+    ["/managed-funds", "Funds"],
+    ["/managed-funds/new", "Funds"],
+    ["/managed-funds/f0f0", "Funds"],
+    ["/managed-funds/f0f0/taxes", "Funds"],
+    ["/managed-funds/f0f0/valuations/2026-12-23", "Funds"],
   ])("marks one current item on %s: %s (NG6)", (path, label) => {
     renderShell(user(), true, path);
 
@@ -919,7 +929,7 @@ describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
   });
 
   it.each([
-    ["TenantAdmin", user(), 34],
+    ["TenantAdmin", user(), 35],
     ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 19],
   ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
     renderShell(me);

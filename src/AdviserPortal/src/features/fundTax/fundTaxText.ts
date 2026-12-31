@@ -1,0 +1,60 @@
+import type { ManagedFund } from "@/features/managedFunds/managedFundsApi";
+import { formatAmount } from "@/shared/format/money";
+
+// adviser-portal-fund-income "Dates, amounts and words". Every figure is a field of a read: nothing is added or rounded here.
+
+type DaysOfTax = Pick<ManagedFund, "multiRatePieFrom" | "incomeThrough" | "valuedThrough">;
+
+/**
+ * Whether the income of a fund is behind: its tax settings have begun by the day it is valued through, and its income is not worked
+ * out through that day. A fund that is not valued yet is not behind. The dates are ISO days, which compare as text.
+ */
+export const isIncomeBehind = ({ multiRatePieFrom, incomeThrough, valuedThrough }: DaysOfTax) =>
+  multiRatePieFrom !== null
+  && valuedThrough !== null
+  && multiRatePieFrom <= valuedThrough
+  && (incomeThrough === null || incomeThrough < valuedThrough);
+
+export const noTaxSettings = "No tax settings";
+export const notWorkedOutYet = "Not worked out yet";
+export const notValuedYet = "Not valued yet";
+
+/** A total of a day, or the amount of a line, with the 8 decimals the server keeps. */
+export const incomeText = (amount: number) => formatAmount(amount, 8);
+
+/** A credit, or a value in NZD that the server keeps to the cent. */
+export const centsText = (amount: number) => formatAmount(amount, 2);
+
+export const taxLossOfTheDay = "Tax loss of the day";
+
+// The words of the tax settings. A value with no words here is shown as the server sent it, as everywhere in this feature (FI29).
+
+export const settingsStateWords: Record<string, string> = { InEffect: "In effect", Pending: "Not yet in effect" };
+export const attributionPeriodWords: Record<string, string> = { Day: "A day" };
+export const calculationOptionWords: Record<string, string> = { Quarterly: "Each quarter" };
+
+/** The tables of the lines of a day, by the status of a line, in their order. */
+export const lineTables: Record<string, string> = {
+  Income: "Income",
+  Deduction: "Deductions",
+  NotIncome: "Not income",
+  NotWorkedOut: "Not worked out",
+};
+
+/** Why a line is not income, or is not worked out. */
+export const lineReasonWords: Record<string, string> = {
+  FairDividendRateMethod: "Not counted as income: the holding is under the fair dividend rate periodic method.",
+  ExcludedShareProceeds: "Not counted as income: the proceeds of a sale of a share classified as not foreign or as an exempt ASX-listed share.",
+  Treatment: "The platform has no rule for a holding with this FIF treatment.",
+  NotValued: "The stored valuation of the account has no value for this holding.",
+  NoRate: "No exchange rate.",
+};
+
+/** The FIF treatments, in the words of the Back Office (back-office-instruments BO-I10). */
+export const treatmentWords: Record<string, string> = {
+  NotForeign: "Not foreign (New Zealand issuer)",
+  ExemptAsxListed: "Exempt: ASX-listed Australian share",
+  ExemptOther: "Exempt: other",
+  Attributing: "Attributing interest",
+  AttributingNoFdr: "Attributing interest, FDR not allowed",
+};

@@ -31,6 +31,7 @@ export function isInAppPath(path: string | null | undefined): path is string {
     || pathname.startsWith("/advisers/")
     || pathname === "/managed-funds"
     || pathname.startsWith("/managed-funds/")
+    || pathname === "/fund-tax"
     || pathname === "/dealing-instructions"
     || pathname.startsWith("/dealing-instructions/")
   );

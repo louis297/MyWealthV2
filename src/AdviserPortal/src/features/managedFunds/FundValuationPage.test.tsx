@@ -116,6 +116,23 @@ describe("The fund valuation of a day (adviser-portal-managed-funds FU12 to FU14
   });
 });
 
+describe("The income of the day of a fund valuation (adviser-portal-fund-income FI30)", () => {
+  it.each([
+    ["the first day of the tax settings", { multiRatePieFrom: day, incomeThrough: "2026-12-24" }, true],
+    ["the last day with an income", { multiRatePieFrom: "2026-11-01", incomeThrough: day }, true],
+    ["a day before the tax settings", { multiRatePieFrom: "2026-12-24", incomeThrough: "2026-12-24" }, false],
+    ["a day after the last income", { multiRatePieFrom: "2026-11-01", incomeThrough: "2026-12-22" }, false],
+    ["a fund with no income yet", { multiRatePieFrom: "2026-11-01", incomeThrough: null }, false],
+    ["a fund with no tax settings", {}, false],
+  ])("is linked beside all fund valuations, or not, for %s", async (_case, overrides, isLinked) => {
+    renderFund(path, { [F]: fund(overrides), [path]: stored() });
+
+    const all = await screen.findByRole("link", { name: "All fund valuations" });
+    const links = within(all.parentElement as HTMLElement).queryAllByRole("link", { name: "Fund income of this day" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(isLinked ? [`${F}/tax/income/${day}`] : []);
+  });
+});
+
 describe("The lines of the money that moves with a deal (adviser-portal-fund-dealing UD27)", () => {
   it.each([
     ["ApplicationsReceivable", "Asset", "Applications not yet paid in", "Assets"],

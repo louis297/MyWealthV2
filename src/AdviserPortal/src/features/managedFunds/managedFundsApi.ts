@@ -36,6 +36,9 @@ export type ManagedFund = {
   /** fund-charges R40: the rate of today (UTC), or null. */
   managementFee: { ratePercent: number; effectiveFrom: string } | null;
   openFundChargePayments: number;
+  /** fund-income R28: the first day of the tax settings, null for a fund with none, and the last day whose income is worked out. */
+  multiRatePieFrom: string | null;
+  incomeThrough: string | null;
   accounts: ManagedFundAccount[];
   rowVersion: string;
 };

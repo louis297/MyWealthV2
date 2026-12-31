@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { DetailGrid, DetailItem, FieldRow, Messages, Muted, recordLinkClass, Section, SelectField, StatusBadge, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { accountStatusTone } from "@/features/accounts/accountStatus";
 import { FieldMessages, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { useGetFundExpensesQuery } from "@/features/fundCharges/fundChargesApi";
 import { rateText } from "@/features/fundCharges/fundChargeText";
+import { isIncomeBehind } from "@/features/fundTax/fundTaxText";
 import { formatUnitPrice, openErrorsOf, useMoney, waitsClass } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import {
@@ -143,6 +144,43 @@ function WhatComesNext() {
   ) : null;
 }
 
+/** A subject of the fund that has a page of its own: its state in one line, what of it waits for a person, and the link to the page. */
+function SubjectRow({ subject, state, waits, link }: { subject: string; state: string; waits?: string | null; link: ReactNode }) {
+  return (
+    <DetailItem label={subject}>
+      {/* A value of a grid breaks anywhere, as an id does. These are sentences. */}
+      <span className="block break-normal">{state}</span>
+      {waits ? <span className={`block break-normal ${waitsClass}`}>{waits}</span> : null}
+      {link}
+    </DetailItem>
+  );
+}
+
+/**
+ * adviser-portal-fund-income "Pages that exist" (FI30): a row for each subject of the fund that is not one of its tabs. The cuts of the
+ * fund update and of the limits add their rows after Tax, in that order.
+ */
+function TaxUpdateAndLimits() {
+  const { fund, base } = useFundPage();
+  const worked = fund.incomeThrough === null ? "No income is worked out yet." : `Income worked out through ${fund.incomeThrough}.`;
+  return (
+    <Section title="Tax, fund update and limits">
+      <Card>
+        <CardContent>
+          <dl className="flex flex-col gap-4">
+            <SubjectRow
+              subject="Tax"
+              state={fund.multiRatePieFrom === null ? "No tax settings." : `Tax settings from ${fund.multiRatePieFrom}. ${worked}`}
+              waits={isIncomeBehind(fund) ? "The income is behind the valuation of the fund." : null}
+              link={<Link to={`${base}/tax`} className={recordLinkClass}>Tax of the fund</Link>}
+            />
+          </dl>
+        </CardContent>
+      </Card>
+    </Section>
+  );
+}
+
 /** FU9: an account in a currency that has an active bank account of the fund and no account yet. */
 function OpenAnAccount({ fund, currencies }: { fund: ManagedFundDetail; currencies: string[] }) {
   const [open, { isLoading }] = useOpenFundAccountMutation();
@@ -273,6 +311,7 @@ export function FundOverviewTab() {
     <div className="flex flex-col gap-6">
       <TheFund />
       <WhatComesNext />
+      <TaxUpdateAndLimits />
       <Accounts />
       <WhereTheAssetsAreHeld />
     </div>
