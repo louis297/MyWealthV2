@@ -43,7 +43,7 @@ It **opens the tax pages** of a fund, which three later cuts add to: a nav item 
 
 It needs **no server change**. Its calls are under `/managed-funds`, which [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1 put on the allow-list of the BFF. The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md). The pages are proved with fixtures.
 
-**Status is `accepted`** (2027-01-01), not landed. It is a build contract. Its fourteen points were confirmed as recommended ("Points confirmed"). It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), which has landed, and before [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) and [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md), which add to the pages it opens.
+**Status is `accepted`** (2027-01-01), landed 2027-01-01. Its fourteen points were confirmed as recommended ("Points confirmed"). What building it found is in "Found while building". It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), which has landed, and before [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) and [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md), which add to the pages it opens.
 
 Nothing on a page of this cut says that a fund is a portfolio investment entity, that a figure is the taxable income the law gives the fund, that a holding is treated as the law treats it, or that the firm meets the law (fund-income R3; roadmap P9). A page says what the firm stated, what the platform worked out from it, and which figure each line read.
 
@@ -444,6 +444,16 @@ All fourteen were confirmed as recommended on 2027-01-01, with the acceptance. E
 - **"Exempt: other" is shorter than the words of the Back Office.** The Back Office offers "Exempt: other (name it in the note)". The words in brackets tell the person who classifies what to do, so a line of an income leaves them out.
 - **A fund with a last PIE day reads as behind until the cut of the limits lands.** The server takes a last PIE day since 2026-12-29 and no page states one, so only a call of the API sets it. From the day after it the income stops and `valuedThrough` goes on, and the rule of this file calls that behind. [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) (FL31) moves the bound to the earlier of the two days. This file does not change.
 
+### Found while building
+
+- **What a line is begins with the word of its kind**: "Holding: <symbol> <name>" and "Dividend: <symbol> <name>, ex day <exDay>", as "Expense: <fundExpenseName>" does. The first text gave a holding and a dividend of one Instrument the same words, and the table of the words named both kinds. The table of the lines is corrected.
+- **A line with a status that has no words** has a table of its own under the word of the server, after the four, with the column Why (FI29).
+- **"The income of a fund is worked out for a fund in NZD only."** is shown to both roles and for a Closed fund too: it is the reason and no action.
+- **An empty day of the form is sent as `null`**, and the server refuses it at the field.
+- **The filter Tax year is typed**, so it is sent once the typing stops. The other filters are sent at once.
+- **After "Remove" the settings are read once more** and answer 404, which the page reads as no tax settings. The dialog stands outside the section, so a refusal stays readable when the fund, read again, has none.
+- **The words of a grid value break anywhere**, as an id must. The row Tax on Overview of a fund has sentences, and keeps its words whole.
+
 ### Found while writing
 
 - **The routes of MF8 are proxied today.** fund-income §8 says "Neither BFF proxies the routes of this slice; the portal spec of this item adds the prefixes." The allow-list of the Adviser Portal BFF matches by prefix, and `/managed-funds` has been on it since [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1 (`src/BffAdviserPortal/ApiProxy.cs`). No prefix is added. The sentence of §8 is corrected with the acceptance.
@@ -469,7 +479,7 @@ All fourteen were confirmed as recommended on 2027-01-01, with the acceptance. E
 
 ## Changes to other docs
 
-Made when this file was accepted (2027-01-01). The rows of the landing are made with the code.
+Made when this file was accepted (2027-01-01). When it landed, the notes of those docs that said "not landed" were changed.
 
 | Doc | Change |
 | --- | --- |
@@ -493,3 +503,4 @@ Made when this file was accepted (2027-01-01). The rows of the landing are made 
 | --- | --- |
 | 2026-12-29 | Written, for review. Fourteen points wait for confirmation |
 | 2027-01-01 | Accepted. The fourteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the words of one treatment, and a fund with a last PIE day. Not landed |
+| 2027-01-01 | Landed. "Found while building" added; the words of a line of a holding and of a dividend. No row changed |
