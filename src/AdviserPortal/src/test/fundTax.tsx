@@ -2,7 +2,7 @@ import { fundTaxListRoute } from "@/features/fundTax/fundTaxRoutes";
 import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { feeUser, renderFees, stubBrowser } from "@/test/fees";
-import { forbidden, fund, fundReads } from "@/test/managedFunds";
+import { F, forbidden, fund, fundReads, page } from "@/test/managedFunds";
 
 // adviser-portal-fund-income "Tests": the reads of the tax of a fund, on the days of the worked example (fund-income §1.1).
 
@@ -10,8 +10,31 @@ import { forbidden, fund, fundReads } from "@/test/managedFunds";
 export const taxedFund = (overrides: Record<string, unknown> = {}) =>
   fund({ startDate: "2027-07-01", multiRatePieFrom: "2027-10-01", incomeThrough: "2027-10-07", valuedThrough: "2027-10-07", ...overrides });
 
+/** The base of the routes of the tax of the fund, and its calls. */
+export const T = `${F}/tax`;
+export const settingsCall = `${F}/tax-settings`;
+export const incomeCall = `${F}/income`;
+
+/** fund-income R28: the tax settings of the fund, in effect, with an income that waits for nothing. */
+export const taxSettings = (overrides: Record<string, unknown> = {}) => ({
+  id: "5f0c1d7e-0000-4000-8000-000000000001", multiRatePieFrom: "2027-10-01", state: "InEffect", attributionPeriod: "Day", calculationOption: "Quarterly",
+  incomeThrough: "2027-10-07", attributedThrough: null, waitingFor: null, statedBy: { id: "u-1", name: "Alex Admin" }, statedAt: "2027-09-20T03:14:00Z",
+  multiRatePieTo: null, lastDayStatedBy: null, lastDayStatedAt: null, ended: false, irdNumber: null, rowVersion: "AAAT", ...overrides,
+});
+
+/** fund-income R21: a day that waits for two Instruments. */
+export const waiting = {
+  date: "2027-10-08",
+  instruments: [
+    { instrumentId: "i-1", symbol: "NEWCO.SIM", name: "Newco Inc" },
+    { instrumentId: "i-2", symbol: "OTHER.SIM", name: "Other Limited" },
+  ],
+};
+
 /** Renders `/fund-tax` or a page of the tax of a fund, with the reads of the fund answered; `answers` as for `fundReads`. */
 export function renderTax(path: string, answers: Parameters<typeof fundReads>[0] = {}, me: CurrentUser = feeUser()) {
   stubBrowser(path);
-  return renderFees(me, [fundTaxListRoute, managedFundRoutes, forbidden], path, fundReads(answers));
+  return renderFees(me, [fundTaxListRoute, managedFundRoutes, forbidden], path, fundReads({
+    [F]: taxedFund(), [settingsCall]: taxSettings(), [incomeCall]: page([]), ...answers,
+  }));
 }

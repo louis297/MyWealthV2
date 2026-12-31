@@ -257,7 +257,9 @@ describe("app routes", () => {
     "/f0f0/charges", "/f0f0/charges/rates/new", "/f0f0/charges/rates/5e5e/edit", "/f0f0/charges/expenses/new", "/f0f0/charges/expenses/5e5e", "/f0f0/charges/expenses/5e5e/edit", "/f0f0/charges/accruals", "/f0f0/charges/payments/5e5e",
     // adviser-portal-fund-pricing-errors PE1.
     "/f0f0/price-checks", "/f0f0/price-checks/2026-12-23", "/f0f0/pricing-errors",
-    "/f0f0/pricing-errors/new", "/f0f0/pricing-errors/7c1e", "/f0f0/pricing-errors/7c1e/edit"])(
+    "/f0f0/pricing-errors/new", "/f0f0/pricing-errors/7c1e", "/f0f0/pricing-errors/7c1e/edit",
+    // adviser-portal-fund-income FI3.
+    "/f0f0/tax", "/f0f0/tax/income", "/f0f0/tax/income/2027-10-01"])(
     "sends an Adviser on /managed-funds%s to /forbidden, with none of its calls (adviser-portal-managed-funds FU1)",
     async (path) => {
       renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), `/managed-funds${path}`);
