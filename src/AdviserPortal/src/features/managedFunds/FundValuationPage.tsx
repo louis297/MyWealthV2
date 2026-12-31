@@ -130,6 +130,9 @@ export function FundValuationPage() {
   const beside = (day: string, words: string) => (
     <Link to={`${base}/valuations/${day}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>{words}</Link>
   );
+  // adviser-portal-fund-income FI30: a day from the first day of the tax settings through the last whose income is worked out.
+  const hasIncome =
+    fund.multiRatePieFrom !== null && fund.incomeThrough !== null && fund.multiRatePieFrom <= data.date && data.date <= fund.incomeThrough;
   const assets = data.lines.filter((line) => line.side === "Asset");
   const liabilities = data.lines.filter((line) => line.side === "Liability");
   return (
@@ -158,7 +161,10 @@ export function FundValuationPage() {
             <Muted>{`Stored ${formatInstant(data.valuedAt)}`}</Muted>
           </CardContent>
         </Card>
-        <p className="text-sm">{all}</p>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {all}
+          {hasIncome ? <Link to={`${base}/tax/income/${data.date}`} className={recordLinkClass}>Fund income of this day</Link> : null}
+        </p>
       </Section>
       <Section title="Assets">
         {assets.length === 0 ? (
