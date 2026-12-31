@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-27
-last_updated: 2026-12-28
+last_updated: 2027-01-01
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -525,7 +525,7 @@ Still open, not this slice:
 
 - Running Inland Revenue's tool again for BHP, CBA and WOW once it answers for tax year 2027, and replacing the assumed rows of the demo catalog in each tenant that has them (§5.1)
 - Everything that reads the attributes: TR6 groups the dividends of a tax year by the treatment of the year and prints the issuer country in the income summary ([income-summary.md](income-summary.md) R6, R27). TR5 prints them in the FIF report ([fif-report.md](fif-report.md) R18). TR2 reads them in [tax-year-events.md](tax-year-events.md), which marks a dividend whose tax source disagrees with the issuer country with a notice (its R29). TR3 reads the treatment of the year and of the earlier years a holding was held in ([tax-cost-threshold.md](tax-cost-threshold.md) R16, R22). TR4 reads the treatment of the year to decide which tax holdings it computes ([fif-income.md](fif-income.md) R3)
-- An Instruments page in the Adviser Portal, with the tax attributes, for the TenantAdmin
+- An Instruments page in the Adviser Portal, with the tax attributes, for the TenantAdmin. Until there is one, the notice of a managed fund whose income waits names the platform team as the people who classify an Instrument ([adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) point 6; accepted 2027-01-01, not landed)
 - A list of the Instruments not classified for a tax year, and a way to confirm last year's exemptions for the next year in one step
 - An issuer that changes its country of tax residence (point 2)
 - A share first bought during the year in a company that joined the ASX list after the year began, and any other treatment that differs between two holders
@@ -609,3 +609,4 @@ Earlier changes to this spec since its acceptance are in git.
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | The row above landed as written. No rule changed |
 | 2026-12-25 | [fund-units.md](fund-units.md) | R12: a note on the starting values of the unit Instrument of a managed fund. No rule changed. Accepted, landed 2026-12-26 |
 | 2026-12-27 | [fund-income.md](fund-income.md) | R10: a row that lapses makes the income of a managed fund wait. R13 and the table of values: what each value makes of a holding of a managed fund. No rule of the rows changed. Accepted 2026-12-27, landed 2026-12-28 |
+| 2027-01-01 | [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) | "Still open": the notice of a fund whose income waits names who classifies an Instrument. No rule changed. Accepted, not landed |

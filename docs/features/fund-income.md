@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-27
-last_updated: 2026-12-29
+last_updated: 2027-01-01
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../roadmaps/fif-roadmap.md
@@ -365,7 +365,7 @@ Folder: `src/Application/ManagedFunds/Income/`.
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20 max 100.
 
-No route writes a fund income or a line. Neither BFF proxies the routes of this slice; the portal spec of this item adds the prefixes.
+No route writes a fund income or a line. Neither BFF gained a prefix for the routes of this slice: the BFF of the Adviser Portal proxies `/managed-funds` since MF6, so the pages of [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) (accepted 2027-01-01, not landed) need no change of it.
 
 ### 8.1 Bodies
 
@@ -486,7 +486,7 @@ On a line, `sourceAmount` is the figure the line read in its own currency: the s
 
 ### 8.2 Errors
 
-One problem code is added to [api-design.md](../api-design.md) §4.2: `fund_tax_settings_in_effect` (409), returned by `PUT` and `DELETE /managed-funds/{id}/tax-settings`. No client page calls a route of this slice; the portal spec names the pages. `stale_row_version` and `disabled` are used as they are. Every other refusal is ordinary validation (400 with `errors`).
+One problem code is added to [api-design.md](../api-design.md) §4.2: `fund_tax_settings_in_effect` (409), returned by `PUT` and `DELETE /managed-funds/{id}/tax-settings`. The pages that call the routes are those of [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) (accepted 2027-01-01, not landed). `stale_row_version` and `disabled` are used as they are. Every other refusal is ordinary validation (400 with `errors`).
 
 | Case | Answer |
 | --- | --- |
@@ -507,13 +507,13 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 ## 9. UI
 
-None in this slice. The pages for the tax settings, the income of a day and a fund whose income waits are a portal spec of this item (roadmap §9). The routes of this slice are called from Scalar and from tests.
+The pages for the tax settings, the income of a day and a fund whose income waits are [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) (accepted 2027-01-01, not landed). What follows is what this slice did.
 
 Pages that exist show what they already show. The page of a managed fund ignores the two new fields. The Back Office page of a valuation run ignores the three new counts.
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. The seeded fund of the rich seed gets no tax settings, so no run stores a fund income for it; the portal spec of this item decides what the seed shows.
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. The seeded fund of the rich seed gets no tax settings, so no run stores a fund income for it. What the rich seed shows of it is [rich-seed-fund-tax.md](rich-seed-fund-tax.md) (`review`).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`.
 - No setting of a host, no AppHost resource, no secret, no job and no queue. The daily job `valuation-run` works the income out.
 - The simulator does not change.
@@ -701,3 +701,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) accepted: R4, R5, R28, the IRD number of a fund and its write. R32, answered. No income changes. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R32, answered. No income changes. Accepted 2026-12-29, landed 2026-12-29 |
 | 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R4, R5, `multiRatePieTo` and its route. R7, R9, R26, no income after it. R28, the new fields. R32, answered. Accepted 2026-12-29, landed 2026-12-29 |
+| 2027-01-01 | [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) accepted: §8, §8.2, §9 and §9.1, the pages of the Adviser Portal are that file and the seed is rich-seed-fund-tax. No rule changed. Not landed |
