@@ -35,6 +35,44 @@ export type FundIncomeSummary = {
   incompleteLines: number;
 };
 
+/** fund-income R30: a line with the fields of its kind. The server leaves out a field of another kind, and one that has no figure;
+ * `reason`, the account, `sourceAmount`, `fx` and `amount` are always there. */
+export type FundIncomeLine = {
+  kind: string;
+  status: string;
+  reason: string | null;
+  /** Null on a charge of the fund, which is on no account. */
+  accountId: string | null;
+  accountName: string | null;
+  instrumentId?: string;
+  symbol?: string;
+  name?: string;
+  treatment?: string;
+  quantity?: number;
+  /** The day before, whose stored valuation a Holding line read. */
+  valuationDate?: string;
+  corporateActionId?: string;
+  exDay?: string;
+  transactionId?: string;
+  bookedAt?: string;
+  fundExpenseId?: string;
+  fundExpenseName?: string;
+  /** Of `sourceAmount` and `grossAmount`. */
+  currency: string;
+  sourceAmount: number | null;
+  fx: { rate: number; date: string; source: string } | null;
+  grossAmount?: number;
+  imputationCredit?: number;
+  foreignTax?: number;
+  openingValue?: number;
+  fairDividendRate?: number;
+  /** In NZD. Null on a line that is not worked out. */
+  amount: number | null;
+};
+
+/** fund-income R30: one day with its lines, in the order of the server. */
+export type FundIncome = FundIncomeSummary & { managedFundId: string; daysInTaxYear: number; workedOutAt: string; lines: FundIncomeLine[] };
+
 /** The filters of the list, as the address has them: the server says what is wrong with one. */
 type IncomeFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
@@ -55,6 +93,10 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${base(fundId)}/income${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundIncome: builder.query<FundIncome, { fundId: string; date: string }>({
+      query: ({ fundId, date }) => `${base(fundId)}/income/${date}`,
+      providesTags: ["ManagedFund"],
+    }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -73,6 +115,7 @@ export const fundTaxApi = api.injectEndpoints({
 export const {
   useGetFundTaxSettingsQuery,
   useGetFundIncomesQuery,
+  useGetFundIncomeQuery,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,
