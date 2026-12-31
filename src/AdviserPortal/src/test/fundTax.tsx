@@ -2,7 +2,7 @@ import { fundTaxListRoute } from "@/features/fundTax/fundTaxRoutes";
 import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { feeUser, renderFees, stubBrowser } from "@/test/fees";
-import { F, forbidden, fund, fundReads, page } from "@/test/managedFunds";
+import { F, forbidden, fund, fundAccountId, fundReads, otherFundAccountId, page } from "@/test/managedFunds";
 
 // adviser-portal-fund-income "Tests": the reads of the tax of a fund, on the days of the worked example (fund-income §1.1).
 
@@ -43,6 +43,67 @@ export const lossSummary = (overrides: Record<string, unknown> = {}) =>
     date: "2027-10-06", assessableIncome: 33.97868852, deductions: 50.0630137, taxableAmount: -16.08432518, notIncomeAmount: 2361.6, imputationCredits: 0,
     foreignTaxCredits: 354.24, ...overrides,
   });
+
+const inUsd = { accountId: otherFundAccountId, accountName: "Example Balanced Fund USD", currency: "USD" };
+const inNzd = { accountId: fundAccountId, accountName: "Example Balanced Fund NZD", currency: "NZD" };
+const fx = (rate: number, date: string) => ({ rate, date, source: "Frankfurter" });
+const acme = { instrumentId: "i-acme", symbol: "ACME.SIM", name: "Acme Corporation", treatment: "Attributing" };
+const globex = { instrumentId: "i-globex", symbol: "GLOBEX.SIM", name: "Globex Corporation", treatment: "Attributing" };
+
+/** fund-income R30: a line of each kind, with the fields that the server gives it. `reason`, the account, `sourceAmount`, `fx` and
+ * `amount` are on every line. */
+export const holdingLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "Holding", status: "Income", reason: null, ...inUsd, ...acme, quantity: 2000, valuationDate: "2027-09-30", sourceAmount: 150000,
+  fx: fx(1.65, "2027-09-30"), openingValue: 247500, fairDividendRate: 0.05, amount: 33.81147541, ...overrides,
+});
+export const dividendLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "Dividend", status: "Income", reason: null, ...inNzd, instrumentId: "i-koru", symbol: "KORU", name: "Koru Limited", treatment: "NotForeign",
+  corporateActionId: "ca-1", exDay: "2027-10-01", sourceAmount: 4050, fx: null, grossAmount: 3000, imputationCredit: 1050, foreignTax: 0, amount: 4050,
+  ...overrides,
+});
+export const interestLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "Interest", status: "Income", reason: null, ...inNzd, transactionId: "t-1", bookedAt: "2027-10-01T02:10:00Z", sourceAmount: 120.55, fx: null,
+  amount: 120.55, ...overrides,
+});
+export const disposalLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "Disposal", status: "NotIncome", reason: "FairDividendRateMethod", ...inUsd, ...globex, transactionId: "t-2", bookedAt: "2027-10-04T15:00:00Z",
+  sourceAmount: 50900, fx: fx(1.648, "2027-10-04"), amount: 83883.2, ...overrides,
+});
+const ofTheFund = { reason: null, accountId: null, accountName: null, currency: "NZD", fx: null };
+export const managementFeeLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "ManagementFee", status: "Deduction", ...ofTheFund, sourceAmount: 30.09786301, amount: 30.09786301, ...overrides,
+});
+export const expenseLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "Expense", status: "Deduction", ...ofTheFund, fundExpenseId: "e-1", fundExpenseName: "Supervisor fee, year to February 2028", sourceAmount: 20,
+  amount: 20, ...overrides,
+});
+
+const ofTheDay = { managedFundId: "f", daysInTaxYear: 366, currency: "NZD", runId: "r-1" };
+
+/** fund-income §8.1: the income of 2027-10-01, the first day. */
+export const firstDay = (overrides: Record<string, unknown> = {}) => ({
+  ...incomeSummary(), ...ofTheDay, netAmount: 4165.5341042, workedOutAt: "2027-10-03T13:00:41Z",
+  lines: [
+    holdingLine(),
+    holdingLine({ ...globex, quantity: 1000, sourceAmount: 50000, openingValue: 82500, amount: 11.2704918 }),
+    dividendLine(), interestLine(), managementFeeLine(), expenseLine(),
+  ],
+  ...overrides,
+});
+
+/** fund-income §8.1: the income of 2027-10-06, with a tax loss and a dividend that is not income. */
+export const lossDay = (overrides: Record<string, unknown> = {}) => ({
+  ...lossSummary(), ...ofTheDay, netAmount: -16.08432518, workedOutAt: "2027-10-08T13:00:40Z",
+  lines: [
+    holdingLine({ valuationDate: "2027-10-05", sourceAmount: 151200, fx: fx(1.645, "2027-10-05"), openingValue: 248724, amount: 33.97868852 }),
+    dividendLine({
+      status: "NotIncome", reason: "FairDividendRateMethod", ...inUsd, ...acme, corporateActionId: "ca-2", exDay: "2027-10-06", sourceAmount: 1440,
+      fx: fx(1.64, "2027-10-06"), grossAmount: 1440, imputationCredit: 0, foreignTax: 354.24, amount: 2361.6,
+    }),
+    managementFeeLine({ sourceAmount: 30.0630137, amount: 30.0630137 }), expenseLine(),
+  ],
+  ...overrides,
+});
 
 /** Renders `/fund-tax` or a page of the tax of a fund, with the reads of the fund answered; `answers` as for `fundReads`. */
 export function renderTax(path: string, answers: Parameters<typeof fundReads>[0] = {}, me: CurrentUser = feeUser()) {
