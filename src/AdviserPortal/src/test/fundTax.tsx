@@ -105,6 +105,29 @@ export const lossDay = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** A day that is not complete: a line for each reason of the two last tables. The server leaves out a field with no figure. */
+export const incompleteDay = (overrides: Record<string, unknown> = {}) =>
+  firstDay({
+    complete: false, incompleteLines: 3,
+    lines: [
+      holdingLine({ status: "NotWorkedOut", reason: "Treatment", treatment: "AttributingNoFdr", fairDividendRate: undefined, amount: null }),
+      holdingLine({
+        ...globex, status: "NotWorkedOut", reason: "NotValued", treatment: "ExemptOther", sourceAmount: null, fx: null, openingValue: undefined,
+        fairDividendRate: undefined, amount: null,
+      }),
+      dividendLine({
+        status: "NotWorkedOut", reason: "NoRate", ...inUsd, ...globex, corporateActionId: "ca-3", sourceAmount: 100, grossAmount: 100,
+        imputationCredit: undefined, foreignTax: undefined, amount: null,
+      }),
+      disposalLine(),
+      disposalLine({
+        ...inNzd, instrumentId: "i-koru", symbol: "KORU", name: "Koru Limited", treatment: "ExemptAsxListed", reason: "ExcludedShareProceeds",
+        transactionId: "t-3", sourceAmount: 900, fx: null, amount: 900,
+      }),
+    ],
+    ...overrides,
+  });
+
 /** Renders `/fund-tax` or a page of the tax of a fund, with the reads of the fund answered; `answers` as for `fundReads`. */
 export function renderTax(path: string, answers: Parameters<typeof fundReads>[0] = {}, me: CurrentUser = feeUser()) {
   stubBrowser(path);
