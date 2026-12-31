@@ -259,7 +259,7 @@ describe("app routes", () => {
     "/f0f0/price-checks", "/f0f0/price-checks/2026-12-23", "/f0f0/pricing-errors",
     "/f0f0/pricing-errors/new", "/f0f0/pricing-errors/7c1e", "/f0f0/pricing-errors/7c1e/edit",
     // adviser-portal-fund-income FI3.
-    "/f0f0/tax", "/f0f0/tax/income", "/f0f0/tax/income/2027-10-01"])(
+    "/f0f0/tax", "/f0f0/tax/settings/new", "/f0f0/tax/settings/edit", "/f0f0/tax/income", "/f0f0/tax/income/2027-10-01"])(
     "sends an Adviser on /managed-funds%s to /forbidden, with none of its calls (adviser-portal-managed-funds FU1)",
     async (path) => {
       renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), `/managed-funds${path}`);
