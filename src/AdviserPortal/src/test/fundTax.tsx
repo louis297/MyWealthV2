@@ -31,6 +31,19 @@ export const waiting = {
   ],
 };
 
+/** fund-income R29: the income of 2027-10-01 of the worked example, as the list has it. */
+export const incomeSummary = (overrides: Record<string, unknown> = {}) => ({
+  date: "2027-10-01", taxYear: 2028, assessableIncome: 4215.63196721, deductions: 50.09786301, taxableAmount: 4165.5341042, notIncomeAmount: 0,
+  imputationCredits: 1050, foreignTaxCredits: 0, complete: true, incompleteLines: 0, ...overrides,
+});
+
+/** The income of 2027-10-06, which has a loss, a dividend that is not income and a foreign tax credit. */
+export const lossSummary = (overrides: Record<string, unknown> = {}) =>
+  incomeSummary({
+    date: "2027-10-06", assessableIncome: 33.97868852, deductions: 50.0630137, taxableAmount: -16.08432518, notIncomeAmount: 2361.6, imputationCredits: 0,
+    foreignTaxCredits: 354.24, ...overrides,
+  });
+
 /** Renders `/fund-tax` or a page of the tax of a fund, with the reads of the fund answered; `answers` as for `fundReads`. */
 export function renderTax(path: string, answers: Parameters<typeof fundReads>[0] = {}, me: CurrentUser = feeUser()) {
   stubBrowser(path);
