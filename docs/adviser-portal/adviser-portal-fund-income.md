@@ -328,14 +328,14 @@ A day with no fund income (404), or an address that is not a date (400), shows "
 | Not income | `NotIncome` | Not shown |
 | Not worked out | `NotWorkedOut` | Not shown |
 
-Columns: What (the words of the kind, and under them the detail of the line); Currency; Amount read (`sourceAmount`); Exchange rate (`fx.rate`, with "<fx.date>, <fx.source>" under it; empty when `fx` is `null`); Amount in NZD (`amount`). The table Not income has a last column Why, with the sentence of the reason. The table Not worked out has no column Amount in NZD, and its last column Why has the sentence of the reason in the tone of something that waits.
+Columns: What (it begins with the word of the kind, and has the detail of the line under it); Currency; Amount read (`sourceAmount`); Exchange rate (`fx.rate`, with "<fx.date>, <fx.source>" under it; empty when `fx` is `null`); Amount in NZD (`amount`). The table Not income has a last column Why, with the sentence of the reason. The table Not worked out has no column Amount in NZD, and its last column Why has the sentence of the reason in the tone of something that waits.
 
 The detail of each kind:
 
 | Kind | What | Under it |
 | --- | --- | --- |
-| `Holding` | "<symbol> <name>" | "Held at the start of the day: <quantity>, in <accountName>", where the name of the account is a link to `/accounts/:accountId/valuation?date=<valuationDate>`, the valuation of that account on the day before, which has the row of the Instrument. "Value at the end of <valuationDate>: <openingValue> NZD." "Fair dividend rate <fairDividendRate>." "Classified as <treatment>." |
-| `Dividend` | "<symbol> <name>, ex day <exDay>" | "In <accountName>" (a link to `/accounts/:accountId`). "Gross <grossAmount> <currency>." "Imputation credit <imputationCredit> NZD, foreign tax <foreignTax> NZD." "Classified as <treatment>." The link "Corporate action" (`/corporate-actions/:corporateActionId`), for a TenantAdmin |
+| `Holding` | "Holding: <symbol> <name>" | "Held at the start of the day: <quantity>, in <accountName>", where the name of the account is a link to `/accounts/:accountId/valuation?date=<valuationDate>`, the valuation of that account on the day before, which has the row of the Instrument. "Value at the end of <valuationDate>: <openingValue> NZD." "Fair dividend rate <fairDividendRate>." "Classified as <treatment>." |
+| `Dividend` | "Dividend: <symbol> <name>, ex day <exDay>" | "In <accountName>" (a link to `/accounts/:accountId`). "Gross <grossAmount> <currency>." "Imputation credit <imputationCredit> NZD, foreign tax <foreignTax> NZD." "Classified as <treatment>." The link "Corporate action" (`/corporate-actions/:corporateActionId`), for a TenantAdmin |
 | `Interest` | "Interest the bank paid" | "In <accountName>" (a link). "Booked <bookedAt>." The link "Transaction" (`/transactions/:transactionId`) |
 | `Disposal` | "Sale of <symbol> <name>" | "In <accountName>" (a link). "Booked <bookedAt>." "Classified as <treatment>." The link "Transaction" |
 | `ManagementFee` | "Management fee of the day" | The link "Its accrual" (`/managed-funds/:id/charges/accruals?kind=ManagementFee&from=<date>&to=<date>`). No account |

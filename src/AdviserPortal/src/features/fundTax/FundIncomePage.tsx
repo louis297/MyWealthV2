@@ -3,6 +3,7 @@ import { DetailItem, KeyFigure, KeyFigureNote, Muted, recordLinkClass, Section }
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { isNotFound, isRefusal } from "@/features/dueDiligence/problems";
+import { FundIncomeLines } from "@/features/fundTax/FundIncomeLines";
 import { type FundIncome, useGetFundIncomeQuery } from "@/features/fundTax/fundTaxApi";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
 import { centsText, incomeText, taxLossOfTheDay } from "@/features/fundTax/fundTaxText";
@@ -81,6 +82,7 @@ function IncomeOfDay({ date }: { date: string }) {
   return (
     <div className="flex flex-col gap-6">
       <Head income={data} />
+      <FundIncomeLines income={data} />
     </div>
   );
 }

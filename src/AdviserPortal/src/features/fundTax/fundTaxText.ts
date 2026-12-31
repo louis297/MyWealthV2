@@ -32,3 +32,29 @@ export const taxLossOfTheDay = "Tax loss of the day";
 export const settingsStateWords: Record<string, string> = { InEffect: "In effect", Pending: "Not yet in effect" };
 export const attributionPeriodWords: Record<string, string> = { Day: "A day" };
 export const calculationOptionWords: Record<string, string> = { Quarterly: "Each quarter" };
+
+/** The tables of the lines of a day, by the status of a line, in their order. */
+export const lineTables: Record<string, string> = {
+  Income: "Income",
+  Deduction: "Deductions",
+  NotIncome: "Not income",
+  NotWorkedOut: "Not worked out",
+};
+
+/** Why a line is not income, or is not worked out. */
+export const lineReasonWords: Record<string, string> = {
+  FairDividendRateMethod: "Not counted as income: the holding is under the fair dividend rate periodic method.",
+  ExcludedShareProceeds: "Not counted as income: the proceeds of a sale of a share classified as not foreign or as an exempt ASX-listed share.",
+  Treatment: "The platform has no rule for a holding with this FIF treatment.",
+  NotValued: "The stored valuation of the account has no value for this holding.",
+  NoRate: "No exchange rate.",
+};
+
+/** The FIF treatments, in the words of the Back Office (back-office-instruments BO-I10). */
+export const treatmentWords: Record<string, string> = {
+  NotForeign: "Not foreign (New Zealand issuer)",
+  ExemptAsxListed: "Exempt: ASX-listed Australian share",
+  ExemptOther: "Exempt: other",
+  Attributing: "Attributing interest",
+  AttributingNoFdr: "Attributing interest, FDR not allowed",
+};
