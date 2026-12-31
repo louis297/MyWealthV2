@@ -268,6 +268,20 @@ describe("app routes", () => {
     },
   );
 
+  it("sends an Adviser on /fund-tax to /forbidden, with no call of the funds (adviser-portal-fund-income FI3)", async () => {
+    renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/fund-tax");
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+    const sent = vi.mocked(fetch).mock.calls.map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)));
+    expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
+  });
+
+  it("lets a TenantAdmin open /fund-tax (adviser-portal-fund-income FI3)", async () => {
+    renderApp(user(), "/fund-tax");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Fund tax" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it("lets a TenantAdmin open /managed-funds (adviser-portal-managed-funds FU1)", async () => {
     renderApp(user(), "/managed-funds");
 
