@@ -6,6 +6,7 @@ import {
   SirenIcon,
   BanknoteArrowUpIcon,
   BriefcaseIcon,
+  CalculatorIcon,
   CalendarCheckIcon,
   CalendarClockIcon,
   CalendarSearchIcon,
@@ -97,6 +98,11 @@ export type NavItem = {
    * (adviser-portal-compliance-officer-accounts CO7).
    */
   alsoFor?: (role: string | null | undefined) => string[];
+  /**
+   * "The current item": the subject of a fund whose page, `/managed-funds/:id/<subject>` and what is under it, is this item's and
+   * not that of Funds (adviser-portal-fund-income FI2; adviser-portal-page-structure PS38).
+   */
+  fundSubject?: string;
 };
 
 export type NavGroup = {
@@ -218,9 +224,11 @@ export const navGroups: NavGroup[] = [
     id: "managed-funds",
     label: "Managed funds",
     // adviser-portal-fund-dealing UD12: Unit dealing has no count. It is the only item of an Adviser here.
+    // adviser-portal-fund-income FI1: Fund tax has no count.
     items: [
       { to: "/managed-funds", label: "Funds", icon: ChartPieIcon, visible: canReadManagedFunds, count: "unitPricesHeld" },
       { to: "/dealing-instructions", label: "Unit dealing", icon: CoinsIcon, visible: canReadDealingInstructions },
+      { to: "/fund-tax", label: "Fund tax", icon: CalculatorIcon, visible: canReadManagedFunds, fundSubject: "tax" },
     ],
   },
   {
@@ -265,8 +273,23 @@ export function visibleNavGroups(role: string | null | undefined, compliancePerm
     .filter((group) => group.items.length > 0);
 }
 
-/** NG6: an item is current when the path is its route, or one of the routes that mark it, or a path under one. */
+/** The item whose subject of a fund the path is of, if it is of one. */
+function itemOfFundSubject(pathname: string): NavItem | undefined {
+  const [, collection, , subject] = pathname.split("/");
+  return collection === "managed-funds" && subject
+    ? navGroups.flatMap((group) => group.items).find((item) => item.fundSubject === subject)
+    : undefined;
+}
+
+/**
+ * NG6: an item is current when the path is its route, or one of the routes that mark it, or a path under one. A path of a subject
+ * of a fund marks the item of that subject and no other (adviser-portal-fund-income FI2).
+ */
 export function isCurrentNavItem(item: NavItem, pathname: string, role?: string | null): boolean {
+  const owner = itemOfFundSubject(pathname);
+  if (owner) {
+    return item.to === owner.to;
+  }
   return [item.to, ...(item.also ?? []), ...(item.alsoFor?.(role) ?? [])].some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
