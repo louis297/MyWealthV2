@@ -57,11 +57,11 @@ export function FundTaxListPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Fund</TableHead>
-                  <TableHead>Base currency</TableHead>
+                  <TableHead className="whitespace-normal">Base currency</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Tax settings from</TableHead>
-                  <TableHead>Income worked out through</TableHead>
-                  <TableHead>Valued through</TableHead>
+                  <TableHead className="whitespace-normal">Tax settings from</TableHead>
+                  <TableHead className="whitespace-normal">Income worked out through</TableHead>
+                  <TableHead className="whitespace-normal">Valued through</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

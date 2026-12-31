@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CheckField, FilterBar, Muted, recordLinkClass, TextField } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,7 +8,6 @@ import { type FundIncomeSummary, useGetFundIncomesQuery } from "@/features/fundT
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
 import { centsText, incomeText, taxLossOfTheDay } from "@/features/fundTax/fundTaxText";
 import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
-import { FormPart } from "@/features/managedFunds/formParts";
 import { waitsClass } from "@/features/managedFunds/fundText";
 import { useListParams } from "@/features/managedFunds/useListParams";
 import { Pager } from "@/shared/components/Pager";
@@ -23,13 +22,13 @@ function Days({ days }: { days: FundIncomeSummary[] }) {
           <TableHeader>
             <TableRow>
               <TableHead>Day</TableHead>
-              <TableHead>Tax year</TableHead>
-              <TableHead numeric>Assessable income</TableHead>
+              <TableHead className="whitespace-normal">Tax year</TableHead>
+              <TableHead numeric className="whitespace-normal">Assessable income</TableHead>
               <TableHead numeric>Deductions</TableHead>
-              <TableHead numeric>Taxable amount</TableHead>
-              <TableHead numeric>Not income</TableHead>
-              <TableHead numeric>Imputation credits</TableHead>
-              <TableHead numeric>Foreign tax credits</TableHead>
+              <TableHead numeric className="whitespace-normal">Taxable amount</TableHead>
+              <TableHead numeric className="whitespace-normal">Not income</TableHead>
+              <TableHead numeric className="whitespace-normal">Imputation credits</TableHead>
+              <TableHead numeric className="whitespace-normal">Foreign tax credits</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -56,6 +55,19 @@ function Days({ days }: { days: FundIncomeSummary[] }) {
         </Table>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * A filter with the messages of its 400 under it (FI19). It is as wide as the page below 640 px, as a field of the filter bar is, and
+ * keeps its place on the line of the others when it has a message.
+ */
+function Filter({ messages, children }: { messages?: string[]; children: ReactNode }) {
+  return (
+    <div data-slot="form-part" className="flex w-full flex-col gap-1 self-start sm:w-auto">
+      {children}
+      <FieldMessages messages={messages} />
+    </div>
   );
 }
 
@@ -91,15 +103,15 @@ function IncomeByTheDay() {
         never changed. Every amount is in NZD.
       </Muted>
       <FilterBar>
-        <FormPart messages={fields.From}>
+        <Filter messages={fields.From}>
           <TextField id="fund-income-from" width="short" type="date" label="From" value={from} onChange={(event) => change({ from: event.target.value })} />
-        </FormPart>
-        <FormPart messages={fields.To}>
+        </Filter>
+        <Filter messages={fields.To}>
           <TextField id="fund-income-to" width="short" type="date" label="To" value={to} onChange={(event) => change({ to: event.target.value })} />
-        </FormPart>
-        <FormPart messages={fields.TaxYear}>
+        </Filter>
+        <Filter messages={fields.TaxYear}>
           <TaxYearField value={taxYear} onChange={(year) => change({ taxYear: year })} />
-        </FormPart>
+        </Filter>
         <CheckField checked={complete === "false"} onChange={(event) => change({ complete: event.target.checked ? "false" : "" })}>
           Days that are not complete only
         </CheckField>

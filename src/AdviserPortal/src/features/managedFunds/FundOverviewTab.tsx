@@ -148,8 +148,9 @@ function WhatComesNext() {
 function SubjectRow({ subject, state, waits, link }: { subject: string; state: string; waits?: string | null; link: ReactNode }) {
   return (
     <DetailItem label={subject}>
-      <span className="block">{state}</span>
-      {waits ? <span className={`block ${waitsClass}`}>{waits}</span> : null}
+      {/* A value of a grid breaks anywhere, as an id does. These are sentences. */}
+      <span className="block break-normal">{state}</span>
+      {waits ? <span className={`block break-normal ${waitsClass}`}>{waits}</span> : null}
       {link}
     </DetailItem>
   );
