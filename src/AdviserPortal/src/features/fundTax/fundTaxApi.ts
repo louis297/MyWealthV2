@@ -28,7 +28,11 @@ export const fundTaxApi = api.injectEndpoints({
       query: (fundId) => `${base(fundId)}/tax-settings`,
       providesTags: ["ManagedFund"],
     }),
+    removeFundTaxSettings: builder.mutation<void, string>({
+      query: (fundId) => ({ url: `${base(fundId)}/tax-settings`, method: "DELETE" }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
   }),
 });
 
-export const { useGetFundTaxSettingsQuery } = fundTaxApi;
+export const { useGetFundTaxSettingsQuery, useRemoveFundTaxSettingsMutation } = fundTaxApi;

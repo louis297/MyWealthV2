@@ -17,3 +17,9 @@ export const isIncomeBehind = ({ multiRatePieFrom, incomeThrough, valuedThrough 
 export const noTaxSettings = "No tax settings";
 export const notWorkedOutYet = "Not worked out yet";
 export const notValuedYet = "Not valued yet";
+
+// The words of the tax settings. A value with no words here is shown as the server sent it, as everywhere in this feature (FI29).
+
+export const settingsStateWords: Record<string, string> = { InEffect: "In effect", Pending: "Not yet in effect" };
+export const attributionPeriodWords: Record<string, string> = { Day: "A day" };
+export const calculationOptionWords: Record<string, string> = { Quarterly: "Each quarter" };
