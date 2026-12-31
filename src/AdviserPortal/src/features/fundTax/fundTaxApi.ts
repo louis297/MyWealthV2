@@ -1,0 +1,34 @@
+import { api } from "@/shared/api/api";
+
+/** fund-income R21: the day whose income is not worked out, and the Instruments that nobody classified for its tax year. */
+export type FundIncomeWait = { date: string; instruments: { instrumentId: string; symbol: string; name: string }[] };
+
+/** fund-income R28: the tax settings of a fund. The fields of its later cuts are not read here. */
+export type FundTaxSettings = {
+  id: string;
+  multiRatePieFrom: string;
+  /** `InEffect` or `Pending`. */
+  state: string;
+  attributionPeriod: string;
+  calculationOption: string;
+  incomeThrough: string | null;
+  waitingFor: FundIncomeWait | null;
+  statedBy: { id: string; name: string };
+  statedAt: string;
+  rowVersion: string;
+};
+
+const base = (fundId: string) => `/managed-funds/${fundId}`;
+
+// Every read has the tag of the fund: a write of the tax settings moves the `rowVersion` of the fund too (fund-income R5), so the
+// fund and the settings are both read again after it.
+export const fundTaxApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getFundTaxSettings: builder.query<FundTaxSettings, string>({
+      query: (fundId) => `${base(fundId)}/tax-settings`,
+      providesTags: ["ManagedFund"],
+    }),
+  }),
+});
+
+export const { useGetFundTaxSettingsQuery } = fundTaxApi;

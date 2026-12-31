@@ -1,5 +1,9 @@
 import type { RouteObject } from "react-router";
+import { FundIncomePage } from "@/features/fundTax/FundIncomePage";
+import { FundIncomeTab } from "@/features/fundTax/FundIncomeTab";
 import { FundTaxListPage } from "@/features/fundTax/FundTaxListPage";
+import { FundTaxOverviewTab } from "@/features/fundTax/FundTaxOverviewTab";
+import { FundTaxPage } from "@/features/fundTax/FundTaxPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
 
@@ -8,4 +12,18 @@ export const fundTaxListRoute: RouteObject = {
   path: "/fund-tax",
   element: <RoleGate allow={[roles.tenantAdmin, roles.complianceOfficer]} />,
   children: [{ index: true, element: <FundTaxListPage /> }],
+};
+
+/**
+ * The tax of one fund, beside the page of the fund under `/managed-funds` and behind its gate, so that it is not drawn under the
+ * header and the tabs of that page (FI6).
+ */
+export const taxOfFundRoute: RouteObject = {
+  path: ":id/tax",
+  element: <FundTaxPage />,
+  children: [
+    { index: true, element: <FundTaxOverviewTab /> },
+    { path: "income", element: <FundIncomeTab /> },
+    { path: "income/:date", element: <FundIncomePage /> },
+  ],
 };
