@@ -18,6 +18,9 @@ export type FundTaxSettings = {
   rowVersion: string;
 };
 
+/** fund-income R5: the day that the firm states. An empty one is null, which the server refuses at its field. */
+type StatedDay = { multiRatePieFrom: string | null };
+
 const base = (fundId: string) => `/managed-funds/${fundId}`;
 
 // Every read has the tag of the fund: a write of the tax settings moves the `rowVersion` of the fund too (fund-income R5), so the
@@ -28,6 +31,14 @@ export const fundTaxApi = api.injectEndpoints({
       query: (fundId) => `${base(fundId)}/tax-settings`,
       providesTags: ["ManagedFund"],
     }),
+    stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
+    changeFundTaxSettings: builder.mutation<void, { fundId: string; body: StatedDay & { rowVersion: string } }>({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "PUT", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     removeFundTaxSettings: builder.mutation<void, string>({
       query: (fundId) => ({ url: `${base(fundId)}/tax-settings`, method: "DELETE" }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -35,4 +46,9 @@ export const fundTaxApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetFundTaxSettingsQuery, useRemoveFundTaxSettingsMutation } = fundTaxApi;
+export const {
+  useGetFundTaxSettingsQuery,
+  useStateFundTaxSettingsMutation,
+  useChangeFundTaxSettingsMutation,
+  useRemoveFundTaxSettingsMutation,
+} = fundTaxApi;

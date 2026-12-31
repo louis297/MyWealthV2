@@ -4,6 +4,7 @@ import { FundIncomeTab } from "@/features/fundTax/FundIncomeTab";
 import { FundTaxListPage } from "@/features/fundTax/FundTaxListPage";
 import { FundTaxOverviewTab } from "@/features/fundTax/FundTaxOverviewTab";
 import { FundTaxPage } from "@/features/fundTax/FundTaxPage";
+import { FundTaxSettingsFormPage } from "@/features/fundTax/FundTaxSettingsFormPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
 
@@ -25,5 +26,12 @@ export const taxOfFundRoute: RouteObject = {
     { index: true, element: <FundTaxOverviewTab /> },
     { path: "income", element: <FundIncomeTab /> },
     { path: "income/:date", element: <FundIncomePage /> },
+    {
+      element: <RoleGate allow={[roles.tenantAdmin]} />,
+      children: [
+        { path: "settings/new", element: <FundTaxSettingsFormPage key="new" /> },
+        { path: "settings/edit", element: <FundTaxSettingsFormPage key="edit" edit /> },
+      ],
+    },
   ],
 };
