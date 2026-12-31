@@ -113,7 +113,7 @@ describe("The tab Income with no income (adviser-portal-fund-income FI20)", () =
     const { requests } = renderTax(path, { [F]: taxedFund({ multiRatePieFrom: null, incomeThrough: null }) });
 
     const words = await screen.findByText(/^This fund has no tax settings\./);
-    expect(within(words.parentElement as HTMLElement).getByRole("link", { name: "Overview" })).toHaveAttribute("href", T);
+    expect(within(words).getByRole("link", { name: "Overview" })).toHaveAttribute("href", T);
     expect(requestsOf(requests, "GET", incomeCall)).toHaveLength(0);
     expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
   });
