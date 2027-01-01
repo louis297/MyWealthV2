@@ -95,10 +95,31 @@ describe("A fund whose income is behind (adviser-portal-fund-income FI5)", () =>
     ["its first day is after the day it is valued through", { multiRatePieFrom: "2027-10-08", incomeThrough: null }],
     ["its income is worked out through that day", {}],
     ["it is not valued yet", { valuedThrough: null, incomeThrough: null }],
+    // adviser-portal-fund-limits FL31: no income is worked out after the last PIE day.
+    ["its income is worked out through its last PIE day, before the day it is valued through", { incomeThrough: "2027-10-05", multiRatePieTo: "2027-10-05" }],
   ])("has none when %s", async (_case, overrides) => {
     renderTax(path, { [list]: page([taxedFund(overrides), fund({ id: "f2", name: "Example Growth Fund" })]) });
 
     await screen.findByRole("table", { name: "Funds" });
     expect(screen.queryByText(behind)).not.toBeInTheDocument();
+  });
+});
+
+describe("A fund with a last PIE day (adviser-portal-fund-limits FL31)", () => {
+  it("has the day under its name, and no other fund has one", async () => {
+    renderTax(path, { [list]: page([taxedFund({ multiRatePieTo: "2028-03-31" }), named("f2", "Example Growth Fund")]) });
+
+    const table = await screen.findByRole("table", { name: "Funds" });
+    expect(tableRows(table).slice(1).map(([name]) => name)).toEqual([`${fundName}Last PIE day 2028-03-31.`, "Example Growth Fund"]);
+  });
+
+  it.each([
+    ["before its last PIE day, which has passed", { incomeThrough: "2027-10-04", multiRatePieTo: "2027-10-05" }],
+    ["before the day it is valued through, with a last PIE day to come", { incomeThrough: "2027-10-05", multiRatePieTo: "2028-03-31" }],
+    ["nowhere yet", { incomeThrough: null, multiRatePieTo: "2027-10-05" }],
+  ])("is still behind when its income is worked out %s", async (_case, overrides) => {
+    renderTax(path, { [list]: page([taxedFund(overrides)]) });
+
+    expect(await screen.findByText(behind)).toHaveClass("text-status-attention-foreground");
   });
 });

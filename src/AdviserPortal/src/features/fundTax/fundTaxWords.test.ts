@@ -40,11 +40,14 @@ describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () 
     expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b/g)).toEqual([]);
   });
 
-  it("says multi-rate PIE in the label of the grid and in the sentence of the form, as what the firm states, and PIE in the names of Inland Revenue's layout only", () => {
+  it("says multi-rate PIE as what the firm states, in the grid, the form and the sentences of the last PIE day, and PIE in the names of Inland Revenue's layout only", () => {
     const stated = [
       "Your firm states that the fund is a multi-rate PIE from", "Whether the fund is a multi-rate PIE is your firm's to settle with its tax adviser",
       // The dialog of a file names the specification that the file follows (adviser-portal-fund-tax-statements TS11).
       "in the layout of Inland Revenue&apos;s file upload specification for a PIE, version 1.4 of February 2026.",
+      // The last PIE day, where the tax pages show it themselves (adviser-portal-fund-limits FL31).
+      "Your firm states this fund as a multi-rate PIE through ${fund.multiRatePieTo}. No income is worked out for a later day.",
+      "Last PIE day ${fund.multiRatePieTo}.", "The last PIE day goes with them.",
     ];
     for (const sentence of stated) {
       expect(sources.filter(([, text]) => text.includes(sentence))).toHaveLength(1);
