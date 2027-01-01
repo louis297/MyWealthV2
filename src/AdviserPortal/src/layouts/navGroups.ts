@@ -68,9 +68,9 @@ import {
 } from "@/features/session/roles";
 
 /**
- * The nine counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24; adviser-portal-managed-funds FU2;
+ * The ten counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24; adviser-portal-managed-funds FU2;
  * adviser-portal-due-diligence-screening and adviser-portal-due-diligence-review "The nav and Waiting for someone"; adviser-portal-advice-records
- * "The review of advice").
+ * "The review of advice; adviser-portal-fund-tax FT24").
  */
 export type NavCount =
   | "dueDiligence"
@@ -81,6 +81,7 @@ export type NavCount =
   | "transfers"
   | "custodyMovements"
   | "unitPricesHeld"
+  | "fundTaxQuarters"
   | "adjustments";
 
 export type NavItem = {
@@ -224,11 +225,11 @@ export const navGroups: NavGroup[] = [
     id: "managed-funds",
     label: "Managed funds",
     // adviser-portal-fund-dealing UD12: Unit dealing has no count. It is the only item of an Adviser here.
-    // adviser-portal-fund-income FI1: Fund tax has no count.
+    // adviser-portal-fund-tax FT24: the count of Fund tax is of the open fund tax quarters, for a TenantAdmin.
     items: [
       { to: "/managed-funds", label: "Funds", icon: ChartPieIcon, visible: canReadManagedFunds, count: "unitPricesHeld" },
       { to: "/dealing-instructions", label: "Unit dealing", icon: CoinsIcon, visible: canReadDealingInstructions },
-      { to: "/fund-tax", label: "Fund tax", icon: CalculatorIcon, visible: canReadManagedFunds, fundSubject: "tax" },
+      { to: "/fund-tax", label: "Fund tax", icon: CalculatorIcon, visible: canReadManagedFunds, count: "fundTaxQuarters", fundSubject: "tax" },
     ],
   },
   {
