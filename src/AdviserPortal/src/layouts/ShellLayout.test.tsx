@@ -18,8 +18,8 @@ import {
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
-import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
-import { fundsWithHeldPrices, fundsWithOpenErrors } from "@/test/managedFunds";
+import { type Handler, adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { fundsWithHeldPrices, fundsWithOpenErrors, fundsWithOpenQuarters } from "@/test/managedFunds";
 
 const tenant: Tenant = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -598,6 +598,31 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     expect(requestsTo(requests, "GET", "/advice-review-reasons")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
     expect(requests).toHaveLength(9);
+  });
+
+  // adviser-portal-fund-tax FT24.
+  const withOpenQuarters: Handler = (request) =>
+    new URL(request.url).pathname === "/api/managed-funds"
+      ? json(fundsWithOpenQuarters(2, 0, 3))
+      : serve({ transfers: 0, movements: 0, adjustments: 0 })(request);
+
+  it("shows a TenantAdmin the open fund tax quarters of the funds on Fund tax, and in the sum of its folded group, from the one call of the funds (fund tax FT24)", async () => {
+    const { requests } = renderFees(feeUser(), shell, "/reports", withOpenQuarters);
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Fund tax/ }))).toBe("5"));
+    expect(countIn(screen.getByRole("link", { name: /^Funds/ }))).toBe("1");
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
+    expect(requests).toHaveLength(9);
+    fireEvent.click(groupLabel("Managed funds")!);
+    expect(countIn(groupLabel(/^Managed funds/))).toBe("6");
+  });
+
+  it("shows a ComplianceOfficer no count on Fund tax (fund tax FT24)", async () => {
+    const { requests } = renderFees(feeUser({ role: "complianceOfficer", compliancePermissions: true }), shell, "/reports", withOpenQuarters);
+
+    await waitFor(() => expect(requestsTo(requests, "GET", "/screening-hits")).toHaveLength(1));
+    expect(countIn(screen.getByRole("link", { name: /^Fund tax/ }))).toBeNull();
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(0);
   });
 
   it("shows a TenantAdmin the Open funds with a held price on Funds, and on its folded group (managed funds FU2)", async () => {
