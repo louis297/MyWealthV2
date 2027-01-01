@@ -194,7 +194,7 @@ export const tableIn = (of: HTMLElement) => tableRows(within(of).getByRole("tabl
 
 /** The report Fund Update as a firm that has it reads it. */
 export const fundUpdateReport = {
-  id: "88c655a2-9dd1-4655-9a86-0b0bd8e8470c", code: "fund-update", name: "Fund Update", function: "ManagedFunds", scope: "Tenant", allowedTriggers: ["Manual"],
+  id: "88c655a2-9dd1-4655-9a86-0b0bd8e8470c", code: "fund-update", name: "Fund Update", function: "The figures of a managed fund at a quarter end.", scope: "Tenant", allowedTriggers: ["manual"],
 };
 
 /** A document of the quarter end: an execution of the report. */
