@@ -12,6 +12,8 @@ export type ReportCatalogItem = {
 export type ReportExecution = {
   id: string;
   reportId: string;
+  /** names-not-ids S3. */
+  reportName: string;
   status: string;
   created: string;
   parameters?: Record<string, unknown>;
