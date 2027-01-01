@@ -232,6 +232,78 @@ export type FundTaxYearSummary = {
   holdersWithoutIrdNumber: number;
 };
 
+/** fund-tax-statements R11: what was taxed below the highest rate of a year. */
+export type TaxAtLowerRates = { attributedIncome: number; netTax: number; creditsAttributed: number };
+
+/** fund-tax-statements R30, R47: a tax year of the fund, under the names of Inland Revenue's annual reconciliation. */
+export type FundTaxYear = FundTaxYearSummary & {
+  managedFundId: string;
+  /** In full, or null while none is stored. */
+  fundIrdNumber: string | null;
+  /** 31 March, or the last day that the fund has in the year. */
+  periodEnd: string;
+  currency: string;
+  /** 15 May and 31 May after the tax year. */
+  informationDueOn: string;
+  statementsDueOn: string;
+  quarters: { id: string; quarter: number; from: string; to: string; status: string }[];
+  totalTaxCreditsUsed: number;
+  lowerRates: TaxAtLowerRates;
+  zeroRatedIncome: number;
+  zeroRatedForeignTaxCredits: number;
+  zeroRatedImputationCredits: number;
+  exitedInvestorsTaxPayment: number;
+};
+
+/** fund-tax-statements R10, R11, R49: the tax of one Account in one fund for a tax year. */
+export type UnitHolderTaxSummary = {
+  managedFundId: string;
+  managedFundName: string;
+  symbol: string;
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  taxYear: number;
+  certificateReference: string;
+  through: string;
+  final: boolean;
+  /** Below 0 for a loss. */
+  attributedIncome: number;
+  grossTax: number;
+  foreignTaxCreditsUsed: number;
+  imputationCreditsUsed: number;
+  creditsUsed: number;
+  /** Above 0: paid for the unit holder. Below 0: credited to them. */
+  netTax: number;
+  foreignTaxCreditsNotUsed: number;
+  zeroRatedIncome: number;
+  zeroRatedForeignTaxCredits: number;
+  zeroRatedImputationCredits: number;
+  exitPayment: number;
+  unitsCancelled: number;
+  unitsIssued: number;
+  rateAtYearEnd: number;
+  rateChanged: boolean;
+  byRate: { ratePercent: number; attributedIncome: number; grossTax: number; creditsUsed: number; netTax: number }[];
+  /** Null for one who was taxed at one rate, or not at all. */
+  lowerRates: TaxAtLowerRates | null;
+};
+
+/** fund-tax-statements R12: a unit holder as a certificate names them, read now, with the IRD number masked. */
+export type CertificateHolder = {
+  name: string;
+  irdNumber: string | null;
+  dateOfBirth: string | null;
+  address: string[];
+  country: string | null;
+  email: string;
+  /** What a certificate would lack: `IrdNumber`, `Address`, `DateOfBirth`. */
+  missing: string[];
+};
+
+export type FundTaxYearUnitHolder = UnitHolderTaxSummary & { holder: CertificateHolder };
+
 /** fund-tax-statements R39: the record that a file was made. It does not say what was done with the file. */
 export type InlandRevenueFile = {
   id: string;
@@ -320,6 +392,17 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${base(fundId)}/tax-years${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundTaxYear: builder.query<FundTaxYear, { fundId: string; taxYear: string }>({
+      query: ({ fundId, taxYear }) => `${base(fundId)}/tax-years/${encodeURIComponent(taxYear)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundTaxYearUnitHolders: builder.query<
+      PagedList<FundTaxYearUnitHolder>,
+      { fundId: string; taxYear: number; accountId?: string; missing?: string; page: number; pageSize: number }
+    >({
+      query: ({ fundId, taxYear, ...args }) => `${base(fundId)}/tax-years/${taxYear}/unit-holders${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
     // A tag of its own: a file that is made changes this list and nothing else of the fund.
     getInlandRevenueFiles: builder.query<
       PagedList<InlandRevenueFile>,
@@ -366,6 +449,8 @@ export const {
   useGetUnitHolderTaxQuery,
   useGetAccountFundTaxLinesQuery,
   useGetFundTaxYearsQuery,
+  useGetFundTaxYearQuery,
+  useGetFundTaxYearUnitHoldersQuery,
   useGetInlandRevenueFilesQuery,
   useReleaseFundTaxQuarterMutation,
   useRecordFundTaxPaymentMutation,

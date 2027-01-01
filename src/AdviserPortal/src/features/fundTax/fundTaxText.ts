@@ -139,3 +139,9 @@ export const fileKindWords: Record<string, string> = {
   AnnualReconciliation: "Annual reconciliation file (layout IR853)",
   InvestorCertificates: "Certificates file (layout IR854)",
 };
+
+/** What a certificate of a unit holder would lack, in the order of the server. */
+export const missingWords: Record<string, string> = { IrdNumber: "IRD number", Address: "Address", DateOfBirth: "Date of birth" };
+
+export const notSet = "Not set";
+export const rateChangedSentence = "The rate changed in the year.";
