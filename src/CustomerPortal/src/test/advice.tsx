@@ -341,7 +341,7 @@ function answer(path: string, world: AdviceWorld): unknown {
 
 /** The app at a path, with the answers of a world, those of `files` by their path before them, every request it sent, as
  * "GET /path", and its store. */
-export function renderAdvice(path: string, world = adviceWorld(), files: Record<string, () => Response> = {}) {
+export function renderAdvice(path: string, world = adviceWorld(), files: Record<string, (request: Request) => Response> = {}) {
   const requests: string[] = [];
   vi.stubGlobal("location", { origin: "http://localhost:3000", pathname: path, search: "", href: `http://localhost:3000${path}`, assign: vi.fn() });
   vi.stubGlobal(
@@ -351,7 +351,7 @@ export function renderAdvice(path: string, world = adviceWorld(), files: Record<
       const called = new URL(request.url).pathname.replace(/^\/api/, "");
       requests.push(`${request.method} ${called}`);
       if (files[called]) {
-        return files[called]();
+        return files[called](request);
       }
       const body = answer(called, world);
       return body === null ? new Response("", { status: 404 }) : json(body);

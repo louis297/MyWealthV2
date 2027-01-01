@@ -340,7 +340,7 @@ function list<T>(answer: Answer<T>) {
   return () => (typeof answer === "function" ? answer() : Response.json({ items: answer, page: 1, pageSize: 100, totalCount: answer.length }));
 }
 
-const pdf = () => new Response("%PDF", { headers: { "Content-Type": "application/pdf" } });
+export const pdf = () => new Response("%PDF", { headers: { "Content-Type": "application/pdf" } });
 
 /** Lets a page save a file in jsdom: gives the names of the files it saved, in order. */
 export function savedFiles() {
