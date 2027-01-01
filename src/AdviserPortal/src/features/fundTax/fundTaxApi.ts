@@ -187,6 +187,24 @@ export type FundTaxLine = {
   appliedAt: string | null;
 };
 
+/** fund-tax R38: an Account that holds units, with what decides the rate of a quarter that ended today. */
+export type UnitHolderTax = {
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  /** Null for a Customer with no due diligence record. */
+  kindOfHolder: string | null;
+  units: number;
+  taxResidency: string;
+  irdNumberHeld: boolean;
+  becameUnitHolderOn: string;
+  irdNumberDueBy: string;
+  irdNumberOverdue: boolean;
+  investorRate: { ratePercent: number; notifiedOn: string } | null;
+  fundTaxRate: { ratePercent: number; basis: string };
+};
+
 /** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
 type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
@@ -244,6 +262,14 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, quarterId, ...args }) => `${base(fundId)}/tax-quarters/${quarterId}/lines${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getUnitHolderTax: builder.query<
+      PagedList<UnitHolderTax>,
+      { fundId: string; basis?: string; irdNumberOverdue?: boolean; page: number; pageSize: number }
+    >({
+      query: ({ fundId, ...args }) => `${base(fundId)}/unit-holder-tax-details${query(args)}`,
+      // A notice, and a change of the tax details of a Customer, move the rate of a quarter.
+      providesTags: ["ManagedFund", "TaxProfile"],
+    }),
     // fund-tax R18. The quarter, and the count of the open ones on the fund, are read again.
     releaseFundTaxQuarter: builder.mutation<void, { fundId: string; quarterId: string; body: { reason: string; rowVersion: string } }>({
       query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/release`, method: "POST", body }),
@@ -279,6 +305,7 @@ export const {
   useGetFundTaxQuartersQuery,
   useGetFundTaxQuarterQuery,
   useGetFundTaxLinesQuery,
+  useGetUnitHolderTaxQuery,
   useReleaseFundTaxQuarterMutation,
   useRecordFundTaxPaymentMutation,
   useStateFundTaxSettingsMutation,
