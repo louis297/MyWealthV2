@@ -2,7 +2,7 @@ import { fundTaxListRoute } from "@/features/fundTax/fundTaxRoutes";
 import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { feeUser, renderFees, stubBrowser } from "@/test/fees";
-import { F, forbidden, fund, fundAccountId, fundReads, otherFundAccountId, page } from "@/test/managedFunds";
+import { F, forbidden, fund, fundAccountId, fundId, fundName, fundReads, otherFundAccountId, page } from "@/test/managedFunds";
 
 // adviser-portal-fund-income "Tests": the reads of the tax of a fund, on the days of the worked example (fund-income §1.1).
 
@@ -298,4 +298,9 @@ export const investorProfile = (overrides: Record<string, unknown> = {}) => ({
 /** fund-tax R37: an investor rate notice of C. */
 export const rateNotice = (overrides: Record<string, unknown> = {}) => ({
   id: "n-1", ratePercent: 10.5, notifiedOn: "2027-12-30", recordedBy: { id: "u-3", name: "Sam Reed" }, recordedAt: "2027-12-30T02:15:00Z", ...overrides,
+});
+
+/** fund-tax R41: a tax line as the Account reads it, with its fund and its quarter. */
+export const accountTaxLine = (overrides: Record<string, unknown> = {}) => ({
+  ...taxLine(), managedFundId: fundId, managedFundName: fundName, symbol: "EXBF", taxYear: 2028, quarter: 3, from: "2027-12-29", to: "2027-12-31", ...overrides,
 });
