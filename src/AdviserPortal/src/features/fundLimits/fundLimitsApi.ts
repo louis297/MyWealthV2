@@ -90,6 +90,28 @@ export type LimitCheckSummary = {
   unknownPercent: number | null;
 };
 
+/** fund-limits R10, R11: one limit of a check. `reason` says why a line is not checked. */
+export type LimitCheckLine = LimitRange & {
+  kind: string;
+  group: string;
+  category: string | null;
+  measured: number | null;
+  status: string;
+  reason: string | null;
+  breachId: string | null;
+};
+
+/** fund-limits R31, §8.1: the check of one day. `effectiveFrom` of the target mix is null for the first one of a fund. */
+export type LimitCheck = Omit<LimitCheckSummary, "lineCount" | "outsideCount" | "notCheckedCount"> & {
+  managedFundId: string;
+  investorsAtFivePercent: number;
+  mixTotal: number | null;
+  targetMix: { id: string; effectiveFrom: string | null } | null;
+  lines: LimitCheckLine[];
+  /** Worked out on the read, with each name as it is now. `kind` is null for a Customer with no due diligence record. */
+  largeInvestors: { customerId: string; customerName: string; kind: string | null; units: number; percent: number }[];
+};
+
 /** The filters of the list of breaches. An empty one is not sent. */
 type BreachFilters = { status?: string; group?: string; source?: string; assessed?: string; from?: string; to?: string };
 
@@ -103,6 +125,10 @@ export const fundLimitsApi = api.injectEndpoints({
       { fundId: string; from?: string; to?: string; outsideOnly?: boolean; page: number; pageSize: number }
     >({
       query: ({ fundId, ...args }) => `${base(fundId)}/limit-checks${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getLimitCheck: builder.query<LimitCheck, { fundId: string; date: string }>({
+      query: ({ fundId, date }) => `${base(fundId)}/limit-checks/${date}`,
       providesTags: ["ManagedFund"],
     }),
     getLimitBreaches: builder.query<PagedList<LimitBreachSummary>, { fundId: string; page: number; pageSize: number } & BreachFilters>({
@@ -136,6 +162,7 @@ export const fundLimitsApi = api.injectEndpoints({
 
 export const {
   useGetLimitChecksQuery,
+  useGetLimitCheckQuery,
   useGetLimitBreachesQuery,
   useGetLimitBreachQuery,
   useRecordLimitBreachMutation,

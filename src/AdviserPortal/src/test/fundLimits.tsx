@@ -89,3 +89,37 @@ export const checkRow = (overrides: Record<string, unknown> = {}) => ({
   date: "2028-05-08", complete: true, lineCount: 8, outsideCount: 3, notCheckedCount: 0, unitsOnIssue: 812400, investorCount: 9,
   largestInvestorPercent: 49.2206 as number | null, unknownPercent: 0 as number | null, ...overrides,
 });
+
+/** fund-limits R10, R11: a line of a check. */
+export const checkLine = (overrides: Record<string, unknown> = {}) => ({
+  kind: "MixRange", group: "InvestmentPolicy", category: "CashAndCashEquivalents" as string | null, measured: 12.22 as number | null, min: 5 as number | null,
+  max: 20 as number | null, status: "Inside", reason: null as string | null, breachId: null as string | null, ...overrides,
+});
+
+/** fund-limits §1.1, §8.1: the eight lines of 2028-05-08. */
+export const checkLines = () => [
+  checkLine(),
+  checkLine({ category: "InternationalFixedInterest", measured: 3.06, min: 0, max: 10 }),
+  checkLine({ category: "AustralasianEquities", measured: 50.19, min: 35, max: 50, status: "Outside", breachId: breachRow().id }),
+  checkLine({ category: "InternationalEquities", measured: 24.85, min: 20, max: 40 }),
+  checkLine({ category: "ListedProperty", measured: 9.68, min: 5, max: 15 }),
+  checkLine({ category: "Other", measured: 0, min: 0, max: 2 }),
+  checkLine({
+    kind: "MinimumInvestors", group: "PieRequirement", category: null, measured: 9, min: 20, max: null, status: "Outside", breachId: fewInvestors().id,
+  }),
+  checkLine({
+    kind: "MaximumInvestorInterest", group: "PieRequirement", category: null, measured: 49.2206, min: null, max: 20, status: "Outside",
+    breachId: largeInvestor().id,
+  }),
+];
+
+/** fund-limits §8.1: the check of 2028-05-08 read by itself. */
+export const limitCheck = (overrides: Record<string, unknown> = {}) => ({
+  managedFundId: limitedFund().id, date: "2028-05-08", complete: true, unitsOnIssue: 812400, investorCount: 9, largestInvestorPercent: 49.2206,
+  investorsAtFivePercent: 2, mixTotal: 872640, unknownPercent: 0, targetMix: { id: "m-1", effectiveFrom: "2028-04-17" }, lines: checkLines() as unknown[],
+  largeInvestors: [
+    { customerId: "c-1", customerName: "Aroha Example", kind: "Individual", units: 399868.21, percent: 49.2206 },
+    { customerId: "c-2", customerName: "Example Family Trust", kind: null, units: 200000, percent: 24.6184 },
+  ] as unknown[],
+  ...overrides,
+});
