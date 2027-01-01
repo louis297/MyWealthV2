@@ -47,8 +47,9 @@ describe("The tab Unit holders of the tax of a fund (adviser-portal-fund-tax FT2
         "Tax details"],
     ]);
     expect(numericColumns(holders)).toEqual(numericOnly(["Units"]));
-    expect(within(holders).getByText("Not held. Six weeks ended on 2028-02-08.")).toHaveClass(waits);
-    expect(within(holders).getByText("Not held. Six weeks end on 2028-02-08.")).not.toHaveClass(waits);
+    const sixWeeks = (words: string) => within(holders).getByText((_text, element) => element?.tagName === "SPAN" && element.textContent === words);
+    expect(sixWeeks("Not held. Six weeks ended on 2028-02-08.")).toHaveClass(waits);
+    expect(sixWeeks("Not held. Six weeks end on 2028-02-08.")).not.toHaveClass(waits);
     expect(within(holders).getByRole("link", { name: "Customer E" })).toHaveAttribute("href", `/customers/${holderE.customerId}`);
     expect(within(holders).getByRole("link", { name: "E NZD" })).toHaveAttribute("href", `/accounts/${holderE.accountId}`);
     expect(queriesTo(requests, holdersCall)).toEqual([first]);

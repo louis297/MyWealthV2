@@ -22,9 +22,12 @@ const words = {
 export function ExitNotice({ document }: { document: TradeDocument | null }) {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   return document ? (
-    <TradeDocumentItem
-      name="Exit notice" document={document} tenantAdmin={role === roles.tenantAdmin} mayDownload={!isComplianceOfficer(role)} words={words}
-    />
+    // On a line of its own under the outcome, also when it is words only.
+    <div>
+      <TradeDocumentItem
+        name="Exit notice" document={document} tenantAdmin={role === roles.tenantAdmin} mayDownload={!isComplianceOfficer(role)} words={words}
+      />
+    </div>
   ) : null;
 }
 

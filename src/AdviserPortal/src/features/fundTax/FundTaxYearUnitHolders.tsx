@@ -26,7 +26,7 @@ function HolderRow({ item, onOpen }: { item: FundTaxYearUnitHolder; onOpen: () =
       <TableCell className="whitespace-normal">
         <Link to={`/accounts/${item.accountId}`} className={recordLinkClass}>{item.accountName}</Link>
       </TableCell>
-      <TableCell className="min-w-28 whitespace-normal">
+      <TableCell className="whitespace-normal">
         <button type="button" className={`${recordLinkClass} text-left`} onClick={onOpen}>{holder.name}</button>
       </TableCell>
       <TableCell>{holder.irdNumber ?? "None stored"}</TableCell>
@@ -58,7 +58,7 @@ function HoldersTable({ holders }: { holders: FundTaxYearUnitHolder[] }) {
       <Card className="gap-0 py-0">
         <CardContent className="px-0">
           {/* Eleven columns: closer cells keep the last one in view on a laptop. */}
-          <Table aria-label="Unit holders" className="[&_td]:px-2 [&_th]:px-2">
+          <Table aria-label="Unit holders" className="[&_td]:px-1.5 [&_th]:px-1.5">
             <TableHeader>
               <TableRow>
                 <TableHead>Customer</TableHead>

@@ -20,7 +20,7 @@ export function useReportableTaxYear() {
  */
 export function TaxYearOfFunds({ id, years, taxYear, setTaxYear }: { id: string } & ReturnType<typeof useReportableTaxYear>) {
   return (
-    <SelectField id={id} width="short" label="Tax year" value={taxYear} onChange={(event) => setTaxYear(event.target.value)} required>
+    <SelectField id={id} width="long" label="Tax year" value={taxYear} onChange={(event) => setTaxYear(event.target.value)} required>
       {years.map((year) => <SelectItem key={year} value={String(year)}>{taxYearLabel(year)}</SelectItem>)}
     </SelectField>
   );

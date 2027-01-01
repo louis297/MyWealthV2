@@ -15,15 +15,20 @@ import { formatUnits } from "@/features/managedFunds/units";
 import { useListParams } from "@/features/managedFunds/useListParams";
 import { Pager } from "@/shared/components/Pager";
 
+/** A day that no narrow cell breaks at its hyphens. */
+function Day({ children }: { children: string }) {
+  return <span className="whitespace-nowrap">{children}</span>;
+}
+
 /** Whether the IRD number is held, and when the six weeks of a unit holder in New Zealand end. */
 function IrdNumber({ holder }: { holder: UnitHolderTax }) {
   if (holder.irdNumberHeld) {
     return "Held";
   }
   if (holder.irdNumberOverdue) {
-    return <span className={waitsClass}>{`Not held. Six weeks ended on ${holder.irdNumberDueBy}.`}</span>;
+    return <span className={waitsClass}>Not held. Six weeks ended on <Day>{`${holder.irdNumberDueBy}.`}</Day></span>;
   }
-  return holder.taxResidency === "NewZealand" ? `Not held. Six weeks end on ${holder.irdNumberDueBy}.` : "Not held";
+  return holder.taxResidency === "NewZealand" ? <span>Not held. Six weeks end on <Day>{`${holder.irdNumberDueBy}.`}</Day></span> : "Not held";
 }
 
 function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
@@ -33,7 +38,7 @@ function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
     <Card className="gap-0 py-0">
       <CardContent className="px-0">
         {/* Twelve columns: closer cells keep the last one in view on a laptop. */}
-        <Table aria-label="Unit holders" className="[&_td]:px-2 [&_th]:px-2">
+        <Table aria-label="Unit holders" className="[&_td]:px-1.5 [&_th]:px-1.5">
           <TableHeader>
             <TableRow>
               <TableHead>Customer</TableHead>
@@ -41,7 +46,7 @@ function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
               <TableHead className="whitespace-normal">Kind of holder</TableHead>
               <TableHead numeric>Units</TableHead>
               <TableHead className="whitespace-normal">Tax residency</TableHead>
-              <TableHead>IRD number</TableHead>
+              <TableHead className="whitespace-normal">IRD number</TableHead>
               <TableHead className="whitespace-normal">IRD number stored</TableHead>
               <TableHead className="whitespace-normal">Unit holder since</TableHead>
               <TableHead className="whitespace-normal">Rate notified</TableHead>
@@ -62,15 +67,15 @@ function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
                 <TableCell className="whitespace-normal">{holder.kindOfHolder ?? "No due diligence record"}</TableCell>
                 <TableCell numeric>{formatUnits(holder.units)}</TableCell>
                 <TableCell className="whitespace-normal">{residencyLabel(holder.taxResidency)}</TableCell>
-                <TableCell className="min-w-40 whitespace-normal"><IrdNumber holder={holder} /></TableCell>
+                <TableCell className="min-w-24 whitespace-normal"><IrdNumber holder={holder} /></TableCell>
                 <TableCell className="whitespace-normal">{holder.irdNumberStored ? "Stored" : "Not stored"}</TableCell>
                 <TableCell>{holder.becameUnitHolderOn}</TableCell>
-                <TableCell className="min-w-28 whitespace-normal">{holder.investorRate ? `${holder.investorRate.ratePercent} % on ${holder.investorRate.notifiedOn}` : "None"}</TableCell>
+                <TableCell className="whitespace-normal">{holder.investorRate ? <>{`${holder.investorRate.ratePercent} % on `}<Day>{holder.investorRate.notifiedOn}</Day></> : "None"}</TableCell>
                 <TableCell className="whitespace-normal">
                   {holder.rateNotifiedInTaxYear ? "Yes" : "No"}
-                  <span className="block text-xs text-muted-foreground">{holder.rateLastNotifiedOn === null ? "Never" : `last on ${holder.rateLastNotifiedOn}`}</span>
+                  <span className="block text-xs text-muted-foreground">{holder.rateLastNotifiedOn === null ? "Never" : <>last on <Day>{holder.rateLastNotifiedOn}</Day></>}</span>
                 </TableCell>
-                <TableCell className="min-w-32 whitespace-normal">
+                <TableCell className="min-w-20 whitespace-normal">
                   {`${holder.fundTaxRate.ratePercent} %`}
                   <span className="block text-xs text-muted-foreground">{basisWords[holder.fundTaxRate.basis] ?? holder.fundTaxRate.basis}</span>
                 </TableCell>

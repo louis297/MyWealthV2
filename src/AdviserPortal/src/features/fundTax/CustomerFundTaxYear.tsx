@@ -96,7 +96,7 @@ export function CustomerFundTaxYear({ customerId }: { customerId: string }) {
     <Section title={title}>
       <FilterBar>
         <SelectField
-          id="fund-tax-year" label="Tax year" value={taxYear}
+          id="fund-tax-year" width="long" label="Tax year" value={taxYear}
           onChange={(event) => {
             setTaxYear(event.target.value);
             // What is shown is of the year that was asked for, so it goes when another is chosen.
