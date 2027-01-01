@@ -1,5 +1,7 @@
 import type { RouteObject } from "react-router";
 import { FundUpdatesLandingPage } from "@/features/fundUpdates/FundUpdatesLandingPage";
+import { FundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
+import { QuarterEndsTab } from "@/features/fundUpdates/QuarterEndsTab";
 import { ReleasedFundUpdatesPage } from "@/features/fundUpdates/ReleasedFundUpdatesPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
@@ -11,5 +13,25 @@ export const fundUpdatesRoute: RouteObject = {
   children: [
     { index: true, element: <FundUpdatesLandingPage /> },
     { path: ":managedFundId", element: <ReleasedFundUpdatesPage /> },
+  ],
+};
+
+/**
+ * The fund updates of one fund, beside the page of the fund under `/managed-funds` and behind its gate, so that they are not drawn under
+ * the header and the tabs of that page (UP8). A path that is none of the tabs is read as a quarter end.
+ */
+export const updatesOfFundRoute: RouteObject = {
+  path: ":id/fund-updates",
+  element: <FundUpdatesPage />,
+  children: [
+    { index: true, element: <QuarterEndsTab /> },
+    { path: ":quarterEnd" },
+    { path: "returns" },
+    { path: "texts" },
+    { path: "target-mix" },
+    {
+      element: <RoleGate allow={[roles.tenantAdmin]} />,
+      children: [{ path: "texts/edit" }, { path: "target-mix/new" }, { path: "target-mix/:mixId/edit" }],
+    },
   ],
 };

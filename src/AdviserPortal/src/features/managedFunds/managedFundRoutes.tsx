@@ -6,6 +6,7 @@ import { FundExpenseFormPage } from "@/features/fundCharges/FundExpenseFormPage"
 import { FundExpensePage } from "@/features/fundCharges/FundExpensePage";
 import { ManagementFeeRateFormPage } from "@/features/fundCharges/ManagementFeeRateFormPage";
 import { taxOfFundRoute } from "@/features/fundTax/fundTaxRoutes";
+import { updatesOfFundRoute } from "@/features/fundUpdates/fundUpdateRoutes";
 import { DealingSettlementPage } from "@/features/managedFunds/DealingSettlementPage";
 import { FundDealingTab } from "@/features/managedFunds/FundDealingTab";
 import { FundOverviewTab } from "@/features/managedFunds/FundOverviewTab";
@@ -38,8 +39,9 @@ export const managedFundRoutes: RouteObject = {
   children: [
     { index: true, element: <ManagedFundsPage /> },
     { element: <RoleGate allow={[roles.tenantAdmin]} />, children: [{ path: "new", element: <NewManagedFundPage /> }] },
-    // adviser-portal-page-structure PS38: a page of its own, not under the header and the tabs of the page of the fund.
+    // adviser-portal-page-structure PS38, PS39: pages of their own, not under the header and the tabs of the page of the fund.
     taxOfFundRoute,
+    updatesOfFundRoute,
     {
       path: ":id",
       element: <ManagedFundPage />,

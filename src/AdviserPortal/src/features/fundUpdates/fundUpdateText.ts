@@ -4,3 +4,12 @@
 export const fundAndSymbol = ({ name, symbol }: { name: string; symbol: string }) => `${name} (${symbol})`;
 
 export const noneReleased = "None released";
+
+export const readyWords = (ready: boolean) => (ready ? "Ready" : "Not ready");
+
+/** What a quarter end that is not ready waits for. */
+export const notReadyWords: Record<string, string> = {
+  NoPrice: "The fund has no unit price on or before this day.",
+  NotDealt: "The dealing of the fund is not done through this day yet.",
+  NotAttributed: "The income of the fund is not attributed through this day yet.",
+};
