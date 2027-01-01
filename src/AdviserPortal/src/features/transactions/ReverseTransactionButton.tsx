@@ -49,6 +49,7 @@ export function transactionTypeLabel(item: {
   corporateAction?: { kind: string; ratioNew: number; ratioHeld: number } | null;
   dividend?: { instrument: { symbol: string } } | null;
   advisoryFee?: { chargeId: string } | null;
+  fundTax?: { outcome: string } | null;
 }) {
   // adviser-portal-advisory-fees FA26: an advisory fee collection; another standalone fee keeps its type.
   if (item.advisoryFee) {

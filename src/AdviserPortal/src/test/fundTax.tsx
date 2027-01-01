@@ -2,7 +2,8 @@ import { fundTaxListRoute } from "@/features/fundTax/fundTaxRoutes";
 import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { feeUser, renderFees, stubBrowser } from "@/test/fees";
-import { F, forbidden, fund, fundAccountId, fundId, fundName, fundReads, otherFundAccountId, page } from "@/test/managedFunds";
+import { F, forbidden, fund, fundAccountId, fundId, fundName, fundReads, ofFund, otherFundAccountId, page } from "@/test/managedFunds";
+import { unitIssue } from "@/test/unitDealing";
 
 // adviser-portal-fund-income "Tests": the reads of the tax of a fund, on the days of the worked example (fund-income §1.1).
 
@@ -304,3 +305,36 @@ export const rateNotice = (overrides: Record<string, unknown> = {}) => ({
 export const accountTaxLine = (overrides: Record<string, unknown> = {}) => ({
   ...taxLine(), managedFundId: fundId, managedFundName: fundName, symbol: "EXBF", taxYear: 2028, quarter: 3, from: "2027-12-29", to: "2027-12-31", ...overrides,
 });
+
+/** fund-tax R42: the units that were cancelled for the tax of a quarter, as a Transaction of the account of the unit holder. */
+export const taxCancellation = (overrides: Record<string, unknown> = {}) => {
+  const issue = unitIssue();
+  const [{ amount: _amount, currency: _currency, fee: _fee, role: _role, ...holder }] = issue.cash;
+  return {
+    ...issue, type: "UnitCancellation", source: { kind: "FundTax", id: "l-1" }, cash: [],
+    security: [{ ...holder, instrumentId: "ins-1", symbol: "EXBF", instrumentName: fundName, quantity: -125.5, cost: -130.2, costCurrency: "NZD" }],
+    unitDealing: { ...issue.unitDealing, dealingInstructionId: null, units: 125.5, documents: { confirmation: null } },
+    fundTax: {
+      managedFundId: fundId, managedFundName: fundName, fundTaxQuarterId: quarterId, fundTaxLineId: "l-1", taxYear: 2028, from: "2027-12-29", to: "2027-12-31",
+      outcome: "UnitsCancelled",
+    },
+    ...overrides,
+  };
+};
+
+/** The same of a credit: units that were issued. */
+export const taxIssue = (overrides: Record<string, unknown> = {}) => {
+  const cancellation = taxCancellation();
+  return { ...cancellation, type: "UnitIssue", fundTax: { ...cancellation.fundTax, outcome: "UnitsIssued" }, ...overrides };
+};
+
+/** fund-tax R29, R42: the payment of a quarter on the account of the fund, booked on the value date of the bank. */
+export const taxPaymentTransaction = (overrides: Record<string, unknown> = {}) => {
+  const [leg] = unitIssue().cash;
+  return unitIssue({
+    type: "TransferOut", source: { kind: "FundTaxPayment", id: quarterId }, unitDealing: null,
+    cash: [{ ...leg, accountId: fundAccountId, customerId: null, customerName: null, ...ofFund, amount: -120.53 }],
+    payment: { valueDate: "2028-01-20", reference: "IRD 2028Q3", payeeName: "Inland Revenue", payeeAccount: "****0001" },
+    fundTaxPayment: { managedFundId: fundId, fundTaxQuarterId: quarterId }, ...overrides,
+  });
+};

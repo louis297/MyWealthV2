@@ -16,11 +16,12 @@ import {
   sellFillOnOutsideDate,
   transferInOnOutsideDate,
 } from "@/test/outsideDate";
+import { quarterId, T, taxCancellation, taxIssue, taxPaymentTransaction } from "@/test/fundTax";
 import { F, fundAccountId, fundId, fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { appRoutes } from "@/app/router";
 import { compensationIssue, errorId, errorPath, unitCompensation } from "@/test/pricingErrors";
-import { instructionId, unitIssue } from "@/test/unitDealing";
+import { accountId as holderId, instructionId, unitIssue } from "@/test/unitDealing";
 import * as officerWorld from "@/test/complianceOfficer";
 import { renderPortal } from "@/test/dueDiligence";
 
@@ -1262,5 +1263,90 @@ describe("TransactionDetailPage of a pricing error (adviser-portal-fund-pricing-
     expect(within(root).getByRole("link", { name: "Pricing error" })).toHaveAttribute("href", errorPath);
     expect(screen.getByText("Source: Firm's payment for a pricing error")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TransactionDetailPage of the tax of a fund (adviser-portal-fund-tax FT33, FT34)", () => {
+  const path = `/transactions/${unitIssue().id}`;
+  const show = (item: Record<string, unknown>, me: CurrentUser = feeUser()) => {
+    stubBrowser(path);
+    renderFees(me, [{ path: "/transactions/:id", element: <TransactionDetailPage /> }], path, (request) =>
+      new URL(request.url).pathname === `/api${path}` ? json(item) : undefined);
+  };
+  const section = async (name: string) => (await screen.findByRole("heading", { level: 2, name })).closest("section")!;
+  const hrefs = () => screen.queryAllByRole("link").map((link) => link.getAttribute("href")!);
+  const grid = (root: Element) =>
+    Object.fromEntries([...root.querySelectorAll("dt")].map((label) => [label.textContent, label.nextElementSibling?.textContent]));
+  const quarterPage = `${T}/quarters/${quarterId}`;
+  const officer = feeUser({ role: "complianceOfficer", name: "Morgan Reid" });
+
+  it.each([
+    ["cancelled for it", taxCancellation(), "Units cancelled for tax", "Units cancelled for the tax"],
+    ["issued for a credit", taxIssue(), "Units issued for a tax credit", "Units issued for a tax credit"],
+  ])("shows the units that were %s, with the quarter, the outcome and no Reverse", async (_case, item, type, outcome) => {
+    show(item);
+
+    const root = await section("Fund tax");
+    expect(document.querySelector('[data-slot="badge"]')).toHaveTextContent(type);
+    expect(screen.getByText("Source: Tax of a managed fund")).toBeInTheDocument();
+    expect(grid(root)).toEqual({ Fund: fundName, Quarter: "2027-12-29 to 2027-12-31, tax year 2028", Outcome: outcome });
+    expect(within(root).getByRole("link", { name: fundName })).toHaveAttribute("href", F);
+    expect(within(root).getByRole("link", { name: "Tax of this account" })).toHaveAttribute("href", `/accounts/${holderId}/fund-tax`);
+    expect(within(root).getByRole("link", { name: "Tax quarter" })).toHaveAttribute("href", `${quarterPage}?accountId=${holderId}`);
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("shows the deal with the sentence of the tax, no instruction and no unit confirmation", async () => {
+    show(taxCancellation());
+
+    const root = await section("Unit dealing");
+    expect(grid(root)).toEqual({ Fund: fundName, "Pricing day": "2026-12-24", "Price per unit": "1.0432 NZD", Units: "125.5000" });
+    expect(within(root).getByText("Booked when the tax was applied, not on its pricing day.")).toBeInTheDocument();
+    expect(within(root).queryByText(/instruction was dealt|pricing error/)).not.toBeInTheDocument();
+    expect(within(root).queryByText(/unit confirmation/i)).not.toBeInTheDocument();
+    expect(within(root).queryByRole("link", { name: "Instruction" })).not.toBeInTheDocument();
+    expect(hrefs().filter((href) => href.includes("dealing-instructions"))).toEqual([]);
+  });
+
+  it("gives a ComplianceOfficer the link to the quarter", async () => {
+    show(taxCancellation(), officer);
+    expect(within(await section("Fund tax")).getByRole("link", { name: "Tax quarter" })).toBeInTheDocument();
+  });
+
+  it("gives an Adviser the fund as text and the tax of the account, and no link to a fund", async () => {
+    show(taxCancellation(), adviser());
+
+    const root = await section("Fund tax");
+    expect(root).toHaveTextContent(fundName);
+    expect(within(root).getByRole("link", { name: "Tax of this account" })).toBeInTheDocument();
+    expect(within(root).queryByText("Tax quarter")).not.toBeInTheDocument();
+    expect(hrefs().filter((href) => href.startsWith("/managed-funds"))).toEqual([]);
+  });
+
+  const paid = "The tax of a quarter that the fund paid to Inland Revenue, recorded from a line of the fund's bank account.";
+  const refunded = "A refund of the tax of a quarter from Inland Revenue, recorded from a line of the fund's bank account.";
+  const bank = { valueDate: "2028-01-20", reference: "IRD 2028Q3", payerName: "Inland Revenue", payerAccount: "****0001" };
+
+  it.each([
+    ["a payment", taxPaymentTransaction(), "Payment", paid, refunded],
+    ["a refund", taxPaymentTransaction({ type: "TransferIn", payment: null, bankReceipt: bank }), "Bank receipt", refunded, paid],
+  ])("shows %s with its sentence, the details of the bank, the quarter and no Reverse", async (_case, item, ofBank, sentence, other) => {
+    show(item);
+
+    const root = await section("Fund tax payment");
+    expect(within(root).getByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByText(other)).not.toBeInTheDocument();
+    expect(within(root).getByText("A recorded tax payment is corrected by an adjustment.")).toBeInTheDocument();
+    expect(within(root).getByRole("link", { name: "Tax quarter" })).toHaveAttribute("href", quarterPage);
+    expect(await section(ofBank)).toHaveTextContent("IRD 2028Q3");
+    expect(screen.getByText("Source: Tax payment of a managed fund")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("has neither section on another deal in units", async () => {
+    show(unitIssue());
+
+    await section("Unit dealing");
+    expect(screen.queryByRole("heading", { name: /^Fund tax/ })).not.toBeInTheDocument();
   });
 });
