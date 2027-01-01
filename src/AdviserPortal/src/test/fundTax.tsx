@@ -440,3 +440,8 @@ export const returnFigures = (overrides: Record<string, unknown> = {}) => ({
 
 /** fund-tax-statements R25: the exit notice of a line, by its status. */
 export const withNotice = (status: string) => ({ documents: { exitNotice: { executionId: `x-${status}`, status } } });
+
+/** fund-tax-statements R49: the tax summary of an Account, with the tax lines it sums, oldest first. */
+export const accountTaxSummary = (overrides: Record<string, unknown> = {}) => ({
+  ...taxSummary(), lines: [accountTaxLine(), accountTaxLine({ id: "l-4", quarter: 4, from: "2028-01-01", to: "2028-03-31" })], ...overrides,
+});
