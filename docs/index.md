@@ -14,6 +14,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2027-01-02 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-02 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | accepted | backoffice |
@@ -31,6 +32,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2027-01-02 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2027-01-02 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
+| 2027-01-02 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2027-01-02 | [Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund](features/rich-seed-fund-tax.md) | accepted | features |
+| 2027-01-02 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2027-01-02 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2027-01-02 | [Function plan](function-plan.md) | draft | . |
 | 2027-01-02 | [Documentation](README.md) | draft | . |
@@ -46,7 +50,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | accepted | adviser-portal |
-| 2027-01-01 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
@@ -79,7 +82,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-29 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-29 | [Rebalance through orders](features/rebalances.md) | accepted | features |
-| 2026-12-29 | [Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund](features/rich-seed-fund-tax.md) | review | features |
 | 2026-12-29 | [Future plans](future-plans.md) | note | . |
 | 2026-12-29 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-29 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
@@ -179,8 +181,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-12-24 | [Fact finds](features/fact-finds.md) | accepted | features |
 | 2026-12-24 | [Goal projections](features/goal-projections.md) | accepted | features |
-| 2026-12-24 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
-| 2026-12-24 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-24 | [Risk profiles](features/risk-profiles.md) | accepted | features |
 | 2026-12-24 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-24 | [Fix - UTC instants on the wire, in storage and for business dates](fixes/utc-instants.md) | accepted | fixes |
