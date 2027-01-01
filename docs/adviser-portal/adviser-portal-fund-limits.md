@@ -38,7 +38,7 @@ It adds the nav item **Fund limits** with a count, and its landing page; the pag
 
 It needs **no server change**. Its routes are under `/managed-funds` and `/reports`, which the BFF of this portal proxies today ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1). The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md). The pages are proved with fixtures.
 
-**Status is `accepted`** (2027-01-01), not landed. It is a build contract. Its sixteen points were confirmed as recommended ("Points confirmed"). It is built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which opened the tax page of a fund and the section "Tax, fund update and limits", and after [adviser-portal-fund-update.md](adviser-portal-fund-update.md), which has the form of a target investment mix with its ranges. Both have landed.
+**Status is `accepted`** (2027-01-01), landed 2027-01-01. Its sixteen points were confirmed as recommended ("Points confirmed"). What building it found is in "Found while building". It was built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which opened the tax page of a fund and the section "Tax, fund update and limits", and after [adviser-portal-fund-update.md](adviser-portal-fund-update.md), which has the form of a target investment mix with its ranges. Both have landed.
 
 Nothing on a page of this cut says that a fund is a PIE or has stopped being one, that a fund which reads inside its limits meets its investment policy or the Income Tax Act, that a breach is or is not material in law, or that a document is the report an Act asks for (fund-limits R7, R23; roadmap P9). A page says what the platform measured, and what a person of the firm recorded, assessed or stated.
 
@@ -531,9 +531,9 @@ The portal tests of `src/AdviserPortal` are the executable form of the rows. The
 | FL19–FL22 | `features/fundLimits/LimitCheckPage.test.tsx` |
 | FL23, FL24 | `features/fundLimits/PieRequirementsTab.test.tsx` |
 | FL25–FL27 | `features/fundLimits/LastPieDaySection.test.tsx` |
-| FL28, FL29 | `features/reports/ReportsPage.test.tsx`, `features/reports/reportLabels.test.ts` |
+| FL28, FL29 | `features/reports/LimitBreachReport.test.tsx`, `quarterEnds.test.ts`; the two reports with the same parameters in `FundUpdateReport.test.tsx` |
 | FL30 | `features/managedFunds/ManagedFundOverview.test.tsx` |
-| FL31 | `features/fundTax/FundTaxListPage.test.tsx`, `FundTaxPage.test.tsx`, `FundTaxOverviewTab.test.tsx`, the tests of [adviser-portal-fund-income.md](adviser-portal-fund-income.md) |
+| FL31 | `features/fundTax/FundTaxListPage.test.tsx`, `FundTaxPage.test.tsx`, `FundTaxOverviewTab.test.tsx`, `fundTaxWords.test.ts`, the tests of [adviser-portal-fund-income.md](adviser-portal-fund-income.md) |
 | FL32 | `app/complianceOfficer.test.tsx` |
 | FL33–FL35 | `features/fundLimits/fundLimitWords.test.ts`, which reads the sources of the feature |
 
@@ -590,6 +590,17 @@ Checked against the code of the server and of the portal on 2027-01-01. No point
 - **A run of the Limit Breach Report is known in History by the code of its report**, as a run of the Fund Update is. The two have the same parameters.
 - **FI32 of the tax pages says where "PIE" may stand.** Its test reads the sources of the feature, so the sentences of the last PIE day that the tax pages show themselves are added to it. The section and its dialogs are of this feature.
 
+### Found while building
+
+No point and no row changed.
+
+- **The state of the latest quarter end is in the header of the limits page only.** Point 4 names Overview of the fund too. The row "Limits" does not show it (FL30), since no page of the fund itself holds the word "PIE" (FU31).
+- **A breach that was withdrawn before a person ended it has no days.** `days` is `null`, so its page leaves the field out. Its last day reads "Not ended" on the page and is empty in the list. With no assessment its page says "No assessment was made.", with no tone of something that waits.
+- **The page of a breach does not say "Another person changed this breach" for ever.** The sentence is about one try, and goes when "End" or "Withdraw" is opened again.
+- **After `fund_tax_settings_ended` the dialog stays open** with the `detail` of the server, and the page behind it reads the settings again. When it is closed, the section says that the tax has ended and offers no action. After a 404 the dialog closes, since the fund has no tax settings any more.
+- **The quarter ends that the form of the report offers are the one list of days that the portal makes**, from `startDate` and `limitsCheckedThrough`. They are days and no figure (point 15).
+- **Found by looking at the pages in a browser:** at 1280 px the column Assessment of the list of breaches began out of view, and a day broke at its hyphen on `/fund-limits` and in that column. Both were put right.
+
 ---
 
 ## Still open
@@ -605,7 +616,7 @@ Checked against the code of the server and of the portal on 2027-01-01. No point
 
 ## Changes to other docs
 
-Made when this file was accepted (2027-01-01). The rows of the landing are made with the code.
+Made when this file was accepted (2027-01-01). When it landed, the notes of those docs that said "not landed" were changed.
 
 | Doc | Change |
 | --- | --- |
@@ -633,3 +644,4 @@ Made when this file was accepted (2027-01-01). The rows of the landing are made 
 | --- | --- |
 | 2026-12-29 | Written, for review. Sixteen points wait for confirmation |
 | 2027-01-01 | Accepted. The sixteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the place of the last PIE day, the bounds of a date in a dialog, the words of a range with one end, the withdrawn breaches of `assessed=false`, a run in History, FI32. Not landed |
+| 2027-01-01 | Landed. "Found while building" added, and "Tests" names the files as they are. No row changed |
