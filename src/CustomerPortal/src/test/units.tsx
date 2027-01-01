@@ -117,6 +117,72 @@ export const unitCancellation = (deal: Partial<NonNullable<Activity["unitDealing
     },
   );
 
+type PricingErrorEntry = NonNullable<Activity["pricingErrorCompensation"]>;
+type FundTaxEntry = NonNullable<Activity["fundTax"]>;
+
+/** The Transaction of units issued for a pricing error (fund-pricing-errors §1.1): 88.7397 units and no cash. */
+export const pricingErrorUnits = (compensation: Partial<PricingErrorEntry> = {}, overrides: Partial<Activity> = {}) =>
+  unitIssue(
+    { dealingInstructionId: null, pricingDay: "2027-06-21", unitPrice: 1.0482, units: 88.7397 },
+    {
+      id: "t-error-units",
+      bookedAt: "2027-06-23T13:00:51Z",
+      memo: "Pricing error compensation",
+      cash: [],
+      security: [{ accountId, instrumentId: unitId, symbol: "NBF", quantity: 88.7397 }],
+      source: { kind: "PricingErrorCompensation", id: "l-1" },
+      pricingErrorCompensation: { managedFundName: "North Balanced Fund", documents: { notice: null }, ...compensation },
+      ...overrides,
+    },
+  );
+
+/** The Transaction of money paid for a pricing error: 14.65 NZD. It moves no units, so it has no unit dealing detail. */
+export const pricingErrorMoney = (compensation: Partial<PricingErrorEntry> = {}, overrides: Partial<Activity> = {}) =>
+  pricingErrorUnits(compensation, {
+    id: "t-error-money",
+    type: "UnitCompensation",
+    cash: [{ accountId, amount: 14.65, currency: "NZD", role: "Principal" }],
+    security: [],
+    unitDealing: null,
+    ...overrides,
+  });
+
+/** The Transaction of units cancelled for the tax of a quarter: that of A in fund-tax §1.1. */
+export const taxCancellation = (fundTax: Partial<FundTaxEntry> = {}, overrides: Partial<Activity> = {}) =>
+  unitCancellation(
+    { dealingInstructionId: null, pricingDay: "2028-01-03", unitPrice: 1.042, units: 165.4511 },
+    {
+      id: "t-tax",
+      bookedAt: "2028-01-05T13:01:16Z",
+      memo: "PIE tax",
+      cash: [],
+      security: [{ accountId, instrumentId: unitId, symbol: "NBF", quantity: -165.4511 }],
+      source: { kind: "FundTax", id: "x-1" },
+      fundTax: { managedFundName: "North Balanced Fund", from: "2027-12-29", to: "2027-12-31", outcome: "UnitsCancelled", ...fundTax },
+      ...overrides,
+    },
+  );
+
+/** The Transaction of units issued for a tax credit: that of C in fund-tax §1.1. */
+export const taxIssue = (fundTax: Partial<FundTaxEntry> = {}, overrides: Partial<Activity> = {}) =>
+  unitIssue(
+    { dealingInstructionId: null, pricingDay: "2028-01-03", unitPrice: 1.042, units: 40.3071 },
+    {
+      id: "t-tax-credit",
+      bookedAt: "2028-01-05T13:01:16Z",
+      memo: "PIE tax credit",
+      cash: [],
+      security: [{ accountId, instrumentId: unitId, symbol: "NBF", quantity: 40.3071 }],
+      source: { kind: "FundTax", id: "x-2" },
+      fundTax: { managedFundName: "North Balanced Fund", from: "2027-12-29", to: "2027-12-31", outcome: "UnitsIssued", ...fundTax },
+      ...overrides,
+    },
+  );
+
+/** The documents of a compensation whose Pricing Error Notice has a status, and the read of its file. */
+export const notice = (status: string) => ({ notice: { executionId: "e-notice", status } });
+export const noticeFile = "GET /reports/executions/e-notice/download";
+
 /** The documents of a deal whose Unit Confirmation has a status, and the read of its file. */
 export const confirmation = (status: string) => ({ confirmation: { executionId: "e-unit", status } });
 export const confirmationFile = "GET /reports/executions/e-unit/download";
@@ -153,6 +219,19 @@ export type UnitWorld = {
 
 function list<T>(answer: Answer<T>) {
   return () => (typeof answer === "function" ? answer() : Response.json({ items: answer, page: 1, pageSize: 100, totalCount: answer.length }));
+}
+
+const pdf = () => new Response("%PDF", { headers: { "Content-Type": "application/pdf" } });
+
+/** Lets a page save a file in jsdom: gives the names of the files it saved, in order. */
+export function savedFiles() {
+  const names: string[] = [];
+  Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn((_blob: Blob) => "blob:document") });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    names.push(this.download);
+  });
+  return names;
 }
 
 /** Every call the page sent, as "GET /path?query". */
@@ -207,7 +286,8 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
       "/dealing-funds": list(funds),
       "/dealing-instructions": list(instructions),
       "/transactions": list(activity),
-      "/reports/executions/e-unit/download": () => new Response("%PDF", { headers: { "Content-Type": "application/pdf" } }),
+      "/reports/executions/e-unit/download": pdf,
+      "/reports/executions/e-notice/download": pdf,
     },
   );
 

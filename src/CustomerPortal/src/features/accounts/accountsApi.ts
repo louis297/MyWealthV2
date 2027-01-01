@@ -256,16 +256,24 @@ export type Activity = {
     exDate: string | null;
     paymentDate: string | null;
   } | null;
-  /** fund-dealing R45: the deal behind a UnitIssue or a UnitCancellation, its units above 0 for both; otherwise null. */
+  /** fund-dealing R45: the deal behind a UnitIssue or a UnitCancellation, its units above 0 for both; otherwise null. Units moved for
+   * a pricing error or for tax have no instruction. */
   unitDealing?: {
     managedFundId: string;
     managedFundName: string;
-    dealingInstructionId: string;
+    dealingInstructionId: string | null;
     pricingDay: string;
     unitPrice: number;
     units: number;
     documents: UnitDocuments;
   } | null;
+  /** fund-pricing-errors R44: what the account was given for a pricing error of a fund, with its notice; otherwise null. */
+  pricingErrorCompensation?: {
+    managedFundName: string;
+    documents: { notice: { executionId: string; status: string } | null };
+  } | null;
+  /** fund-tax R42: the quarter whose tax cancelled the units or whose credit issued them; otherwise null. */
+  fundTax?: { managedFundName: string; from: string; to: string; outcome: string } | null;
   /** corporate-actions R37: the event behind an entitlement posting; otherwise null. */
   corporateAction?: {
     id: string;
