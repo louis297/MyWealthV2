@@ -125,3 +125,35 @@ describe("What stands under the return figures (adviser-portal-fund-tax-statemen
     expect(await section()).toHaveTextContent("This quarter was held and released. These days were not complete: 2027-12-29, 2027-12-30.");
   });
 });
+
+describe("The periodic return file on the page of a quarter (adviser-portal-fund-tax-statements TS18)", () => {
+  const make = { name: "Make the periodic return file" };
+  const madeOfQuarter = `${T}/years?kind=PeriodicReturn&taxYear=2028`;
+
+  it("can be made by a TenantAdmin when the fund has an IRD number", async () => {
+    render();
+
+    await table();
+    expect(screen.getByRole("button", make)).toBeInTheDocument();
+    expect(screen.queryByText(/^Set the IRD number of the fund first\./)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Files made" })).toHaveAttribute("href", madeOfQuarter);
+  });
+
+  it("waits for the IRD number of the fund, with the way to the Overview", async () => {
+    render(returnFigures({ fundIrdNumber: null }));
+
+    await table();
+    expect(screen.queryByRole("button", make)).not.toBeInTheDocument();
+    const words = screen.getByText(/^Set the IRD number of the fund first\./);
+    expect(within(words).getByRole("link", { name: "Overview" })).toHaveAttribute("href", T);
+  });
+
+  it.each([["a number", "049091850"], ["no number", null]])("is made by no ComplianceOfficer, for a fund with %s, who reads the files made", async (_case, fundIrdNumber) => {
+    render(returnFigures({ fundIrdNumber }), quarter(), officer());
+
+    await table();
+    expect(screen.queryByRole("button", make)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Set the IRD number of the fund first\./)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Files made" })).toHaveAttribute("href", madeOfQuarter);
+  });
+});

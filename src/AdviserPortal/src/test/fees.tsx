@@ -101,7 +101,7 @@ export function renderFees(me: CurrentUser, routes: RouteObject[], path: string,
     </Provider>,
   );
 
-  return { router, requests };
+  return { router, requests, store };
 }
 
 export function stubBrowser(pathname: string) {
