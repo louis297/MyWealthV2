@@ -83,8 +83,8 @@ function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
 function Holders() {
   const { fund } = useFundTaxPage();
   const { page, value, change, goTo } = useListParams();
-  const [basis, overdue] = [value("basis"), value("irdNumberOverdue") === "true"];
-  const { data, error } = useGetUnitHolderTaxQuery({ fundId: fund.id, basis, irdNumberOverdue: overdue, page, pageSize: 20 });
+  const [basis, sixWeeksEnded] = [value("basis"), value("irdNumberOverdue") === "true"];
+  const { data, error } = useGetUnitHolderTaxQuery({ fundId: fund.id, basis, irdNumberOverdue: sixWeeksEnded, page, pageSize: 20 });
   const { fields, general } = isRefusal(error) ? problemsOf(error, ["Basis"]) : noProblems;
   const none = fund.unit ? "Nobody holds a unit of this fund." : "This fund has no unit, so nobody holds one.";
 
@@ -100,7 +100,7 @@ function Holders() {
             {basisOptions.map(({ name, words }) => <SelectItem key={name} value={name}>{words}</SelectItem>)}
           </SelectField>
         </Filter>
-        <CheckField checked={overdue} onChange={(event) => change({ irdNumberOverdue: event.target.checked ? "true" : "" })}>
+        <CheckField checked={sixWeeksEnded} onChange={(event) => change({ irdNumberOverdue: event.target.checked ? "true" : "" })}>
           Only where six weeks have ended
         </CheckField>
       </FilterBar>
@@ -109,7 +109,7 @@ function Holders() {
       ) : !data ? (
         <Muted>Loading…</Muted>
       ) : data.items.length === 0 ? (
-        <Muted>{basis || overdue ? "No unit holder matches these filters." : none}</Muted>
+        <Muted>{basis || sixWeeksEnded ? "No unit holder matches these filters." : none}</Muted>
       ) : (
         <>
           <HoldersTable holders={data.items} />
