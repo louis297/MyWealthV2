@@ -66,7 +66,21 @@ public static class FundTaxText
         fund.LatestFundUpdate is { } day ? $"Quarter end {LedgerText.Date(day)}" : "None released";
 
     /// <summary>BO-T8: under the report grants of a tenant with a managed fund, or null when every report of a fund is granted.</summary>
-    public static string? NotGranted(IReadOnlyList<ReportGrantItem> reports) => null;
+    public static string? NotGranted(IReadOnlyList<ReportGrantItem> reports)
+    {
+        var names = reports.Where(report => report.IsActive && !report.Granted && FundReports.Contains(report.Code)).Select(report => report.Name).ToList();
+        return names.Count == 0
+            ? null
+            : $"This firm has a managed fund and is not granted: {string.Join(", ", names)}. The platform makes a Unit Confirmation, a Pricing Error "
+              + "Notice and a Fund Exit Notice only while that report is granted. The firm can ask for the others only while they are granted.";
+    }
+
+    /// <summary>The codes of the reports of a managed fund: the Unit Confirmation of MF4, and the seven of MF7 to MF12.</summary>
+    private static readonly HashSet<string> FundReports =
+    [
+        "customer-unit-confirmation", "customer-pricing-error-notice", "pricing-error-report", "customer-fund-tax-statement",
+        "customer-fund-exit-notice", "fund-tax-return-report", "fund-update", "limit-breach-report"
+    ];
 
     private static IReadOnlyList<string> AboveZero(params (string Label, int Count)[] counts) =>
         [.. counts.Where(line => line.Count > 0).Select(line => $"{line.Label}: {line.Count}")];

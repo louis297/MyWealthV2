@@ -46,6 +46,12 @@ else
     </MudSimpleTable>
 }
 
+@* back-office-fund-tax BO-T8. *@
+@if (managedFunds.Count > 0 && FundTaxText.NotGranted(reports) is { } notGranted)
+{
+    <MudText Typo="Typo.body2" Class="mt-2">@notGranted</MudText>
+}
+
 <MudText Typo="Typo.h5" Class="mt-8 mb-2">Client money accounts</MudText>
 
 @if (clientMoneyAccounts.Count == 0)
