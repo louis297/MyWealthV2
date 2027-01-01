@@ -25,7 +25,7 @@ else
         <tbody>
         @foreach (var report in reports.Where(report => report.IsActive))
         {
-            <tr>
+            <tr data-report-grant="@report.Id">
                 <td>@report.Code</td>
                 <td>@report.Name</td>
                 <td>@report.Scope</td>
@@ -44,6 +44,12 @@ else
         }
         </tbody>
     </MudSimpleTable>
+}
+
+@* back-office-fund-tax BO-T8. *@
+@if (managedFunds.Count > 0 && FundTaxText.NotGranted(reports) is { } notGranted)
+{
+    <MudText Typo="Typo.body2" Class="mt-2">@notGranted</MudText>
 }
 
 <MudText Typo="Typo.h5" Class="mt-8 mb-2">Client money accounts</MudText>
@@ -359,7 +365,7 @@ else
 }
 else
 {
-    <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
+    <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="@(managedFunds.Count > 0 ? "mt-2 bo-fund-runs" : "mt-2")">
         <thead>
             <tr>
                 <th>Through</th><th>Trigger</th><th>Accounts</th><th>Failed</th><th>Days stored</th><th>Incomplete</th>
@@ -367,6 +373,8 @@ else
                 @if (managedFunds.Count > 0)
                 {
                     <th>Accounts waiting</th><th>Funds</th><th>Fund days</th><th>Unit prices</th><th>Dealt</th><th>Fee payments</th>
+                    @* back-office-fund-tax BO-T1. *@
+                    <th>Income days</th><th>Days attributed</th><th>Limit checks</th>
                 }
             </tr>
         </thead>
@@ -414,8 +422,37 @@ else
                         {
                             <div>@($"{run.InstructionsRejected} rejected")</div>
                         }
+                        @foreach (var line in FundTaxText.Dealt(run))
+                        {
+                            <div>@line</div>
+                        }
                     </td>
                     <td>@run.FundChargePayments</td>
+                    <td>
+                        @run.FundIncomeDays
+                        @if (run.FundIncomeDaysIncomplete > 0)
+                        {
+                            <div>@($"{run.FundIncomeDaysIncomplete} incomplete")</div>
+                        }
+                        @if (run.FundsIncomeWaiting > 0)
+                        {
+                            <div class="mud-warning-text">@($"Funds waiting: {run.FundsIncomeWaiting}")</div>
+                        }
+                    </td>
+                    <td>
+                        @run.FundAttributionDays
+                        @foreach (var line in FundTaxText.Attributed(run))
+                        {
+                            <div>@line</div>
+                        }
+                    </td>
+                    <td>
+                        @run.FundLimitChecks
+                        @foreach (var line in FundTaxText.LimitChecks(run))
+                        {
+                            <div>@line</div>
+                        }
+                    </td>
                 }
             </tr>
         }
@@ -426,6 +463,12 @@ else
 @foreach (var sentence in ManagedFundText.WaitingForAPrice(managedFunds))
 {
     <MudText Color="Color.Warning" Class="mt-2">@sentence</MudText>
+}
+
+@* back-office-fund-tax BO-T3. *@
+@if (managedFunds.Count > 0 && FundTaxText.IncomeWaited(valuationRuns) is { } incomeWaited)
+{
+    <MudText Color="Color.Warning" Class="mt-2">@incomeWaited</MudText>
 }
 
 <MudText Typo="Typo.h6" Class="mt-6 mb-2">Run through a date</MudText>

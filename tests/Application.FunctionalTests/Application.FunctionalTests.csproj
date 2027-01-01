@@ -73,4 +73,12 @@
         <None Include="..\..\src\BackOffice\Components\Pages\TenantAdvice.razor" Link="back-office-disclosure\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The sources that BackOfficeFundTaxWordsTests reads (back-office-fund-tax BO-T9 to BO-T11). -->
+        <None Include="..\..\src\BackOffice\Components\Pages\TenantConfig.razor" Link="back-office-fund-tax\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\src\BackOffice\Components\Pages\TenantManagedFund.razor" Link="back-office-fund-tax\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\src\BackOffice\Components\Pages\FundTaxText.cs" Link="back-office-fund-tax\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\src\BackOffice\PlatformApi.cs" Link="back-office-fund-tax\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>

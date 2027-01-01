@@ -1,9 +1,9 @@
 ---
 title: "Back Office — Managed funds: pricing errors, tax and limits"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-02
 related:
   - README.md
   - back-office.md
@@ -33,7 +33,7 @@ It is a small cut. A SystemAdmin writes nothing of MF7 to MF12 under `/managed-f
 
 It needs **no server change**. The Back Office calls `webapi` itself with the SystemAdmin's token, so no allow-list changes. It adds no route of its own.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The seven points of "Points to confirm" wait for confirmation. It can be built at any time: every route it calls has landed, and it needs none of the other eight specs.
+**Status is `accepted`** (2027-01-02), landed 2027-01-02. Its seven points were confirmed as recommended ("Points confirmed"). What building it found is in "Found while building". Every route it calls had landed, and it needed none of the other eight specs.
 
 No page of this cut claims anything about the law (roadmap P9). None says that a fund is a PIE, that it meets a requirement or its investment policy, that a price is right or that a limit breach matters. A page says what the platform worked out and what the firm stated.
 
@@ -47,7 +47,7 @@ Backend prerequisites (landed):
 
 Session is the Back Office cookie. Calls go to `webapi` with Bearer. No BFF. No new policy.
 
-The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md). The pages are proved with a stub in the place of the platform API.
+The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md), in `review`. The pages are proved with a stub in the place of the platform API.
 
 ---
 
@@ -65,7 +65,7 @@ The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md).
 - The pricing errors, the fund incomes, the fund attributions, the fund tax quarters, the fund tax years, the fund update figures, the fund limit checks and the limit breaches of a fund as pages. A SystemAdmin may read them through the API; the Back Office shows what its work needs.
 - A released fund update. A SystemAdmin does not hold `dealing-instructions.read` (fund-update R1), so the page shows the quarter end and has no download.
 - Asking for a report. A SystemAdmin has no `reports.*.*` policy (BO9).
-- An IRD number, of a fund or of a Customer. The Back Office reads no profile and no unit holder, and it does not show the number of a fund ("Points to confirm" 5).
+- An IRD number, of a fund or of a Customer. The Back Office reads no profile and no unit holder, and it does not show the number of a fund ("Points confirmed" 5).
 - The bank's line of a payment to Inland Revenue, or of a firm compensation payment. A test or an operator adds it on the control surface of the simulator (fund-tax R45, fund-pricing-errors R47); that is not the Back Office.
 - A page of one valuation run ("Still open").
 
@@ -240,18 +240,20 @@ The Back Office tests of `tests/Application.FunctionalTests/BackOffice` are the 
 
 | Rows | Where |
 | --- | --- |
-| BO-T1 to BO-T8, as the pages are drawn first | `BackOfficeFundTaxTests.cs`, a part of `BackOfficePageTests`: a Tenant whose newest run has every new count above 0 and whose fund waits for two Instruments; a Tenant whose fund has no unit and no tax settings; a Tenant with no fund |
+| BO-T1 to BO-T8, as the pages are drawn first, and the grants after Enable and Disable | `BackOfficeFundTaxTests.cs`, a part of `BackOfficePageTests`: a Tenant whose newest run has every new count above 0 and whose fund waits for two Instruments; one whose newest run has none and which is granted every report; a fund with no unit and no tax settings; a Tenant with no fund |
 | BO-T5, BO-T7, BO-T9: the call, when it is made, a 404 and a failure, and an answer that carries an IRD number | `BackOfficeFundTaxApiTests.cs` |
 | The words of "Dates, amounts and words", the lines of a run, the sentence of the grants | `FundTaxTextTests.cs` |
-| BO-T10, BO-T11 | A test that reads the sources of the two pages, as `BackOfficeAdviceWordsTests.cs` does |
+| BO-T9 to BO-T11 | `BackOfficeFundTaxWordsTests.cs`, which reads the sources of the two pages, of their words and of the client of the platform API, as `BackOfficeAdviceWordsTests.cs` does |
 
-The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 pixels, with a stub in the place of the platform API and the three Tenants above. The Back Office has one theme. The look checks one thing above all: the table of valuation runs with its fifteen columns at each width.
+The pages were looked at in a browser before the cut landed, at 1280, 800 and 390 pixels, as they are drawn first, with a stub in the place of the platform API and not a server. The Back Office has one theme. The look checked one thing above all: the table of valuation runs with its fifteen columns at each width.
 
 What the server decides is not proved here: the counts of a run, which Instruments a fund waits for, the two counts of limit breaches, which reports are granted.
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+All seven were confirmed as recommended on 2027-01-02, with the acceptance. Each point states the recommendation, which the sections above are written by, and the alternative.
 
 1. **The counts of a run follow its steps: three columns more, and two lines in "Dealt".** Recommended: eleven counts as eleven columns would make a table of twenty-three, and a pricing error and a tax line are applied in the dealing step, where "Dealt" already is. Alternative: a page of one run, `/tenants/{id}/valuation-runs/{runId}` over `GET /valuation-runs/{id}`, with every count under its step, and the table as it is today.
 2. **Only "Funds waiting" has the warning colour.** Recommended: the colour is for what the reader can act on. A held quarter is the firm's to release, and a limit breach the firm's to assess. Alternative: the warning colour on "Quarters held" too, as on a held unit price (BO-F8).
@@ -272,6 +274,16 @@ What the server decides is not proved here: the counts of a run, which Instrumen
 - **The Back Office has one theme**, so the look in a browser is at three widths and not in two themes.
 - No place was found where the code and an accepted doc disagree.
 
+### Found while building
+
+No point and no row changed.
+
+- **The fifteen columns of the valuation runs did not fit in a window of 1,280 pixels.** The table was cut exactly after "Fee payments", so nothing showed that there were three columns more. For a Tenant that has a managed fund its cells have less space at their sides, and the day stays on one line; every column is in view from 1,280 pixels on. In a narrower window the table scrolls in its box, as every table of this host does.
+- **The sentence of BO-T3 is in the warning colour**, as the sentences of BO-F9 above it. It is about the one count that has that colour.
+- **A failed read of the tax settings also leaves out the Instruments that the income waits for**: the page does not know them then. Only the sentence of the server is shown, in red.
+- **A state that this host has no words for is shown as the server writes it.**
+- **BO-T9 to BO-T11 have no failing run**: they say what the pages do not do. They, and the tests of the other rows, were proved by breaking the code in twenty-seven ways, each of which a test caught.
+
 ---
 
 ## Still open
@@ -286,7 +298,7 @@ What the server decides is not proved here: the counts of a run, which Instrumen
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2027-01-02). When it landed, the notes of those docs that said "not landed" were changed.
 
 | Doc | Change |
 | --- | --- |
@@ -306,3 +318,5 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Seven points wait for confirmation |
+| 2027-01-02 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. Every route, field and report code was checked against the code of the server, and no row changed. Not landed |
+| 2027-01-02 | Landed. "Found while building" added, and "Tests" names where they are. No row changed |

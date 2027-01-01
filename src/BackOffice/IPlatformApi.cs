@@ -152,6 +152,9 @@ public interface IPlatformApi
     /// <summary>One managed fund, of whichever tenant (back-office-managed-funds BO-F2).</summary>
     Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>The tax settings of a managed fund, of whichever tenant; a 404 for a fund with none (back-office-fund-tax BO-T5).</summary>
+    Task<FundTaxSettingsItem> GetFundTaxSettingsAsync(Guid fundId, CancellationToken cancellationToken = default);
+
     /// <summary>The bank accounts of a managed fund, with the feed of each (back-office-managed-funds BO-F3).</summary>
     Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(
         Guid tenantId,
