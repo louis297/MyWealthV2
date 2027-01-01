@@ -1,10 +1,12 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import type { Account, Activity, DealingFund, DealingInstruction, Holding } from "@/features/accounts/accountsApi";
+import type { MyTaxProfile } from "@/features/profile/profileApi";
 import { accountId, adviceWorld, me, renderAdvice } from "@/test/advice";
 
 // The account of a Customer who holds units of a managed fund, with the figures of fund-dealing §1.1 and §8.1, for the tests
-// of customer-portal-fund-units.
+// of customer-portal-fund-units, and with those of fund-tax §8.1 and fund-tax-statements §1.1 and §8.1, for the tests of
+// customer-portal-fund-tax.
 
 export const fundId = "5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10";
 export const unitId = "3e9b5c70-1d24-4a86-b3f7-8c0d2e6a9b41";
@@ -119,6 +121,25 @@ export const unitCancellation = (deal: Partial<NonNullable<Activity["unitDealing
 export const confirmation = (status: string) => ({ confirmation: { executionId: "e-unit", status } });
 export const confirmationFile = "GET /reports/executions/e-unit/download";
 
+/** The answer of `GET /users/me/tax-profile`: that of C in fund-tax §8.1, with a stored IRD number. */
+export function taxProfile(overrides: Partial<MyTaxProfile> = {}) {
+  return {
+    taxResidency: "NewZealand",
+    irdNumberHeld: true,
+    irdNumber: { masked: "****1981", storedBy: null, storedAt: "2027-12-20T02:10:00Z" } as MyTaxProfile["irdNumber"],
+    rwtRatePercent: 17.5,
+    rwtRates: [10.5, 17.5, 30, 33, 39],
+    withholding: { kind: "Rwt", ratePercent: 17.5, basis: "Elected" },
+    investorRate: { ratePercent: 10.5, notifiedOn: "2027-12-30" } as MyTaxProfile["investorRate"],
+    investorRates: [10.5, 17.5, 28],
+    fundTaxRate: { ratePercent: 10.5, basis: "Notified" },
+    updatedBy: null,
+    updatedAt: "2027-12-20T02:09:00Z",
+    rowVersion: "AAAAAAAAB9E=",
+    ...overrides,
+  } satisfies MyTaxProfile & Record<string, unknown>;
+}
+
 type Answer<T> = T[] | (() => Response);
 
 export type UnitWorld = {
@@ -132,6 +153,38 @@ export type UnitWorld = {
 
 function list<T>(answer: Answer<T>) {
   return () => (typeof answer === "function" ? answer() : Response.json({ items: answer, page: 1, pageSize: 100, totalCount: answer.length }));
+}
+
+/** Every call the page sent, as "GET /path?query". */
+export const sent = () =>
+  vi.mocked(fetch).mock.calls.map(([input, init]) => {
+    const request = input instanceof Request ? input : new Request(new URL(String(input), "http://localhost:3000"), init);
+    const url = new URL(request.url);
+    return `${request.method} ${url.pathname.replace(/^\/api/, "")}${url.search}`;
+  });
+
+/** Until the store has read `endpoint`, no read is under way, and the page has drawn the answers and asked for nothing more: then a
+ * test can say what the page does not show. The store tells the page of an answer in the next frame. */
+export async function atRestAfter(store: ReturnType<typeof renderAdvice>["store"], endpoint: string) {
+  const reads = () => Object.values(store.getState().api.queries);
+  let known = -1;
+  while (known !== reads().length) {
+    await waitFor(() => {
+      expect(reads().some((read) => read?.endpointName === endpoint)).toBe(true);
+      expect(reads().filter((read) => read?.status === "pending")).toEqual([]);
+    });
+    known = reads().length;
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  }
+}
+
+/** The Profile page of a Customer with a tax profile, whose firm has some funds. */
+export async function renderTaxDetails(profile: Partial<MyTaxProfile> = {}, funds: Answer<DealingFund> = [dealingFund()]) {
+  const { store } = renderAdvice("/profile", adviceWorld(), {
+    "/users/me/tax-profile": () => Response.json(taxProfile(profile)),
+    "/dealing-funds": list(funds),
+  });
+  await atRestAfter(store, "getMyTaxProfile");
 }
 
 /** The page of the account, whose reads give a world. */
@@ -158,29 +211,5 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
     },
   );
 
-  /** Every call the page sent, as "GET /path?query". */
-  const sent = () =>
-    vi.mocked(fetch).mock.calls.map(([input, init]) => {
-      const request = input instanceof Request ? input : new Request(new URL(String(input), "http://localhost:3000"), init);
-      const url = new URL(request.url);
-      return `${request.method} ${url.pathname.replace(/^\/api/, "")}${url.search}`;
-    });
-
-  const reads = () => Object.values(store.getState().api.queries);
-
-  /** Until the holdings are read, no read is under way, and the page has drawn the answers and asked for nothing more: then a
-   * test can say what the page does not show. The store tells the page of an answer in the next frame. */
-  const atRest = async () => {
-    let known = -1;
-    while (known !== reads().length) {
-      await waitFor(() => {
-        expect(reads().some((read) => read?.endpointName === "getHoldings")).toBe(true);
-        expect(reads().filter((read) => read?.status === "pending")).toEqual([]);
-      });
-      known = reads().length;
-      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-    }
-  };
-
-  return { sent, atRest };
+  return { sent, atRest: () => atRestAfter(store, "getHoldings") };
 }

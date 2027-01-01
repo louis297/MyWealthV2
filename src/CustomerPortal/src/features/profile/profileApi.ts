@@ -4,8 +4,15 @@ import { api } from "@/shared/api/api";
 export type MyTaxProfile = {
   taxResidency: string;
   irdNumberHeld: boolean;
+  /** fund-tax-statements R48: the stored IRD number, masked; no read gives it in full. */
+  irdNumber: { masked: string } | null;
   rwtRatePercent: number | null;
   withholding: { kind: string; ratePercent: number; basis: string };
+  /** fund-tax R37: the rate the Customer told the firm last, the rates that can be recorded for them, lowest first, and what a
+   * quarter of a managed fund that ended today would use. */
+  investorRate: { ratePercent: number; notifiedOn: string } | null;
+  investorRates: number[];
+  fundTaxRate: { ratePercent: number; basis: string };
   updatedAt: string | null;
   rowVersion: string | null;
 };
