@@ -34,3 +34,11 @@ export function savedFiles(): string[] {
 }
 
 export const pdf = () => new Response(new Uint8Array([37, 80, 68, 70]), { status: 200, headers: { "Content-Type": "application/pdf" } });
+
+/** fund-update R45: a quarter end that is ready and not released, as the list has it. */
+export const quarterRow = (overrides: Record<string, unknown> = {}) => ({ quarterEnd: "2028-03-31", ready: true, notReady: null, release: null, ...overrides });
+
+/** fund-update R40: the current release of a quarter end, as the list has it. */
+export const currentRelease = (overrides: Record<string, unknown> = {}) => ({
+  id: "4e4e4e4e-0000-4000-8000-000000000001", executionId: "e-1", releasedBy: { id: "u-1", name: "Alex Admin" }, releasedAt: "2028-04-03T02:40:00Z", ...overrides,
+});
