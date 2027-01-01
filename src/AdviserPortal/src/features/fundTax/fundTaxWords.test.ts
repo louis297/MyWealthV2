@@ -16,6 +16,10 @@ const elsewhere = withoutComments(
     query: "?raw", import: "default", eager: true,
   }),
 );
+// The names of Inland Revenue's layout hold "PIE" (FI32) and stand in one source, which holds nothing else that a page says
+// (adviser-portal-fund-tax-statements, point 5).
+const layout = "./inlandRevenuePositions.ts";
+const ownWords = sources.filter(([file]) => file !== layout);
 const found = (pattern: RegExp, files = sources) => files.flatMap(([file, text]) => [...text.matchAll(pattern)].map((match) => `${file}: ${match[0]}`));
 
 describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () => {
@@ -23,7 +27,7 @@ describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () 
     expect(sources.map(([file]) => file)).toEqual(
       expect.arrayContaining([
         "./FundTaxListPage.tsx", "./FundTaxPage.tsx", "./FundTaxOverviewTab.tsx", "./TaxSettingsGrid.tsx", "./FundTaxSettingsFormPage.tsx",
-        "./FundIncomeTab.tsx", "./FundIncomePage.tsx", "./FundIncomeLines.tsx", "./fundTaxText.ts",
+        "./FundIncomeTab.tsx", "./FundIncomePage.tsx", "./FundIncomeLines.tsx", "./fundTaxText.ts", layout,
       ]),
     );
   });
@@ -36,12 +40,12 @@ describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () 
     expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b/g)).toEqual([]);
   });
 
-  it("says multi-rate PIE in the label of the grid and in the sentence of the form only, as what the firm states", () => {
+  it("says multi-rate PIE in the label of the grid and in the sentence of the form, as what the firm states, and PIE in the names of Inland Revenue's layout only", () => {
     const stated = ["Your firm states that the fund is a multi-rate PIE from", "Whether the fund is a multi-rate PIE is your firm's to settle with its tax adviser"];
     for (const sentence of stated) {
       expect(sources.filter(([, text]) => text.includes(sentence))).toHaveLength(1);
     }
-    const left = sources.flatMap(([file, text]) =>
+    const left = ownWords.flatMap(([file, text]) =>
       [...stated.reduce((words, sentence) => words.replace(sentence, ""), text).matchAll(/.{0,40}\bPIE\b.{0,40}/gi)].map((match) => `${file}: ${match[0]}`),
     );
     expect(left).toEqual([]);
