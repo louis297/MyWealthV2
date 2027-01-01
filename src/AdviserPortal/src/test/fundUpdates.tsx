@@ -95,3 +95,29 @@ export const noTexts = () =>
   updateTexts({
     schemeName: null, description: null, riskProfileUrl: null, offerRegisterUrl: null, keyPersonnel: [], updatedBy: null, updatedAt: null, rowVersion: null,
   });
+
+export const mixesCall = `${F}/target-investment-mixes`;
+
+export const mixRow = (category: string, percent: number, min: number | null = null, max: number | null = null) => ({ category, percent, min, max });
+
+/** fund-update §8.1, with the ranges of fund-limits R5: the first target mix of the fund. */
+export const firstMix = (overrides: Record<string, unknown> = {}) => ({
+  id: "5a5a5a5a-0000-4000-8000-000000000001", effectiveFrom: null as string | null, state: "InEffect", rowVersion: "AAAM",
+  rows: [
+    mixRow("CashAndCashEquivalents", 10, 0, 20), mixRow("InternationalFixedInterest", 5), mixRow("AustralasianEquities", 45, 35, 55), mixRow("InternationalEquities", 30),
+    mixRow("ListedProperty", 10), mixRow("Commodities", 0, 0, 5),
+  ],
+  ...overrides,
+});
+
+export const laterMixId = "5a5a5a5a-0000-4000-8000-000000000002";
+
+/** A target mix that is not in effect yet. */
+export const pendingMix = (overrides: Record<string, unknown> = {}) =>
+  firstMix({
+    id: laterMixId, effectiveFrom: "2028-07-01", state: "Pending", rowVersion: "AAAN",
+    rows: [mixRow("CashAndCashEquivalents", 20), mixRow("InternationalEquities", 80, 70, 90)], ...overrides,
+  });
+
+/** fund-update §8.2: a mix that has reached its first day. */
+export const mixInEffect = "The target investment mix has reached its first day, so it cannot be changed or deleted. Add a new one from a later date instead.";
