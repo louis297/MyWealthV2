@@ -33,6 +33,9 @@ export function madeByEvent(item: ReportCatalogItem): boolean {
   return item.allowedTriggers.includes("event");
 }
 
+/** adviser-portal-fund-tax-statements TS33, TS35: the Fund Tax Statement, which a place knows by its code (point 12). */
+export const fundTaxStatementCode = "customer-fund-tax-statement";
+
 /** D121: a Customer-scoped report that takes a batch, made for the customers who have it on. */
 export function takesBatch(item: ReportCatalogItem): boolean {
   return item.scope === "Customer" && item.everyCustomer === true;
