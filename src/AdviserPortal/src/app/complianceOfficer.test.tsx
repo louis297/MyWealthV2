@@ -495,7 +495,7 @@ describe("the pages of the tax of the unit holders for a ComplianceOfficer (advi
   ])("opens %s with every line open, no action and no call outside its reads", async (_page, path, heading, quarter, shown, absent) => {
     const { requests } = renderPortal(officer(), appRoutes, path, world(quarter));
 
-    expect(await screen.findByRole("heading", { level: 1, name: heading }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
     const main = within(screen.getByRole("main"));
     const [kind, words] = shown.split(":");
     expect((await (kind === "table" ? main.findAllByRole("table", { name: words }) : main.findAllByText(words, { exact: false }))).length).toBeGreaterThan(0);
@@ -516,7 +516,7 @@ describe("the pages of the tax of the unit holders for a ComplianceOfficer (advi
   it("shows /forbidden on the form of the payment, and sends no call for it", async () => {
     const { requests } = renderPortal(officer(), appRoutes, `${quarterPath}/record-payment`, world(fundTax.dueQuarter()));
 
-    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
     expect(requests.filter((request) => /statement-lines|tax-quarters/.test(request.url))).toEqual([]);
   });
 });

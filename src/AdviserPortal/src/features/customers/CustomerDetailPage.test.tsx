@@ -2993,7 +2993,7 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     const me = officerWorld.officer();
     const { router } = renderPortal(me, appRoutes, base, officerWorld.signedIn(me));
 
-    await screen.findByRole("navigation", { name: "Customer pages" }, { timeout: 3000 });
+    await screen.findByRole("navigation", { name: "Customer pages" });
     await waitFor(() => expect(router.state.location.pathname).toBe(`${base}/due-diligence`));
     expect(tabsShown()).toEqual([
       ["Due diligence", `${base}/due-diligence`],
@@ -3007,7 +3007,7 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, `${base}/accounts`, officerWorld.signedIn(me));
 
-    expect(await screen.findByRole("link", { name: "Managed portfolio" }, { timeout: 3000 })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Managed portfolio" })).toHaveAttribute(
       "href",
       `/accounts/${officerWorld.custodialId}`,
     );
@@ -3025,8 +3025,8 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     const me = who();
     const { router } = renderPortal(me, appRoutes, `${base}/accounts`, officerWorld.signedIn(me));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(base), { timeout: 3000 });
-    expect(await screen.findByRole("link", { name: "New account" }, { timeout: 3000 })).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe(base));
+    expect(await screen.findByRole("link", { name: "New account" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Customer pages" });
     expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", base);
   });
@@ -3035,7 +3035,7 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, `${base}/bank-accounts`, officerWorld.signedIn(me));
 
-    const table = await screen.findByRole("table", { name: "Bank accounts" }, { timeout: 3000 });
+    const table = await screen.findByRole("table", { name: "Bank accounts" });
     expect(within(table).getByText("06-0123-0456789-00")).toBeInTheDocument();
     expect(within(table).getByText("Verified")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Add bank account" })).not.toBeInTheDocument();
@@ -3048,7 +3048,7 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     const me = feeUser();
     renderPortal(me, appRoutes, `${base}/bank-accounts`, officerWorld.signedIn(me));
 
-    expect(await screen.findByRole("link", { name: "Add bank account" }, { timeout: 3000 })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Remove" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Add bank account" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Remove" })).toBeInTheDocument();
   });
 });
