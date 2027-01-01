@@ -52,7 +52,7 @@ Each of the six Feature Specs says in its §9.1 that the portal spec of its item
 
 It changes the platform side of the full run of `webapi --seed-rich` and nothing else. It adds no route, table, script, permission, problem code, command of a host, AppHost resource or setting, and no standing account of the simulator. It changes no rule of the six Feature Specs.
 
-**Status is `accepted`** (2027-01-02), not landed. Its sixteen points were confirmed as recommended ("Points confirmed" in §11). The six Feature Specs it is built on have landed, and it needs none of the eight page specs: the seed writes through the commands and the runs, and a page only reads what they stored.
+**Status is `accepted`** (2027-01-02), landed 2027-01-02. Its sixteen points were confirmed as recommended ("Points confirmed" in §11). What building it found is in "Found while building" there. The six Feature Specs it is built on have landed, and it needs none of the eight page specs: the seed writes through the commands and the runs, and a page only reads what they stored.
 
 Nothing the seed writes says that the seeded fund is a registered scheme or a PIE, that a price was wrong in law, or that a breach is or is not material in law (roadmap P9). The fund, its people, its numbers and its texts are invented, and each text says so (roadmap P12).
 
@@ -346,7 +346,7 @@ None in this slice. What the data is for, by the page that reads it. The pages a
 - **The debt of each quarter stays.** Nobody records a payment on the showcase unless a person does (R15), so each quarter that the worker applies adds a debt to the fund valuation and to the reserved cash.
 - **The recorded breach stays open**, and its days grow, until a person ends it (R19).
 - **Several Customers have the same IRD number** (R9). It is masked on every read and is in full only in a Fund Tax Statement and in the certificates file.
-- **How much longer a full run takes is not measured.** The twenty Customers add twenty approved records at every scale: at scale 1 the seed approves about fifteen today, and at the scale of the tests about six.
+- **A full run takes longer.** At the scale of the tests the runs of the seed take about twice as long as before ("Found while building"). How long a full run takes at scale 1, and on the VPS, is not measured.
 - **The bank reconciliations of the fund differ by more.** The money between the two pools has no bank line, as today (S2, step 8), and it is five times as much.
 
 ---
@@ -355,15 +355,13 @@ None in this slice. What the data is for, by the page that reads it. The pages a
 
 | Where | What |
 | --- | --- |
-| `tests/Application.UnitTests/RichSeeding/RichSeedFundTaxPlanTests.cs` | R12: the quarter ends of a run day, one case for each row of §1.2 and one for a start day that a weekend moves. R9: the plan of the twenty, and that each example number passes `IrdNumber.IsValid`. R11: the target mix passes the shape of fund-limits R5 and adds up to 100. R7: the day of the settings is accepted with the clock of the set-up day and refused with the clock of the run day. R6: the largest investor of the plan holds less than 20% at the scale of the tests and at scale 1 |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedChecksTests.cs` | R2: check 6 on a database whose `AAPL` is `AttributingNoFdr`: code 1, the log names it, no row written |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedFundTaxChecks.cs`, called by `RichSeedWholeRunTests` | R4 to R21 and R23 on the one run at the small scale, each as a statement that holds on every run day: twenty-five accounts hold units; the settings are `InEffect` from the start day; `incomeThrough` and `attributedThrough` are the valued-through day and `limitsCheckedThrough` the dealt-through day; a quarter is `Applied`, and every applied quarter with a day after `S` has a tax line for each of the twenty-five accounts, each with the rate and the basis of R9 and R10; no quarter is `Held` and no price is held; every check has its two investor lines `Inside`; three measured breaches with a first day in the first three days after `S`, each ended with `BackInside`; the assessment, the recorded breach, the settings of the fund update, the file made, the pricing error `Approved` and the four executions. Then the four proofs of R22 |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedManagedFundChecks.cs` | The checks of R43 that change: twenty-five accounts with units, one settlement that names them all |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R25: with the marker and a fund that has no tax settings, a run writes no tax settings, no target mix, no Customer and no notice |
-| `tests/Application.FunctionalTests/ShowcaseSeed/ShowcaseSeedWholeRunTests.cs` | The same checks of `RichSeedFundTaxChecks` on the production-shaped database (rich-seed-outside-development §10.1) |
-| `tests/Simulator.Tests` | Nothing changes |
+| `tests/Application.UnitTests/RichSeeding/RichSeedFundTaxPlanTests.cs` | What the seed decides before it writes: the runs of each row of §1.2, the twenty with their tax details and notices, the example numbers, the target mix, the tax settings with the clock of the set-up day, and the accounts with the share of the largest investor |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedChecksTests.cs` | R2 |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedFundTaxChecks.cs` | R4 to R23 on a whole run, each as a statement that holds on every run day, and the proofs of R22. Called by `RichSeedWholeRunTests` in Development and by `ShowcaseSeed/ShowcaseSeedWholeRunTests` on the production-shaped database (rich-seed-outside-development §10.1) |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedManagedFundChecks.cs`, `RichSeedRunsChecks.cs` | The checks of rich-demo-seed R43 and R30 that changed: the accounts with units, and the runs by their last day |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R25 |
 
-The whole run in Development stays in the partition `RichSeed`. The fixture `ShowcaseSeed/` is no feature's partition: it runs only when Application.FunctionalTests runs in full, which is on CI, and it is run by name only in the commit that changes the fixture itself (`CLAUDE.md`; rich-seed-outside-development §10.1). A whole-run test reads the clock, so no check of it names a date or an amount: the calendar cases are unit tests of the plan.
+The partition is `RichSeed`. The fixture `ShowcaseSeed/` is no feature's partition: it runs only when Application.FunctionalTests runs in full, which is on CI, and it is run by name only in the commit that changes the fixture itself (`CLAUDE.md`). A whole-run test reads the clock, so no check of it names a date or an amount: the calendar cases are unit tests of the plan.
 
 ---
 
@@ -413,6 +411,16 @@ All sixteen were confirmed as recommended on 2027-01-02, with the acceptance. Ea
 - **`rich-customer-01@localhost` holds no unit** (point 15). rich-demo-seed §9 names it for the Customer Portal and, in the row of the fund, "the page of an account with units". The two do not contradict each other in words, and a reader who signs in as that Customer finds no units.
 - **The figures of §1.1 and §9.2 are estimates from the rules.** No amount of this file is a test figure: a whole-run test reads the clock and names none (§10).
 
+### Found while building
+
+No rule changed.
+
+- **The twenty accounts make the valuation runs of the seed about twice as long.** At the scale of the tests, on a development machine, the step "close and runs" took 98 seconds before them and about 190 after. The income, the attribution, the tax and the checks of the limits add nothing that can be told from that: a run values each of the twenty accounts on each day, and that is where the time goes.
+- **The checks were run on other run days.** A whole-run test sees the day it runs on. So every check of `RichSeedFundTaxChecks`, and those of the fund in `RichSeedManagedFundChecks` and of the runs, was also run once, with the clock of the test process moved and nothing of it kept in the repository, on 2027-01-02 (the second quarter is left `Ready`), 2027-01-03 (it is applied one day later, and the second notice of Customer 09 holds for it), 2027-01-28 (three runs, and a first quarter of one day with no line) and 2027-04-20 (three runs, two tax years, and a close inside the past of the fund). Nothing had to change for any of them.
+- **Each of the twenty also has the screening that the platform asks the provider for**, where a screening connection is configured, beside the own search of R4. It is the same for the Customers of rich-demo-seed R32.
+- **An account of R43 no longer holds just the units of its application.** The tax of the applied quarter cancels some. The check of it compares the holding with the register.
+- **R25 and the showcase have no failing run of their own**: no code was needed for them. Their tests were proved by breaking the seed on purpose: a target mix for the fund of a seeded database, and nothing of R17 to R21 outside Development.
+
 ### Still open
 
 - A dividend, with its credits, on a holding of the seeded fund. It needs a corporate action in the past of a fund account.
@@ -427,7 +435,7 @@ All sixteen were confirmed as recommended on 2027-01-02, with the acceptance. Ea
 
 ## 12. Changes to other docs
 
-Made when this spec was accepted (2027-01-02). The rows marked "With the code" are made when it lands.
+Made when this spec was accepted (2027-01-02), and the row marked "With the code" when it landed. The notes of those docs that said "not landed" were changed then, and the known limit of [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) that said that the seeded fund has no target mix.
 
 | Doc | Change |
 | --- | --- |
@@ -444,25 +452,10 @@ Made when this spec was accepted (2027-01-02). The rows marked "With the code" a
 
 ---
 
-## 13. Suggested commits
-
-Each is one behaviour: a red commit, then a green commit. The tree compiles after each.
-
-1. The plan: the quarter ends of a run day, the tax details of the twenty, the target mix and the example numbers (R6, R9, R11, R12; unit tests)
-2. Check 6 before the first write (R2)
-3. The twenty Customers with their records, their accounts and their applications; the settlement that names twenty-five instructions; the checks of R43 that change (R4, R5)
-4. The tax settings as a row, the IRD number of the fund, and the tax details of the unit holders (R7 to R10)
-5. The target mix before the runs (R11)
-6. A valuation run for each quarter end, with the held price and the held quarter settled after each: the incomes, the attributions, the checks, the breaches and an applied quarter (R12 to R15), and the four proofs of R22
-7. After the runs: the fund update settings, the file, the assessment, the recorded breach, the pricing error and the four reports (R17 to R21)
-8. A run on a seeded database writes none of it (R25)
-9. The whole run on the production-shaped database, run by name for its red and its green; [deployment.md](../deployment.md); the draft pull request, and "Build and Test" green on CI
-
----
-
-## 14. History
+## 13. History
 
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Sixteen points wait for confirmation |
-| 2027-01-02 | Accepted. The sixteen points confirmed as recommended; "Changes to other docs" made. Three things made plain after a read of the code: when the twenty applications are entered (R5), the quarter that the second notice of Customer 09 holds for (R9), and the day each measured breach opens (R19). Not landed |
+| 2027-01-02 | Accepted. The sixteen points confirmed as recommended; "Changes to other docs" made. Three things made plain after a read of the code: when the twenty applications are entered (R5), the quarter that the second notice of Customer 09 holds for (R9), and the day each measured breach opens (R19) |
+| 2027-01-02 | Landed. "Found while building" added, and "Tests" names where they are. No rule changed |

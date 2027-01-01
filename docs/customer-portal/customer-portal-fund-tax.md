@@ -42,7 +42,7 @@ The portal stays read only, apart from the request of a report (roadmap P10; cus
 
 Backend prerequisites (landed): `irdNumber`, `investorRate`, `investorRates` and `fundTaxRate` on `GET /users/me/tax-profile` (fund-tax R37; fund-tax-statements R48); `GET /accounts/{accountId}/fund-tax-summaries` with its lines and their `documents` (fund-tax-statements R25, R49); `pricingErrorCompensation` and `fundTax` on the transaction item (fund-pricing-errors R44; fund-tax R42); the Fund Tax Statement on `POST /reports/request` (fund-tax-statements R15, R16); `triggerKind` on `GET /reports/executions` ([trade-confirmation.md](../features/trade-confirmation.md) R26); `latestFundUpdate` on `GET /dealing-funds` and the two reads under `/dealing-funds/{managedFundId}/fund-updates` (fund-update R42, R43).
 
-The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) (accepted 2027-01-02, not landed). The pages are proved with fixtures.
+The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) (accepted and landed 2027-01-02). The pages are proved with fixtures.
 
 Session stays the BFF cookie. All calls go through `/api`.
 
