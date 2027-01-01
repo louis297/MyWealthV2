@@ -53,6 +53,10 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedFundTaxChecks.Run_StatesTheTaxSettingsOnTheSetUpDay_FromTheStartDay();
         await RichSeedFundTaxChecks.Run_StoresTheTaxDetailsOfTheUnitHolders_ByTheirAdviser();
         await RichSeedFundTaxChecks.Run_StatesATargetMixWithThreeRanges_ThatHoldsFromTheFirstDay();
+        await RichSeedFundTaxChecks.Run_StoresAnIncomeAnAttributionAndACheckOfTheLimits_ForEveryDayOfTheFund();
+        await RichSeedFundTaxChecks.Run_AppliesTheFirstQuarter_WithALineOfEachUnitHolder_AndLeavesItsPaymentDue();
+        await RichSeedFundTaxChecks.Run_OpensThreeBreachesInTheFirstDays_AndEndsEachWhenItIsBackInside();
+        await RichSeedFundTaxChecks.Run_CarriesTheTotalsOfAnAppliedQuarter_InItsLinesTheRegisterTheLedgerAndTheFundValuation();
 
         await RichSeedPeopleChecks.Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo();
         await RichSeedPeopleChecks.Run_CustomersCanSignInWithTheDevelopmentPassword();
@@ -98,7 +102,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRunsChecks.Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin();
         await RichSeedRunsChecks.Run_StoresEveryPastDayOfEachRichCustodialAccount();
         await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
-        await RichSeedRunsChecks.Run_StartsTheValuationRunTwice_AndTheOtherRunsOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
+        await RichSeedRunsChecks.Run_StartsAValuationRunForEachQuarterEndAndTwoThroughTheLastFinalDay_AndTheOtherRunsOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
 
         await RichSeedRequestsChecks.Run_LeavesBankAccountChecksInEachStatus();
         await RichSeedRequestsChecks.Run_LeavesWithdrawalsInEachStatus_RequestedByAnAdviser_DecidedByTheTenantAdmin();
@@ -124,6 +128,9 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
         await RichSeedFirmWorkChecks.Run_ClosesACustodialAccountWithAnAccountClosure();
         await RichSeedFirmWorkChecks.Run_ReconcilesEachClientMoneyAndSafekeepingAccount();
+
+        // Rich-seed-fund-tax R22: after the counts of the runs, because this is one run more.
+        await RichSeedFundTaxChecks.AFurtherRunThroughTheSameDay_StoresNothingOfTheFund(DevelopmentIdentitySeeder.SystemAdminEmail);
 
         // R5 (tenants R17): demo2 is untouched.
         (await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).ShouldBe(demo2);

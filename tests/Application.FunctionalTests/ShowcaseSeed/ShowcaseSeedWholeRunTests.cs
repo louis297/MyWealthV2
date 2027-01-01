@@ -86,7 +86,7 @@ public class ShowcaseSeedWholeRunTests : TestBase
         await EveryoneSignsInWithTheOperatorsPasswordOnlyAsync();
 
         // R10: the runs name the bootstrap SystemAdmin.
-        await RichSeedRunsChecks.Run_StartsTheValuationRunTwice_AndTheOtherRunsOnce_AsTheSystemAdmin(OwnerEmail);
+        await RichSeedRunsChecks.Run_StartsAValuationRunForEachQuarterEndAndTwoThroughTheLastFinalDay_AndTheOtherRunsOnce_AsTheSystemAdmin(OwnerEmail);
 
         // R13, R16: the real rows are kept, no Seed row lies after a live series' first real row, and every row the
         // seed wrote has the source Seed.

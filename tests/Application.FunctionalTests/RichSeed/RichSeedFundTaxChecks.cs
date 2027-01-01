@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Application.ManagedFunds.Tax;
+using MyWealthV2.Application.Valuations.Runs;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
@@ -175,6 +176,186 @@ internal static class RichSeedFundTaxChecks
         var firstRun = await db.ValuationRuns.AsNoTracking().Where(row => row.TenantId == fund.TenantId).MinAsync(row => row.StartedAt);
         mix.CreatedAt.ShouldBeLessThan(firstRun);
     }
+
+    // R13, R14: each is a record that only a run stores, one for every day from the start day.
+    internal static async Task Run_StoresAnIncomeAnAttributionAndACheckOfTheLimits_ForEveryDayOfTheFund()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        (fund.IncomeThrough, fund.AttributedThrough, fund.LimitsCheckedThrough).ShouldBe((fund.ValuedThrough, fund.ValuedThrough, fund.DealtThrough));
+        var days = Enumerable.Range(0, fund.ValuedThrough!.Value.DayNumber - fund.StartDate.DayNumber + 1).Select(fund.StartDate.AddDays).ToList();
+
+        var incomes = await db.FundIncomes.AsNoTracking().Include(row => row.Lines).Where(row => row.ManagedFundId == fund.Id).OrderBy(row => row.Date).ToListAsync();
+        incomes.Select(row => row.Date).ShouldBe(days);
+        incomes.ShouldAllBe(row => row.Complete);
+        var lines = incomes.SelectMany(row => row.Lines).ToList();
+        lines.Select(row => (row.Kind, row.Status)).Distinct().ShouldBe(
+        [
+            (FundIncomeLineKind.Holding, FundIncomeLineStatus.Income),
+            (FundIncomeLineKind.Disposal, FundIncomeLineStatus.NotIncome),
+            (FundIncomeLineKind.ManagementFee, FundIncomeLineStatus.Deduction)
+        ], ignoreOrder: true);
+
+        // Nobody held a unit at the start of the first day.
+        var attributions = await db.FundAttributions.AsNoTracking().Where(row => row.ManagedFundId == fund.Id).OrderBy(row => row.Date).ToListAsync();
+        attributions.Select(row => (row.Date, row.LineCount)).ShouldBe(days.Select(day => (day, day == fund.StartDate ? 0 : 25)));
+
+        var checks = await db.FundLimitChecks.AsNoTracking().Include(row => row.Lines).Where(row => row.ManagedFundId == fund.Id).OrderBy(row => row.Date).ToListAsync();
+        checks.Select(row => row.Date).ShouldBe(days);
+        checks.ShouldAllBe(row => row.Lines.Count == 5 && row.InvestorCount >= 23);
+        checks.SelectMany(row => row.Lines).Where(row => row.Group == FundLimitGroup.PieRequirement).ShouldAllBe(row => row.Status == FundLimitStatus.Inside);
+        // The fund has nothing on its first day, so its ranges cannot be checked.
+        checks.Where(row => !row.Complete).Select(row => row.Date).ShouldBe([fund.StartDate]);
+    }
+
+    // R12, R15, R23: the first quarter of the fund is applied on every run day; the second when a pricing day follows it.
+    internal static async Task Run_AppliesTheFirstQuarter_WithALineOfEachUnitHolder_AndLeavesItsPaymentDue()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var quarters = await QuartersAsync(db, fund);
+        quarters.Select(row => row.To).ShouldBe(RichSeedFundTaxPlan.RunsThrough(RunDay).Where(FundUpdateQuarter.IsQuarterEnd));
+        quarters[0].Status.ShouldBe(FundTaxQuarterStatus.Applied);
+        quarters.ShouldAllBe(row => row.Status == FundTaxQuarterStatus.Applied || row.Status == FundTaxQuarterStatus.Ready);
+        (await db.UnitPrices.AnyAsync(row => row.Status == UnitPriceStatus.Held)).ShouldBeFalse();
+
+        var people = await db.DomainUsers.AsNoTracking().ToDictionaryAsync(person => person.Id);
+        var profiles = await db.CustomerTaxProfiles.AsNoTracking().ToDictionaryAsync(row => row.UserId);
+        var twenty = RichSeedFundTaxPlan.Investors.ToDictionary(row => row.Customer.Email);
+        foreach (var quarter in quarters)
+        {
+            quarter.Complete.ShouldBeTrue();
+            (quarter.Lines.Count, quarter.Lines.Select(line => line.AccountId).Distinct().Count())
+                .ShouldBe(quarter.To == fund.StartDate ? (0, 0) : (25, 25));
+            foreach (var line in quarter.Lines)
+            {
+                var person = people[line.CustomerUserId];
+                (line.RatePercent, line.RateBasis).ShouldBe(twenty.TryGetValue(person.Email, out var investor)
+                    ? RateOf(investor, fund.StartDate, quarter.To)
+                    : person.Email == "rich-customer-02@localhost"
+                        ? (17.5m, InvestorRateBasis.Notified)
+                        : WithoutNotice(profiles.GetValueOrDefault(person.Id)), person.Email);
+            }
+        }
+
+        foreach (var quarter in quarters.Where(row => row.Status == FundTaxQuarterStatus.Applied))
+        {
+            // The first pricing day after the quarter.
+            var next = quarter.To.AddDays(1);
+            quarter.AppliedDay.ShouldBe(next.DayOfWeek switch { DayOfWeek.Saturday => next.AddDays(2), DayOfWeek.Sunday => next.AddDays(1), _ => next });
+            (quarter.PaymentStatus, quarter.PaymentStatementLineId)
+                .ShouldBe((quarter.TaxPayable == 0m ? FundTaxPaymentStatus.None : FundTaxPaymentStatus.Due, null));
+            quarter.Lines.ShouldAllBe(line => line.Outcome != FundTaxLineOutcome.ZeroRated && line.Outcome != FundTaxLineOutcome.Exited);
+        }
+    }
+
+    // R19: the fund is owed its first money, then holds it as cash, then buys.
+    internal static async Task Run_OpensThreeBreachesInTheFirstDays_AndEndsEachWhenItIsBackInside()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var breaches = await db.FundLimitBreaches.AsNoTracking()
+            .Where(row => row.ManagedFundId == fund.Id && row.Source == LimitBreachSource.Measured).ToListAsync();
+
+        breaches.ShouldAllBe(row => row.Group == FundLimitGroup.InvestmentPolicy && row.Kind == FundLimitKind.MixRange);
+        breaches.Where(row => row.FirstDay <= fund.StartDate.AddDays(3)).Select(row => (row.Category, row.Status, row.EndReason)).ShouldBe(
+        [
+            (AssetCategory.AustralasianEquities, LimitBreachStatus.Ended, LimitBreachEndReason.BackInside),
+            (AssetCategory.InternationalEquities, LimitBreachStatus.Ended, LimitBreachEndReason.BackInside),
+            (AssetCategory.CashAndCashEquivalents, LimitBreachStatus.Ended, LimitBreachEndReason.BackInside)
+        ], ignoreOrder: true);
+    }
+
+    // R22: what an applied quarter did is the same in every record that carries it.
+    internal static async Task Run_CarriesTheTotalsOfAnAppliedQuarter_InItsLinesTheRegisterTheLedgerAndTheFundValuation()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var applied = (await QuartersAsync(db, fund)).Where(row => row.Status == FundTaxQuarterStatus.Applied).ToList();
+        applied.ShouldNotBeEmpty();
+        var unitId = await db.Instruments.Where(row => row.ManagedFundId == fund.Id).Select(row => row.Id).SingleAsync();
+        foreach (var quarter in applied)
+        {
+            quarter.TaxPayable.ShouldBe(quarter.Lines.Sum(line => line.Amount!.Value));
+            var moved = quarter.Lines.Where(line => line.Units > 0m).ToList();
+            var ids = moved.Select(line => line.Id).ToList();
+            var register = await db.UnitRegisterLines.AsNoTracking()
+                .Where(row => row.FundTaxLineId != null && ids.Contains(row.FundTaxLineId.Value)).ToDictionaryAsync(row => row.FundTaxLineId!.Value);
+            foreach (var line in moved)
+            {
+                var signed = line.Outcome == FundTaxLineOutcome.UnitsIssued ? line.Units!.Value : -line.Units!.Value;
+                var entry = register[line.Id];
+                (entry.AccountId, entry.Date, entry.SignedUnits, entry.TransactionId)
+                    .ShouldBe((line.AccountId, quarter.AppliedDay!.Value, signed, line.TransactionId!.Value));
+                var leg = await db.TransactionSecurityLegs.AsNoTracking().SingleAsync(row => row.TransactionId == entry.TransactionId);
+                (leg.AccountId, leg.InstrumentId, leg.Quantity).ShouldBe((line.AccountId, unitId, signed));
+            }
+
+            (quarter.UnitsIssued - quarter.UnitsCancelled).ShouldBe(register.Values.Sum(row => row.SignedUnits));
+            await ShouldOweFromTheDayAfterAsync(db, fund, quarter);
+        }
+
+        // What a unit holder has is what the register says.
+        var units = (await db.UnitRegisterLines.AsNoTracking().Where(row => row.ManagedFundId == fund.Id).ToListAsync())
+            .GroupBy(row => row.AccountId).Select(lines => (AccountId: lines.Key, Units: lines.Sum(line => line.SignedUnits)));
+        (await db.Holdings.AsNoTracking().Where(row => row.InstrumentId == unitId).ToListAsync())
+            .Select(row => (row.AccountId, row.Quantity)).ShouldBe(units, ignoreOrder: true);
+    }
+
+    // R22: a run finds nothing of the past left to store.
+    internal static async Task AFurtherRunThroughTheSameDay_StoresNothingOfTheFund(string systemAdminEmail)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        fund.AttributedThrough.ShouldNotBeNull();
+        var systemAdmin = await db.DomainUsers.AsNoTracking().SingleAsync(person => person.Email == systemAdminEmail);
+        var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == fund.TenantId);
+
+        var id = await FunctionalTestSetup.WebApiServices.GetRequiredService<IRichSeedActor>().SendAsync(
+            systemAdmin.PublicId,
+            new StartValuationRunCommand { TenantId = tenant.PublicId, ThroughDate = fund.ValuedThrough!.Value.ToString("yyyy-MM-dd") },
+            CancellationToken.None);
+
+        var run = await db.ValuationRuns.AsNoTracking().SingleAsync(row => row.PublicId == id);
+        (run.FundDaysValued, run.FundIncomeDays, run.FundAttributionDays, run.FundTaxQuartersWorkedOut, run.FundTaxLinesApplied).ShouldBe((0, 0, 0, 0, 0));
+        (run.FundLimitChecks, run.FundLimitBreachesOpened, run.FundLimitBreachesEnded, run.PricingErrorsApplied, run.FundsFailed).ShouldBe((0, 0, 0, 0, 0));
+    }
+
+    /// <summary>R9: the rate of an investor in a quarter that ends on <paramref name="to"/>: that of the latest notice on or before it.</summary>
+    private static (decimal, InvestorRateBasis) RateOf(PlannedFundInvestor investor, DateOnly start, DateOnly to) =>
+        RichSeedFundTaxPlan.NoticesOf(investor, start, RunDay).Where(row => row.NotifiedOn <= to).Select(row => (decimal?)row.RatePercent).LastOrDefault() is { } rate
+            ? (rate, InvestorRateBasis.Notified)
+            : WithoutNotice(investor.Customer.TaxProfile!.Residency, investor.Customer.TaxProfile.IrdNumberHeld);
+
+    private static (decimal, InvestorRateBasis) WithoutNotice(CustomerTaxProfile? profile) =>
+        WithoutNotice(profile?.TaxResidency ?? TaxResidency.NewZealand, profile?.IrdNumberHeld ?? false);
+
+    private static (decimal, InvestorRateBasis) WithoutNotice(TaxResidency residency, bool irdNumberHeld) =>
+        (28m, residency == TaxResidency.Overseas ? InvestorRateBasis.NonResident
+            : irdNumberHeld ? InvestorRateBasis.NotNotified : InvestorRateBasis.NoIrdNumber);
+
+    /// <summary>Fund-tax R27: what the quarter owes, or is owed, is a line of each fund valuation from the day after it was applied.</summary>
+    private static async Task ShouldOweFromTheDayAfterAsync(ApplicationDbContext db, ManagedFund fund, FundTaxQuarter quarter)
+    {
+        var valuations = await db.FundValuations.AsNoTracking().Include(row => row.Lines)
+            .Where(row => row.ManagedFundId == fund.Id && row.Date >= quarter.AppliedDay).OrderBy(row => row.Date).ToListAsync();
+        foreach (var valuation in valuations)
+        {
+            var owed = valuation.Lines.Where(line => line.FundTaxQuarterId == quarter.Id).Select(line => (line.Kind, line.Amount));
+            owed.ShouldBe(
+                valuation.Date == quarter.AppliedDay || quarter.TaxPayable == 0m ? []
+                : quarter.TaxPayable > 0m ? [(FundValuationLineKind.TaxPayable, quarter.TaxPayable.Value)]
+                : [(FundValuationLineKind.TaxReceivable, -quarter.TaxPayable!.Value)], valuation.Date.ToString("O"));
+        }
+    }
+
+    private static Task<List<FundTaxQuarter>> QuartersAsync(ApplicationDbContext db, ManagedFund fund) =>
+        db.FundTaxQuarters.AsNoTracking().Include(row => row.Lines).Where(row => row.ManagedFundId == fund.Id).OrderBy(row => row.To).ToListAsync();
 
     private static Task<ManagedFund> FundAsync(ApplicationDbContext db) =>
         db.ManagedFunds.AsNoTracking().SingleAsync(row => row.Name == RichSeedManagedFund.Name);
