@@ -18,6 +18,12 @@ export type FundTaxSettings = {
   waitingFor: FundIncomeWait | null;
   statedBy: { id: string; name: string };
   statedAt: string;
+  /** fund-limits R24, R34: the last day for which the firm states the fund as one, null without one, and who stated that day. */
+  multiRatePieTo: string | null;
+  lastDayStatedBy: { id: string; name: string } | null;
+  lastDayStatedAt: string | null;
+  /** Whether that day has passed. The settings cannot be written again then. */
+  ended: boolean;
   /** fund-tax-statements R7: the nine digits, or null while none is set. */
   irdNumber: string | null;
   rowVersion: string;

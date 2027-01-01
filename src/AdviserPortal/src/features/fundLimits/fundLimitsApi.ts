@@ -172,6 +172,11 @@ export const fundLimitsApi = api.injectEndpoints({
       query: ({ fundId, breachId, body }) => ({ url: `${base(fundId)}/limit-breaches/${breachId}/withdraw`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
+    // fund-limits R24: a day, or null to take it away.
+    stateLastPieDay: builder.mutation<void, { fundId: string; body: { multiRatePieTo: string | null; rowVersion: string } }>({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings/last-day`, method: "PUT", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     // fund-limits R18: it adds a row and takes no `rowVersion`, so two people who assess at the same time are both kept.
     assessLimitBreach: builder.mutation<{ id: string }, { fundId: string; breachId: string; body: NewLimitBreachAssessment }>({
       query: ({ fundId, breachId, body }) => ({ url: `${base(fundId)}/limit-breaches/${breachId}/assessments`, method: "POST", body }),
@@ -190,4 +195,5 @@ export const {
   useEndLimitBreachMutation,
   useWithdrawLimitBreachMutation,
   useAssessLimitBreachMutation,
+  useStateLastPieDayMutation,
 } = fundLimitsApi;

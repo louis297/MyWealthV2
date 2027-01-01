@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { LastPieDaySection } from "@/features/fundLimits/LastPieDaySection";
 import { type FundTaxQuarterSummary, useGetFundTaxQuartersQuery, useRemoveFundTaxSettingsMutation } from "@/features/fundTax/fundTaxApi";
 import { FundIrdNumber } from "@/features/fundTax/FundIrdNumber";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
@@ -103,6 +104,7 @@ export function FundTaxOverviewTab() {
       </Section>
       {settings ? <FundIrdNumber settings={settings} /> : null}
       {settings && fund.openFundTaxQuarters > 0 ? <OpenQuarters /> : null}
+      {settings ? <LastPieDaySection settings={settings} /> : null}
       {/* Beside the section, since a refusal stays in the dialog when the fund, read again, has no tax settings any more. */}
       {removing ? (
         <FundDialog
