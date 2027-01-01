@@ -2,8 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, json, problem } from "@/test/fees";
-import { renderTax, settingsCall, T, taxedFund, taxSettings } from "@/test/fundTax";
-import { F, noContent, requestsOf } from "@/test/managedFunds";
+import { attributedFund, attributedReads, notApplied, quartersCall, quarterSummary, renderTax, settingsCall, T, taxedFund, taxSettings } from "@/test/fundTax";
+import { F, noContent, page, queriesTo, requestsOf } from "@/test/managedFunds";
 
 const untaxed = (overrides: Record<string, unknown> = {}) => taxedFund({ multiRatePieFrom: null, incomeThrough: null, ...overrides });
 const pending = {
@@ -73,6 +73,7 @@ describe("Overview of a fund with tax settings (adviser-portal-fund-income FI12)
       "Attribution period": "A day",
       "Tax is worked out": "Each quarter",
       "Income worked out through": "2027-10-07",
+      "Attributed through": "Not yet",
       "Valued through": "2027-10-07",
       "Stated by": "Alex Admin, 2027-09-20 15:14",
     });
@@ -193,5 +194,54 @@ describe("Remove (adviser-portal-fund-income FI7, FI14)", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(requestsOf(requests, "GET", F)).toHaveLength(2);
     expect(requestsOf(requests, "GET", settingsCall)).toHaveLength(2);
+  });
+});
+
+describe("What the tax of a fund has come to, on Overview (adviser-portal-fund-tax FT22)", () => {
+  const openQuarters = async () => (await screen.findByRole("heading", { level: 2, name: "Open quarters" })).closest("section") as HTMLElement;
+  const waits = "text-status-attention-foreground";
+
+  it("shows the day the fund is attributed through", async () => {
+    renderTax(T, attributedReads);
+
+    expect(grid(await section())["Attributed through"]).toBe("2027-12-31");
+  });
+
+  it("names each open quarter and what it waits for, from one call", async () => {
+    const { requests } = renderTax(T, {
+      ...attributedReads, [F]: attributedFund({ openFundTaxQuarters: 4 }),
+      [quartersCall]: page([
+        quarterSummary({ id: "q-4", quarter: 4, ...notApplied, status: "Held", complete: false }),
+        quarterSummary({ id: "q-3", quarter: 3, ...notApplied, status: "Ready" }),
+        quarterSummary({ id: "q-2", quarter: 2, paymentStatus: "Due" }),
+        quarterSummary({ id: "q-1", quarter: 1, paymentStatus: "Due", taxPayable: -42 }),
+      ]),
+    });
+
+    const block = await openQuarters();
+    await waitFor(() => expect(within(block).getAllByRole("listitem").map((item) => [item.textContent, item.classList.contains(waits)])).toEqual([
+      ["Quarter 4 of tax year 2028 is held: a person releases it.", true],
+      ["Quarter 3 of tax year 2028 is ready: the next valuation run applies it.", false],
+      ["Quarter 2 of tax year 2028: 120.53 NZD to pay to Inland Revenue is not recorded as paid.", true],
+      ["Quarter 1 of tax year 2028: a refund from Inland Revenue is not recorded as received.", true],
+    ]));
+    expect(within(block).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
+      ["q-4", "q-3", "q-2", "q-1"].map((id) => `${T}/quarters/${id}`),
+    );
+    expect(queriesTo(requests, quartersCall)).toEqual([{ open: "true", pageSize: "20" }]);
+  });
+
+  it("has no part for the open quarters, and sends no call, with a count of 0", async () => {
+    const { requests } = renderTax(T, attributedReads);
+
+    await section();
+    expect(screen.queryByRole("heading", { name: "Open quarters" })).not.toBeInTheDocument();
+    expect(requestsOf(requests, "GET", quartersCall)).toHaveLength(0);
+  });
+
+  it("says that the open quarters could not be read", async () => {
+    renderTax(T, { ...attributedReads, [F]: attributedFund({ openFundTaxQuarters: 1 }), [quartersCall]: () => problem(500, {}) });
+
+    await waitFor(async () => expect(await openQuarters()).toHaveTextContent("The open quarters could not be read."));
   });
 });

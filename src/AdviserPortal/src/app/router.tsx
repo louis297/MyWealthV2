@@ -10,6 +10,7 @@ import {
   AccountOverviewTab,
   AccountSettingsTab,
 } from "@/features/accounts/AccountDetailPage";
+import { AccountFundTaxPage } from "@/features/accounts/AccountFundTax";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { CreateAccountPage } from "@/features/accounts/CreateAccountPage";
 import { CreateCustomerPage } from "@/features/customers/CreateCustomerPage";
@@ -240,6 +241,8 @@ export const appRoutes: RouteObject[] = [
                 children: [
                   { index: true, element: <AccountOverviewTab /> },
                   { path: "holdings", element: <AccountHoldingsTab /> },
+                  // adviser-portal-fund-tax FT31: a page under the tab Holdings.
+                  { path: "fund-tax", element: <AccountFundTaxPage /> },
                   { path: "activity", element: <AccountActivityTab /> },
                   { path: "valuation", element: <AccountValuationPage /> },
                   {

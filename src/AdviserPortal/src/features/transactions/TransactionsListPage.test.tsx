@@ -15,6 +15,7 @@ import {
 } from "@/test/outsideDate";
 import { filterBar } from "@/test/fieldWidths";
 import { feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { taxCancellation, taxIssue } from "@/test/fundTax";
 import { page as pageOf, pathOf } from "@/test/managedFunds";
 import { unitCompensation } from "@/test/pricingErrors";
 import { A, renderDealing, unitIssue } from "@/test/unitDealing";
@@ -583,5 +584,24 @@ describe("TransactionsListPage of a deal in units (adviser-portal-fund-dealing U
     expect(screen.getByRole("link", { name: "Units cancelled" })).toBeInTheDocument();
     // adviser-portal-fund-pricing-errors PE32.
     expect(screen.getByRole("link", { name: "Compensation for a pricing error" })).toBeInTheDocument();
+  });
+});
+
+describe("TransactionsListPage of the tax of a fund (adviser-portal-fund-tax FT35)", () => {
+  const taxed = pageOf([taxCancellation(), taxIssue({ id: "t-2" })]);
+
+  it.each([
+    ["on the list", () => {
+      stubBrowser("/transactions");
+      renderFees(feeUser(), [{ path: "/transactions", element: <TransactionsListPage /> }], "/transactions", (request) =>
+        pathOf(request) === "/transactions" ? taxed.clone() : undefined);
+    }],
+    ["on the tab Activity of its account", () => {
+      renderDealing(`${A}/activity`, { "/transactions": taxed });
+    }],
+  ])("names the type by what it is for, %s", async (_where, show) => {
+    show();
+    expect(await screen.findByRole("link", { name: "Units cancelled for tax" })).toHaveAttribute("href", `/transactions/${unitIssue().id}`);
+    expect(screen.getByRole("link", { name: "Units issued for a tax credit" })).toBeInTheDocument();
   });
 });

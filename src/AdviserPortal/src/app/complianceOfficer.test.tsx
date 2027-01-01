@@ -453,6 +453,74 @@ describe("the pages of the tax of a fund for a ComplianceOfficer (adviser-portal
   });
 });
 
+describe("the pages of the tax of the unit holders for a ComplianceOfficer (adviser-portal-fund-tax FT32)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  const { T, attributionsCall, holdersCall, quarterCall, quarterId, quartersCall } = fundTax;
+  const day = `${attributionsCall}/2027-12-31`;
+  const quarterPath = `${T}/quarters/${quarterId}`;
+  const accountPath = `/accounts/${officerWorld.custodialId}/fund-tax`;
+  const lines = pageOf([fundTax.taxLine()]);
+  const title = `Tax of ${fundName}`;
+  /** The tax of a fund with `quarter`, and the account of a unit holder. */
+  const world = (quarter: unknown) => {
+    const reads = fundReads({
+      ...fundTax.attributedReads,
+      [attributionsCall]: pageOf([fundTax.attributionSummary()]),
+      [day]: fundTax.attribution(),
+      [`${day}/lines`]: pageOf([fundTax.attributionLine()]),
+      [quartersCall]: pageOf([fundTax.quarterSummary()]),
+      [quarterCall]: quarter,
+      [`${quarterCall}/lines`]: lines,
+      [holdersCall]: pageOf([fundTax.unitHolder()]),
+      [`/accounts/${officerWorld.custodialId}/fund-tax-lines`]: pageOf([fundTax.accountTaxLine()]),
+    });
+    const signedIn = officerWorld.signedIn(officer());
+    return (request: Request) => reads(request) ?? signedIn(request);
+  };
+
+  it.each<[string, string, string, unknown, string, string[]]>([
+    ["the tab Attribution", `${T}/attributions`, title, null, "table:Attribution by the day", []],
+    ["the attribution of a day", `${T}/attributions/2027-12-31`, title, null, "table:Lines", []],
+    ["the tab Quarters", `${T}/quarters`, title, null, "table:Quarters", []],
+    ["a quarter that is held", quarterPath, title, fundTax.heldQuarter(), "text:Held", ["Release"]],
+    ["a quarter with a payment to record", quarterPath, title, fundTax.dueQuarter(), "text:The fund owes Inland Revenue 120.53 NZD.", ["Record the payment"]],
+    ["a quarter that is paid", quarterPath, title, fundTax.quarter(), "text:120.53 NZD, from the fund to Inland Revenue. Recorded by Alex Admin", ["Bank receipt"]],
+    ["the tab Unit holders", `${T}/unit-holders`, title, null, "table:Unit holders", ["Tax details"]],
+    ["the tax lines of an account", accountPath, officerWorld.custodial.name, null, "table:Tax lines", []],
+  ])("opens %s with every line open, no action and no call outside its reads", async (_page, path, heading, quarter, shown, absent) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world(quarter));
+
+    expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+    const main = within(screen.getByRole("main"));
+    const [kind, words] = shown.split(":");
+    expect((await (kind === "table" ? main.findAllByRole("table", { name: words }) : main.findAllByText(words, { exact: false }))).length).toBeGreaterThan(0);
+    if (path === quarterPath || path === accountPath) {
+      fireEvent.click(await main.findByRole("button", { name: "Working" }));
+      expect(main.getByText("Income attributed in the quarter")).toBeInTheDocument();
+    }
+    for (const name of [...absent, "Notices of the customer"]) {
+      expect(main.queryByRole("button", { name }) ?? main.queryByRole("link", { name })).toBeNull();
+    }
+    const buttons = main.queryAllByRole("button").filter((button) => !button.closest("header"));
+    const names = buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "");
+    expect(names.filter((name) => !/^(Previous|Next|Working|Copy id)$/.test(name))).toEqual([]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(requests.filter((request) => request.method !== "GET" || /statement-lines|tax-profile/.test(request.url))).toEqual([]);
+  });
+
+  it("shows /forbidden on the form of the payment, and sends no call for it", async () => {
+    const { requests } = renderPortal(officer(), appRoutes, `${quarterPath}/record-payment`, world(fundTax.dueQuarter()));
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    expect(requests.filter((request) => /statement-lines|tax-quarters/.test(request.url))).toEqual([]);
+  });
+});
+
 describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-fund-dealing UD26)", () => {
   beforeEach(() => {
     sessionStorage.clear();

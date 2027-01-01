@@ -11,11 +11,11 @@ const list = "/managed-funds";
 const behind = "The income of this fund is behind its valuation.";
 const named = (id: string, name: string, overrides: Record<string, unknown> = {}) => taxedFund({ id, name, ...overrides });
 
-describe("The page Fund tax (adviser-portal-fund-income FI4)", () => {
+describe("The page Fund tax (adviser-portal-fund-income FI4; adviser-portal-fund-tax FT23)", () => {
   it("shows each fund with the state of its tax, in the order of the read, from the one list call", async () => {
     const { requests } = renderTax(path, {
       [list]: page([
-        taxedFund({ incomeThrough: "2027-10-05", valuedThrough: "2027-10-07" }),
+        taxedFund({ incomeThrough: "2027-10-05", valuedThrough: "2027-10-07", attributedThrough: "2027-10-04", openFundTaxQuarters: 2 }),
         named("f2", "Example Growth Fund", { incomeThrough: null, valuedThrough: null, multiRatePieFrom: "2027-11-01" }),
         named("f3", "Example Income Fund", { multiRatePieFrom: null, incomeThrough: null, baseCurrency: "USD", status: "Closed", isActive: false }),
       ]),
@@ -23,13 +23,17 @@ describe("The page Fund tax (adviser-portal-fund-income FI4)", () => {
 
     const table = await screen.findByRole("table", { name: "Funds" });
     expect(tableRows(table)).toEqual([
-      ["Fund", "Base currency", "Status", "Tax settings from", "Income worked out through", "Valued through"],
-      [`${fundName}${behind}`, "NZD", "Open", "2027-10-01", "2027-10-05", "2027-10-07"],
-      ["Example Growth Fund", "NZD", "Open", "2027-11-01", "Not worked out yet", "Not valued yet"],
-      ["Example Income Fund", "USD", "Closed", "No tax settings", "", "2027-10-07"],
+      ["Fund", "Base currency", "Status", "Tax settings from", "Income worked out through", "Valued through", "Attributed through", "Open quarters"],
+      [`${fundName}${behind}`, "NZD", "Open", "2027-10-01", "2027-10-05", "2027-10-07", "2027-10-04", "2"],
+      ["Example Growth Fund", "NZD", "Open", "2027-11-01", "Not worked out yet", "Not valued yet", "Not yet", "0"],
+      ["Example Income Fund", "USD", "Closed", "No tax settings", "", "2027-10-07", "", ""],
     ]);
-    expect(numericColumns(table)).toEqual(numericOnly([]));
+    expect(numericColumns(table)).toEqual(numericOnly(["Open quarters"]));
     expect(within(table).getByRole("link", { name: fundName })).toHaveAttribute("href", `${F}/tax`);
+    const [some, none] = ["2", "0"].map((count) => within(table).getByRole("link", { name: count }));
+    expect(some).toHaveAttribute("href", `${F}/tax/quarters?open=true`);
+    expect(some).toHaveClass("text-status-attention-foreground");
+    expect(none).not.toHaveClass("text-status-attention-foreground");
     expect(screen.getByRole("heading", { level: 1, name: "Fund tax" })).toBeInTheDocument();
     expect(screen.getAllByText("Every date on this page is a UTC date.")).toHaveLength(1);
     expect(requests.filter((request) => request.url.includes(list)).map((request) => new URL(request.url).pathname)).toEqual([`/api${list}`]);
@@ -69,7 +73,7 @@ describe("The page Fund tax (adviser-portal-fund-income FI4)", () => {
 
     await screen.findByRole("table", { name: "Funds" });
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Previous", "Next"]);
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([fundName]);
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([fundName, "0"]);
     expect(router.state.location.pathname).toBe(path);
   });
 });

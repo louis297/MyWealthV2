@@ -10,6 +10,10 @@ export type TaxProfile = {
   /** due-diligence-entities R38: the rates this Customer may choose, lowest first. */
   rwtRates: number[];
   withholding: { kind: string; ratePercent: number; basis: string };
+  /** fund-tax R37: what the Customer notified last, the rates a notice may have, lowest first, and what a quarter that ended today uses. */
+  investorRate: { ratePercent: number; notifiedOn: string } | null;
+  investorRates: number[];
+  fundTaxRate: { ratePercent: number; basis: string };
   updatedBy: { id: string; name: string } | null;
   updatedAt: string | null;
   /** Null while no profile is saved (R6). */
@@ -21,6 +25,15 @@ export type TaxProfileBody = {
   irdNumberHeld: boolean;
   rwtRatePercent: number | null;
   rowVersion: string | null;
+};
+
+/** fund-tax R37: an investor rate notice. It is never changed. */
+export type InvestorRateNotice = {
+  id: string;
+  ratePercent: number;
+  notifiedOn: string;
+  recordedBy: { id: string; name: string };
+  recordedAt: string;
 };
 
 /** interest-run R9: `ratePercent` is a rate per year; `from` is in the currency. */
@@ -76,6 +89,15 @@ export const interestApi = api.injectEndpoints({
       query: ({ customerId, body }) => ({ url: `/users/customers/${customerId}/tax-profile`, method: "PUT", body }),
       invalidatesTags: (_result, error, { customerId }) => (error ? [] : [{ type: "TaxProfile", id: customerId }]),
     }),
+    getInvestorRateNotices: builder.query<PagedList<InvestorRateNotice>, { customerId: string; page: number; pageSize: number }>({
+      query: ({ customerId, page, pageSize }) => `/users/customers/${customerId}/tax-profile/investor-rate-notices?page=${page}&pageSize=${pageSize}`,
+      providesTags: (_result, _error, { customerId }) => [{ type: "TaxProfile", id: customerId }],
+    }),
+    // fund-tax R4, R5: a notice has no rowVersion and moves none. What is not stated is null, which the server refuses at its field.
+    recordInvestorRateNotice: builder.mutation<{ id: string }, { customerId: string; body: { ratePercent: number | null; notifiedOn: string | null } }>({
+      query: ({ customerId, body }) => ({ url: `/users/customers/${customerId}/tax-profile/investor-rate-notices`, method: "POST", body }),
+      invalidatesTags: (_result, error, { customerId }) => (error ? [] : [{ type: "TaxProfile", id: customerId }]),
+    }),
     getAllInterestRateSchedules: builder.query<InterestRateSchedule[], void>({
       async queryFn(_arg, _api, _extra, baseQuery) {
         const items: InterestRateSchedule[] = [];
@@ -125,6 +147,8 @@ export const interestApi = api.injectEndpoints({
 export const {
   useGetCustomerTaxProfileQuery,
   useSetCustomerTaxProfileMutation,
+  useGetInvestorRateNoticesQuery,
+  useRecordInvestorRateNoticeMutation,
   useGetAllInterestRateSchedulesQuery,
   useGetInterestRateScheduleQuery,
   useCreateInterestRateScheduleMutation,

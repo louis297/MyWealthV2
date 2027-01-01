@@ -73,8 +73,151 @@ export type FundIncomeLine = {
 /** fund-income R30: one day with its lines, in the order of the server. */
 export type FundIncome = FundIncomeSummary & { managedFundId: string; daysInTaxYear: number; workedOutAt: string; lines: FundIncomeLine[] };
 
-/** The filters of the list, as the address has them: the server says what is wrong with one. */
-type IncomeFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
+/** fund-tax R39: a fund attribution as a list item has it, in NZD. */
+export type FundAttributionSummary = {
+  date: string;
+  taxYear: number;
+  unitsOnIssue: number;
+  taxableAmount: number;
+  attributedAmount: number;
+  unattributedAmount: number;
+  imputationCredits: number;
+  foreignTaxCredits: number;
+  lineCount: number;
+  complete: boolean;
+};
+
+/** fund-tax R39: the attribution of one day. */
+export type FundAttribution = FundAttributionSummary & { managedFundId: string; fundIncomeDate: string; attributedAt: string };
+
+/** fund-tax R39: the part of one Account in the attribution of a day. */
+export type FundAttributionLine = {
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  units: number;
+  amount: number;
+  imputationCredit: number;
+  foreignTaxCredit: number;
+};
+
+/** fund-tax R40: a fund tax quarter as a list item has it. */
+export type FundTaxQuarterSummary = {
+  id: string;
+  taxYear: number;
+  quarter: number;
+  from: string;
+  to: string;
+  status: string;
+  complete: boolean;
+  lineCount: number;
+  attributedAmount: number;
+  /** Null until the quarter is applied. Below 0 for a refund. */
+  taxPayable: number | null;
+  appliedDay: string | null;
+  paymentStatus: string;
+  /** The last day of the month after the quarter, and of the second month after it. */
+  paymentDueOn: string;
+  adjustmentDueOn: string;
+};
+
+/** fund-tax R40, §8.1: a fund tax quarter as its page reads it. The counts and the units are null until it is applied. */
+export type FundTaxQuarter = FundTaxQuarterSummary & {
+  managedFundId: string;
+  incompleteDays: string[];
+  release: { reason: string; by: { id: string; name: string }; at: string } | null;
+  currency: string;
+  totals: {
+    zeroRated: number | null;
+    exited: number | null;
+    unitsCancelledLines: number | null;
+    unitsIssuedLines: number | null;
+    nothingToAdjust: number | null;
+    unitsCancelled: number | null;
+    unitsIssued: number | null;
+    tax: number;
+    foreignTaxCreditsUsed: number;
+    imputationCreditsUsed: number;
+  };
+  price: number | null;
+  appliedAt: string | null;
+  /** Everything but `status` is null when there is nothing to pay. `amount` has no sign: `direction` says which way it goes. */
+  payment: {
+    status: string;
+    amount: number | null;
+    direction: string | null;
+    statementLineId: string | null;
+    transactionId: string | null;
+    recordedBy: { id: string; name: string } | null;
+    recordedAt: string | null;
+  };
+  workedOutAt: string;
+  /** The steps it takes now, the same for every role. */
+  allowed: string[];
+  rowVersion: string;
+};
+
+/** fund-tax R40, §8.1: the tax of one Account for a quarter. The fields from `outcome` on are null until the quarter is applied. */
+export type FundTaxLine = {
+  id: string;
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  attributedAmount: number;
+  ratePercent: number;
+  rateBasis: string;
+  tax: number;
+  foreignTaxCredits: number;
+  foreignTaxCreditsBroughtForward: number;
+  foreignTaxCreditsUsed: number;
+  foreignTaxCreditsCarriedForward: number;
+  foreignTaxCreditsForfeited: number;
+  imputationCredits: number;
+  imputationCreditsUsed: number;
+  netTax: number;
+  outcome: string | null;
+  appliedRatePercent: number | null;
+  price: number | null;
+  heldBefore: number | null;
+  units: number | null;
+  amount: number | null;
+  transactionId: string | null;
+  appliedAt: string | null;
+};
+
+/** fund-tax R38: an Account that holds units, with what decides the rate of a quarter that ended today. */
+export type UnitHolderTax = {
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  /** Null for a Customer with no due diligence record. */
+  kindOfHolder: string | null;
+  units: number;
+  taxResidency: string;
+  irdNumberHeld: boolean;
+  becameUnitHolderOn: string;
+  irdNumberDueBy: string;
+  irdNumberOverdue: boolean;
+  investorRate: { ratePercent: number; notifiedOn: string } | null;
+  fundTaxRate: { ratePercent: number; basis: string };
+};
+
+/** fund-tax R41: a tax line as its Account reads it. Only a quarter that is applied is in the list. */
+export type AccountFundTaxLine = FundTaxLine & {
+  managedFundId: string;
+  managedFundName: string;
+  symbol: string;
+  taxYear: number;
+  quarter: number;
+  from: string;
+  to: string;
+};
+
+/** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
+type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
 /** fund-income R5: the day that the firm states. An empty one is null, which the server refuses at its field. */
 type StatedDay = { multiRatePieFrom: string | null };
@@ -89,13 +232,68 @@ export const fundTaxApi = api.injectEndpoints({
       query: (fundId) => `${base(fundId)}/tax-settings`,
       providesTags: ["ManagedFund"],
     }),
-    getFundIncomes: builder.query<PagedList<FundIncomeSummary>, { fundId: string; page: number; pageSize: number } & IncomeFilters>({
+    getFundIncomes: builder.query<PagedList<FundIncomeSummary>, { fundId: string; page: number; pageSize: number } & DayFilters>({
       query: ({ fundId, ...args }) => `${base(fundId)}/income${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
     getFundIncome: builder.query<FundIncome, { fundId: string; date: string }>({
       query: ({ fundId, date }) => `${base(fundId)}/income/${date}`,
       providesTags: ["ManagedFund"],
+    }),
+    getFundAttributions: builder.query<PagedList<FundAttributionSummary>, { fundId: string; page: number; pageSize: number } & DayFilters>({
+      query: ({ fundId, ...args }) => `${base(fundId)}/attributions${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundAttribution: builder.query<FundAttribution, { fundId: string; date: string }>({
+      query: ({ fundId, date }) => `${base(fundId)}/attributions/${date}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundAttributionLines: builder.query<
+      PagedList<FundAttributionLine>,
+      { fundId: string; date: string; accountId?: string; page: number; pageSize: number }
+    >({
+      query: ({ fundId, date, ...args }) => `${base(fundId)}/attributions/${date}/lines${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundTaxQuarters: builder.query<
+      PagedList<FundTaxQuarterSummary>,
+      { fundId: string; status?: string; taxYear?: string; open?: boolean; page?: number; pageSize: number }
+    >({
+      query: ({ fundId, ...args }) => `${base(fundId)}/tax-quarters${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundTaxQuarter: builder.query<FundTaxQuarter, { fundId: string; quarterId: string }>({
+      query: ({ fundId, quarterId }) => `${base(fundId)}/tax-quarters/${quarterId}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundTaxLines: builder.query<
+      PagedList<FundTaxLine>,
+      { fundId: string; quarterId: string; accountId?: string; outcome?: string; basis?: string; page: number; pageSize: number }
+    >({
+      query: ({ fundId, quarterId, ...args }) => `${base(fundId)}/tax-quarters/${quarterId}/lines${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getUnitHolderTax: builder.query<
+      PagedList<UnitHolderTax>,
+      { fundId: string; basis?: string; irdNumberOverdue?: boolean; page: number; pageSize: number }
+    >({
+      query: ({ fundId, ...args }) => `${base(fundId)}/unit-holder-tax-details${query(args)}`,
+      // A notice, and a change of the tax details of a Customer, move the rate of a quarter.
+      providesTags: (result) => ["ManagedFund", ...(result?.items ?? []).map(({ customerId }) => ({ type: "TaxProfile" as const, id: customerId }))],
+    }),
+    getAccountFundTaxLines: builder.query<PagedList<AccountFundTaxLine>, { accountId: string; page?: number; pageSize: number }>({
+      query: ({ accountId, ...args }) => `/accounts/${accountId}/fund-tax-lines${query(args)}`,
+      providesTags: (_result, _error, { accountId }) => ["ManagedFund", { type: "Account", id: accountId }],
+    }),
+    // fund-tax R18. The quarter, and the count of the open ones on the fund, are read again.
+    releaseFundTaxQuarter: builder.mutation<void, { fundId: string; quarterId: string; body: { reason: string; rowVersion: string } }>({
+      query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/release`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
+    // fund-tax R29. It posts a Transaction on the account of the fund and matches the line of the bank.
+    recordFundTaxPayment: builder.mutation<void, { fundId: string; quarterId: string; body: { statementLineId: string; rowVersion: string } }>({
+      query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/record-payment`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund", "StatementLine", "Transaction", "Account"]),
     }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
@@ -116,6 +314,16 @@ export const {
   useGetFundTaxSettingsQuery,
   useGetFundIncomesQuery,
   useGetFundIncomeQuery,
+  useGetFundAttributionsQuery,
+  useGetFundAttributionQuery,
+  useGetFundAttributionLinesQuery,
+  useGetFundTaxQuartersQuery,
+  useGetFundTaxQuarterQuery,
+  useGetFundTaxLinesQuery,
+  useGetUnitHolderTaxQuery,
+  useGetAccountFundTaxLinesQuery,
+  useReleaseFundTaxQuarterMutation,
+  useRecordFundTaxPaymentMutation,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,

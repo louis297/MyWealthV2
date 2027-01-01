@@ -75,6 +75,8 @@ export function fund(overrides: Record<string, unknown> = {}) {
     openFundChargePayments: 0,
     multiRatePieFrom: null as string | null,
     incomeThrough: null as string | null,
+    attributedThrough: null as string | null,
+    openFundTaxQuarters: 0,
     accounts: [
       { id: fundAccountId, currency: "NZD", name: "Example Balanced Fund NZD", status: "Open" },
       { id: otherFundAccountId, currency: "USD", name: "Example Balanced Fund USD", status: "Open" },
@@ -190,5 +192,12 @@ export function fundsWithHeldPrices(held: number) {
     fund(),
     fund({ id: "no-unit", unit: null }),
   ];
+  return { items, page: 1, pageSize: 100, totalCount: items.length };
+}
+
+/** adviser-portal-fund-tax FT24: the list of the Open funds, one for each number of open fund tax quarters, the first with a held price. */
+export function fundsWithOpenQuarters(...open: number[]) {
+  const items = open.map((openFundTaxQuarters, index) =>
+    fund({ id: `quarters-${index}`, openFundTaxQuarters, unit: index === 0 ? { ...unit, heldDate: "2026-12-23", openPricingErrors: 3 } : null }));
   return { items, page: 1, pageSize: 100, totalCount: items.length };
 }

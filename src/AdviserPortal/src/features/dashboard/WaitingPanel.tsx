@@ -16,6 +16,7 @@ const words: Record<NavCount, string> = {
   custodyMovements: "in suspense",
   transfers: "waiting for approval",
   unitPricesHeld: "to settle",
+  fundTaxQuarters: "open",
   adjustments: "waiting for approval",
 };
 
@@ -23,6 +24,7 @@ const words: Record<NavCount, string> = {
 const lineOf: Partial<Record<NavCount, { label: string; to: string }>> = {
   dueDiligence: { label: "Due diligence", to: "/customers?dueDiligence=Submitted" },
   unitPricesHeld: { label: "Unit prices held", to: "/managed-funds" },
+  fundTaxQuarters: { label: "Fund tax quarters", to: "/fund-tax" },
 };
 
 /**
@@ -54,13 +56,15 @@ export function WaitingPanel({ className }: { className?: string }) {
   const role = me?.role;
   const counts = useNavCounts(role, me?.compliancePermissions);
   const pricingErrors = useOpenPricingErrors(role);
-  // adviser-portal-managed-funds FU2, adviser-portal-fund-pricing-errors PE27: a firm with nothing open on its funds, and most firms
-  // have no fund, sees no line of them. The pricing errors are the count of no nav item, and stand after the held prices.
+  // adviser-portal-managed-funds FU2, adviser-portal-fund-pricing-errors PE27, adviser-portal-fund-tax FT25: a firm with nothing open on
+  // its funds, and most firms have no fund, sees no line of them. The pricing errors are the count of no nav item, and stand after the
+  // held prices.
   const lines = waitingLines(role, me?.compliancePermissions).flatMap(({ label, to, count }): Line[] => {
     const line = { label, to, words: words[count], state: counts[count] };
-    return count === "unitPricesHeld"
-      ? [line, { label: "Pricing errors", to: "/managed-funds", words: "open", state: pricingErrors }].filter(({ state }) => mayWait(state))
-      : [line];
+    const ofFunds = count === "unitPricesHeld"
+      ? [line, { label: "Pricing errors", to: "/managed-funds", words: "open", state: pricingErrors }]
+      : count === "fundTaxQuarters" ? [line] : null;
+    return ofFunds ? ofFunds.filter(({ state }) => mayWait(state)) : [line];
   });
   if (lines.length === 0) {
     return null;

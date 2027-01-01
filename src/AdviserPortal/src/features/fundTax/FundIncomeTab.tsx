@@ -1,9 +1,9 @@
-import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CheckField, FilterBar, Muted, recordLinkClass, TextField } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldMessages, isRefusal, noProblems, problemsOf } from "@/features/dueDiligence/problems";
+import { Filter, TaxYearField } from "@/features/fundTax/filters";
 import { type FundIncomeSummary, useGetFundIncomesQuery } from "@/features/fundTax/fundTaxApi";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
 import { centsText, incomeText, taxLossOfTheDay } from "@/features/fundTax/fundTaxText";
@@ -11,7 +11,6 @@ import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
 import { waitsClass } from "@/features/managedFunds/fundText";
 import { useListParams } from "@/features/managedFunds/useListParams";
 import { Pager } from "@/shared/components/Pager";
-import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 
 function Days({ days }: { days: FundIncomeSummary[] }) {
   const { base } = useFundTaxPage();
@@ -58,37 +57,6 @@ function Days({ days }: { days: FundIncomeSummary[] }) {
   );
 }
 
-/**
- * A filter with the messages of its 400 under it (FI19). It is as wide as the page below 640 px, as a field of the filter bar is, and
- * keeps its place on the line of the others when it has a message.
- */
-function Filter({ messages, children }: { messages?: string[]; children: ReactNode }) {
-  return (
-    <div data-slot="form-part" className="flex w-full flex-col gap-1 self-start sm:w-auto">
-      {children}
-      <FieldMessages messages={messages} />
-    </div>
-  );
-}
-
-/** The tax year is typed, so it is sent once the typing stops. It follows the address when that changes from elsewhere. */
-function TaxYearField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [text, setText] = useState(value);
-  const [followed, setFollowed] = useState(value);
-  const typed = useDebouncedValue(text, 300);
-  if (value !== followed) {
-    setFollowed(value);
-    setText(value);
-  }
-  useEffect(() => {
-    if (typed === text && typed.trim() !== value) {
-      onChange(typed.trim());
-    }
-    // Only the end of the typing sends it: an address that changed from elsewhere is not written over.
-  }, [typed]);
-  return <TextField id="fund-income-tax-year" width="short" inputMode="numeric" label="Tax year" value={text} onChange={(event) => setText(event.target.value)} />;
-}
-
 function IncomeByTheDay() {
   const { fund } = useFundTaxPage();
   const { page, value, change, goTo } = useListParams();
@@ -110,7 +78,7 @@ function IncomeByTheDay() {
           <TextField id="fund-income-to" width="short" type="date" label="To" value={to} onChange={(event) => change({ to: event.target.value })} />
         </Filter>
         <Filter messages={fields.TaxYear}>
-          <TaxYearField value={taxYear} onChange={(year) => change({ taxYear: year })} />
+          <TaxYearField id="fund-income-tax-year" value={taxYear} onChange={(year) => change({ taxYear: year })} />
         </Filter>
         <CheckField checked={complete === "false"} onChange={(event) => change({ complete: event.target.checked ? "false" : "" })}>
           Days that are not complete only

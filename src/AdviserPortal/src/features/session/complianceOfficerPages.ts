@@ -38,6 +38,13 @@ export const complianceOfficerPages: readonly ComplianceOfficerPage[] = [
     blocks: ["The Target column", "The line about a portfolio"],
   },
   {
+    // adviser-portal-fund-tax FT32.
+    name: "The tax lines of an account, under the tab Holdings",
+    route: "/accounts/:id/fund-tax",
+    actions: ["Close", "Reopen", "Notices of the customer"],
+    blocks: [],
+  },
+  {
     name: "The tab Activity of the account page",
     route: "/accounts/:id/activity",
     actions: ["Close", "Reopen", "New transaction", "Reverse"],

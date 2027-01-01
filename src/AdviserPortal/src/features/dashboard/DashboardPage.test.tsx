@@ -10,7 +10,7 @@ import { api } from "@/shared/api/api";
 import { adviser, feeUser, json, renderFees, requestsTo, type Handler } from "@/test/fees";
 
 import { dayTexts, markerKind } from "@/test/chart";
-import { fundsWithHeldPrices, fundsWithOpenErrors } from "@/test/managedFunds";
+import { fundsWithHeldPrices, fundsWithOpenErrors, fundsWithOpenQuarters } from "@/test/managedFunds";
 const netWorth = {
   asOf: "2026-10-12T16:00:00.000Z",
   currencies: [
@@ -1146,6 +1146,36 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
 
     const card = await panel();
     await waitFor(() => expect(lines(card!)).toContainEqual(["Pricing errors, not loaded", "/managed-funds"]));
+  });
+
+  it("shows a TenantAdmin the line Fund tax quarters after Unit prices held and Pricing errors, and counts it in the title (fund tax FT25)", async () => {
+    const { requests } = renderFees(feeUser(), inShell, "/dashboard", withFunds(fundsWithOpenQuarters(2, 0, 3)));
+
+    const card = await panel();
+    await waitFor(() => expect(within(card!).getByText("45")).toBeInTheDocument());
+    expect(lines(card!).slice(-5)).toEqual([
+      ["Transfers, 2 waiting for approval", "/transfers"],
+      ["Unit prices held, 1 to settle", "/managed-funds"],
+      ["Pricing errors, 3 open", "/managed-funds"],
+      ["Fund tax quarters, 5 open", "/fund-tax"],
+      ["Adjustments, 4 waiting for approval", "/adjustments"],
+    ]);
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
+  });
+
+  it("has no line Fund tax quarters with none open (fund tax FT25)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", withFunds(fundsWithOpenQuarters(0, 0)));
+
+    const card = await panel();
+    await waitFor(() => expect(within(card!).getByText("40")).toBeInTheDocument());
+    expect(lines(card!).filter(([name]) => name!.startsWith("Fund tax"))).toEqual([]);
+  });
+
+  it("says that the open fund tax quarters are not loaded when the call of the funds failed (fund tax FT25)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", serve({ ...waiting, "/managed-funds": "fails" }));
+
+    const card = await panel();
+    await waitFor(() => expect(lines(card!)).toContainEqual(["Fund tax quarters, not loaded", "/fund-tax"]));
   });
 
   it("puts the panel first in the first row, before the net worth card (WF6)", async () => {

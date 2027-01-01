@@ -7,6 +7,7 @@ import {
   AccountOverviewTab,
   AccountSettingsTab,
 } from "@/features/accounts/AccountDetailPage";
+import { AccountFundTaxPage } from "@/features/accounts/AccountFundTax";
 import { AccountValuationPage } from "@/features/accountValuation/AccountValuationPage";
 import { AccountAdvisoryFeePage } from "@/features/advisoryFees/AccountAdvisoryFeePage";
 
@@ -20,6 +21,7 @@ export const accountPageRoute: RouteObject = {
   children: [
     { index: true, element: <AccountOverviewTab /> },
     { path: "holdings", element: <AccountHoldingsTab /> },
+    { path: "fund-tax", element: <AccountFundTaxPage /> },
     { path: "activity", element: <AccountActivityTab /> },
     { path: "valuation", element: <AccountValuationPage /> },
     { path: "advisory-fee", element: <AccountAdvisoryFeePage /> },

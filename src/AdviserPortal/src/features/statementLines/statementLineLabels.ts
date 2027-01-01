@@ -160,6 +160,9 @@ export function methodLabel(method: string) {
     // adviser-portal-fund-pricing-errors PE36.
     case "PricingErrorPayment":
       return "Firm's payment for a pricing error";
+    // adviser-portal-fund-tax FT38.
+    case "FundTaxPayment":
+      return "Tax payment of a fund";
     default:
       return "Matched by reference";
   }

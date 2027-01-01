@@ -172,3 +172,19 @@ describe("The lines of a compensation (adviser-portal-fund-pricing-errors PE34)"
     expect(within(table).getByRole("link", { name: "Dealing settlement" })).toHaveAttribute("href", `${F}/dealing/settlements/s-1`);
   });
 });
+
+describe("The lines of the tax of a quarter (adviser-portal-fund-tax FT36)", () => {
+  it.each([
+    ["TaxPayable", "Liability", "Liabilities", "Tax not yet paid to Inland Revenue"],
+    ["TaxReceivable", "Asset", "Assets", "Tax refund not yet received from Inland Revenue"],
+  ])("a line %s has its words and its quarter as a link, and names no account", async (kind, side, tableName, words) => {
+    renderFund(path, {
+      [path]: stored({ lines: [{ ...expense, kind, side, amount: 120.53, value: 120.53, fundTaxQuarterId: "q-3", taxYear: 2028, quarter: 3 }] }),
+    });
+
+    const table = await screen.findByRole("table", { name: tableName });
+    expect(tableRows(table)[1]).toEqual([`${words}Quarter 3 of tax year 2028`, "NZD", "120.53", "", "120.53", ""]);
+    const links = within(table).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Quarter 3 of tax year 2028", `${F}/tax/quarters/q-3`]]);
+  });
+});

@@ -2,7 +2,8 @@ import { fundTaxListRoute } from "@/features/fundTax/fundTaxRoutes";
 import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { feeUser, renderFees, stubBrowser } from "@/test/fees";
-import { F, forbidden, fund, fundAccountId, fundReads, otherFundAccountId, page } from "@/test/managedFunds";
+import { F, forbidden, fund, fundAccountId, fundId, fundName, fundReads, ofFund, otherFundAccountId, page } from "@/test/managedFunds";
+import { unitIssue } from "@/test/unitDealing";
 
 // adviser-portal-fund-income "Tests": the reads of the tax of a fund, on the days of the worked example (fund-income §1.1).
 
@@ -135,3 +136,205 @@ export function renderTax(path: string, answers: Parameters<typeof fundReads>[0]
     [F]: taxedFund(), [settingsCall]: taxSettings(), [incomeCall]: page([]), ...answers,
   }));
 }
+
+// adviser-portal-fund-tax "Tests": the tax of each unit holder, on the worked example of fund-tax §1.1 and §8.1.
+
+/** The calls of fund-tax R38 to R40. */
+export const attributionsCall = `${F}/attributions`;
+export const quartersCall = `${F}/tax-quarters`;
+export const holdersCall = `${F}/unit-holder-tax-details`;
+
+/** The fund of the worked example: a multi-rate PIE for the last three days of 2027, each of them attributed. */
+export const attributedFund = (overrides: Record<string, unknown> = {}) =>
+  taxedFund({
+    multiRatePieFrom: "2027-12-29", incomeThrough: "2027-12-31", valuedThrough: "2027-12-31", attributedThrough: "2027-12-31", ...overrides,
+  });
+
+/** What every page of the tax of that fund reads first. */
+export const attributedReads = {
+  [F]: attributedFund(),
+  [settingsCall]: taxSettings({ multiRatePieFrom: "2027-12-29", incomeThrough: "2027-12-31", attributedThrough: "2027-12-31" }),
+};
+
+/** fund-tax R39: the attribution of 2027-12-31 as the list has it. */
+export const attributionSummary = (overrides: Record<string, unknown> = {}) => ({
+  date: "2027-12-31", taxYear: 2028, unitsOnIssue: 800000, taxableAmount: 300, attributedAmount: 300, unattributedAmount: 0, imputationCredits: 0,
+  foreignTaxCredits: 400, lineCount: 4, complete: true, ...overrides,
+});
+
+/** fund-tax §8.1: the attribution of that day. */
+export const attribution = (overrides: Record<string, unknown> = {}) => ({
+  ...attributionSummary(), managedFundId: "f", fundIncomeDate: "2027-12-31", runId: "r-1", attributedAt: "2028-01-02T13:00:52Z", ...overrides,
+});
+
+/** The accounts of two unit holders, C and E of the example. */
+export const holderC = { accountId: "c0c0c0c0-0000-4000-8000-000000000001", accountName: "C NZD", customerId: "c1c1c1c1-0000-4000-8000-000000000001", customerName: "Customer C" };
+export const holderE = { accountId: "e0e0e0e0-0000-4000-8000-000000000001", accountName: "E NZD", customerId: "e1e1e1e1-0000-4000-8000-000000000001", customerName: "Customer E" };
+
+/** fund-tax R39: the part of C in the attribution of a day. */
+export const attributionLine = (overrides: Record<string, unknown> = {}) => ({
+  ...holderC, units: 120000, amount: 45, imputationCredit: 0, foreignTaxCredit: 60, ...overrides,
+});
+
+/** fund-tax §8.1: the quarter of the example, applied and paid, as the list has it. */
+export const quarterId = "3e1b7c52-9a40-4d18-b6f3-0c5d2e8a7f41";
+export const quarterSummary = (overrides: Record<string, unknown> = {}) => ({
+  id: quarterId, taxYear: 2028, quarter: 3, from: "2027-12-29", to: "2027-12-31", status: "Applied", complete: true, lineCount: 5, attributedAmount: 4500,
+  taxPayable: 120.53 as number | null, appliedDay: "2028-01-03" as string | null, paymentStatus: "Recorded", paymentDueOn: "2028-01-31",
+  adjustmentDueOn: "2028-02-29", ...overrides,
+});
+
+/** What the list has of a quarter that is not applied. */
+export const notApplied = { taxPayable: null, appliedDay: null, paymentStatus: "None" };
+
+export const quarterCall = `${quartersCall}/${quarterId}`;
+
+/** fund-tax §8.1: that quarter as its page reads it. */
+export const quarter = (overrides: Record<string, unknown> = {}) => ({
+  ...quarterSummary(), managedFundId: "f", incompleteDays: [] as string[], release: null, currency: "NZD",
+  totals: {
+    zeroRated: 1, exited: 1, unitsCancelledLines: 1, unitsIssuedLines: 2, nothingToAdjust: 0, unitsCancelled: 165.4511, unitsIssued: 49.7792,
+    tax: 965.38, foreignTaxCreditsUsed: 357.65, imputationCreditsUsed: 322,
+  },
+  price: 1.042, appliedAt: "2028-01-05T13:01:17Z",
+  payment: {
+    status: "Recorded", amount: 120.53, direction: "ToInlandRevenue", statementLineId: "s-1", transactionId: "t-1",
+    recordedBy: { id: "u-1", name: "Alex Admin" }, recordedAt: "2028-01-21T02:40:00Z",
+  },
+  workedOutAt: "2028-01-02T13:00:53Z", allowed: [] as string[], rowVersion: "AAAQ", ...overrides,
+});
+
+const noPayment = { status: "None", amount: null, direction: null, statementLineId: null, transactionId: null, recordedBy: null, recordedAt: null };
+
+/** The quarter before it is applied, when nothing waits for it. */
+export const readyQuarter = (overrides: Record<string, unknown> = {}) =>
+  quarter({
+    ...notApplied, status: "Ready", price: null, appliedAt: null, payment: noPayment,
+    totals: {
+      zeroRated: null, exited: null, unitsCancelledLines: null, unitsIssuedLines: null, nothingToAdjust: null, unitsCancelled: null, unitsIssued: null,
+      tax: 965.38, foreignTaxCreditsUsed: 357.65, imputationCreditsUsed: 322,
+    },
+    ...overrides,
+  });
+
+/** The quarter while two days of it are not complete. */
+export const heldQuarter = (overrides: Record<string, unknown> = {}) =>
+  readyQuarter({ status: "Held", complete: false, incompleteDays: ["2027-12-29", "2027-12-30"], allowed: ["Release"], ...overrides });
+
+/** fund-tax R18: who had a held quarter applied as it was worked out. */
+export const release = {
+  reason: "The tax adviser has the income of the holding. Released as worked out.", by: { id: "u-2", name: "Robin Admin" }, at: "2028-01-03T01:15:00Z",
+};
+
+/** The quarter applied, with its payment not recorded: to Inland Revenue, or from it. */
+export const dueQuarter = (overrides: Record<string, unknown> = {}) =>
+  quarter({ paymentStatus: "Due", payment: { ...noPayment, status: "Due", amount: 120.53, direction: "ToInlandRevenue" }, allowed: ["RecordPayment"], ...overrides });
+export const refundQuarter = (overrides: Record<string, unknown> = {}) =>
+  dueQuarter({ taxPayable: -42, payment: { ...noPayment, status: "Due", amount: 42, direction: "FromInlandRevenue" }, ...overrides });
+export const nothingToPay = (overrides: Record<string, unknown> = {}) => quarter({ taxPayable: 0, paymentStatus: "None", payment: noPayment, ...overrides });
+
+/** fund-tax §8.1: the tax line of C, who got units for the imputation credits. */
+export const taxLine = (overrides: Record<string, unknown> = {}) => ({
+  id: "l-c", ...holderC, attributedAmount: 549, ratePercent: 10.5, rateBasis: "Notified", investorRateNoticeId: "n-1", tax: 57.65, foreignTaxCredits: 60,
+  foreignTaxCreditsBroughtForward: 0, foreignTaxCreditsUsed: 57.65, foreignTaxCreditsCarriedForward: 2.35, foreignTaxCreditsForfeited: 0,
+  imputationCredits: 42, imputationCreditsUsed: 42, netTax: -42, outcome: "UnitsIssued", appliedRatePercent: 10.5, price: 1.042, heldBefore: 120000,
+  units: 40.3071, amount: -42, transactionId: "t-c", appliedAt: "2028-01-05T13:01:16Z", documents: { exitNotice: null }, ...overrides,
+});
+
+/** The line of E, who held no unit when the quarter was applied. */
+export const exitedLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({
+    id: "l-e", ...holderE, attributedAmount: 840, ratePercent: 28, rateBasis: "NotNotified", investorRateNoticeId: null, tax: 235.2, foreignTaxCredits: 0,
+    foreignTaxCreditsUsed: 0, foreignTaxCreditsCarriedForward: 0, imputationCredits: 70, imputationCreditsUsed: 70, netTax: 165.2, outcome: "Exited",
+    appliedRatePercent: 0, heldBefore: 0, units: 0, amount: 0, transactionId: null, ...overrides,
+  });
+
+/** A line of each of the other outcomes, and one of a unit holder whose last units went for the tax. */
+export const cancelledLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({
+    id: "l-b", attributedAmount: 615.75, ratePercent: 28, rateBasis: "NoIrdNumber", tax: 172.41, foreignTaxCredits: 0, foreignTaxCreditsUsed: 0,
+    foreignTaxCreditsCarriedForward: 0, imputationCredits: 0, imputationCreditsUsed: 0, netTax: 172.41, outcome: "UnitsCancelled", appliedRatePercent: 28,
+    units: 165.4511, amount: 172.4, transactionId: "t-b", ...overrides,
+  });
+export const zeroRatedLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({
+    id: "l-a", ratePercent: 0, tax: 0, foreignTaxCreditsUsed: 0, foreignTaxCreditsCarriedForward: 0, foreignTaxCreditsForfeited: 0, imputationCreditsUsed: 0,
+    netTax: 0, outcome: "ZeroRated", appliedRatePercent: 0, units: 0, amount: 0, transactionId: null, ...overrides,
+  });
+export const nothingLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({ id: "l-n", rateBasis: "NonResident", ratePercent: 28, netTax: 0, outcome: "NothingToAdjust", appliedRatePercent: 28, units: 0, amount: 0, transactionId: null, ...overrides });
+export const lastUnitsLine = (overrides: Record<string, unknown> = {}) =>
+  exitedLine({ id: "l-x", heldBefore: 20.5, units: 20.5, amount: 21.36, transactionId: "t-x", ...overrides });
+
+/** What a line has before its quarter is applied. */
+export const lineNotApplied = { outcome: null, appliedRatePercent: null, price: null, heldBefore: null, units: null, amount: null, transactionId: null, appliedAt: null };
+
+/** The bank accounts of the fund: two in NZD, one of them not active any more, and one in USD. */
+export const activeBankAccount = { id: "b0b0b0b0-0000-0000-0000-000000000001", currency: "NZD", bankName: "Simulator Bank", accountName: "Fund", accountNumber: "SIM-FUND-NZD", isActive: true };
+export const closedBankAccount = { ...activeBankAccount, id: "b0b0b0b0-0000-0000-0000-000000000003", accountNumber: "SIM-FUND-OLD", isActive: false };
+export const fundBankAccounts = [activeBankAccount, closedBankAccount, { ...activeBankAccount, id: "b0b0b0b0-0000-0000-0000-000000000002", currency: "USD", accountNumber: "SIM-FUND-USD" }];
+
+/** deposit-matching §8.1: a debit line of the fund's bank account that nobody recognised, of the amount of the quarter. */
+export const bankLine = (overrides: Record<string, unknown> = {}) => ({
+  id: "s-1", clientMoneyAccountId: null, fundBankAccountId: activeBankAccount.id, managedFundId: "f", managedFundName: "Example Balanced Fund", currency: "NZD",
+  direction: "Debit", kind: "Transfer", amount: 120.53, valueDate: "2028-01-20", payerName: "Inland Revenue", payerAccount: "SIM-IRD", reference: "PIE Q3",
+  receivedAt: "2028-01-21T00:10:00Z", status: "Unmatched", unmatchedReason: "UnknownPayment", match: null, lastAction: null, relatedLineId: null,
+  fundTaxQuarterId: null, rowVersion: "AAAL", ...overrides,
+});
+
+/** fund-tax R38, with the three fields of fund-tax-statements R45: a unit holder who notified a rate and whose IRD number is held. */
+export const unitHolder = (overrides: Record<string, unknown> = {}) => ({
+  ...holderC, kindOfHolder: "Individual", units: 120000, taxResidency: "NewZealand", irdNumberHeld: true, becameUnitHolderOn: "2027-12-28",
+  irdNumberDueBy: "2028-02-08", irdNumberOverdue: false, investorRate: { ratePercent: 10.5, notifiedOn: "2027-12-30" },
+  fundTaxRate: { ratePercent: 10.5, basis: "Notified" }, rateNotifiedInTaxYear: true, rateLastNotifiedOn: "2027-12-30", irdNumberStored: true, ...overrides,
+});
+
+/** interest-run R8 with fund-tax R37: the tax profile of C, who notified a rate. */
+export const investorProfile = (overrides: Record<string, unknown> = {}) => ({
+  taxResidency: "NewZealand", irdNumberHeld: true, irdNumber: null, rwtRatePercent: 17.5, rwtRates: [10.5, 17.5, 30, 33, 39],
+  withholding: { kind: "Rwt", ratePercent: 17.5, basis: "Elected" }, investorRate: { ratePercent: 10.5, notifiedOn: "2027-12-30" }, investorRates: [10.5, 17.5, 28],
+  fundTaxRate: { ratePercent: 10.5, basis: "Notified" }, updatedBy: null, updatedAt: null, rowVersion: "AAAX", ...overrides,
+});
+
+/** fund-tax R37: an investor rate notice of C. */
+export const rateNotice = (overrides: Record<string, unknown> = {}) => ({
+  id: "n-1", ratePercent: 10.5, notifiedOn: "2027-12-30", recordedBy: { id: "u-3", name: "Sam Reed" }, recordedAt: "2027-12-30T02:15:00Z", ...overrides,
+});
+
+/** fund-tax R41: a tax line as the Account reads it, with its fund and its quarter. */
+export const accountTaxLine = (overrides: Record<string, unknown> = {}) => ({
+  ...taxLine(), managedFundId: fundId, managedFundName: fundName, symbol: "EXBF", taxYear: 2028, quarter: 3, from: "2027-12-29", to: "2027-12-31", ...overrides,
+});
+
+/** fund-tax R42: the units that were cancelled for the tax of a quarter, as a Transaction of the account of the unit holder. */
+export const taxCancellation = (overrides: Record<string, unknown> = {}) => {
+  const issue = unitIssue();
+  const [{ amount: _amount, currency: _currency, fee: _fee, role: _role, ...holder }] = issue.cash;
+  return {
+    ...issue, type: "UnitCancellation", source: { kind: "FundTax", id: "l-1" }, cash: [],
+    security: [{ ...holder, instrumentId: "ins-1", symbol: "EXBF", instrumentName: fundName, quantity: -125.5, cost: -130.2, costCurrency: "NZD" }],
+    unitDealing: { ...issue.unitDealing, dealingInstructionId: null, units: 125.5, documents: { confirmation: null } },
+    fundTax: {
+      managedFundId: fundId, managedFundName: fundName, fundTaxQuarterId: quarterId, fundTaxLineId: "l-1", taxYear: 2028, from: "2027-12-29", to: "2027-12-31",
+      outcome: "UnitsCancelled",
+    },
+    ...overrides,
+  };
+};
+
+/** The same of a credit: units that were issued. */
+export const taxIssue = (overrides: Record<string, unknown> = {}) => {
+  const cancellation = taxCancellation();
+  return { ...cancellation, type: "UnitIssue", fundTax: { ...cancellation.fundTax, outcome: "UnitsIssued" }, ...overrides };
+};
+
+/** fund-tax R29, R42: the payment of a quarter on the account of the fund, booked on the value date of the bank. */
+export const taxPaymentTransaction = (overrides: Record<string, unknown> = {}) => {
+  const [leg] = unitIssue().cash;
+  return unitIssue({
+    type: "TransferOut", source: { kind: "FundTaxPayment", id: quarterId }, unitDealing: null,
+    cash: [{ ...leg, accountId: fundAccountId, customerId: null, customerName: null, ...ofFund, amount: -120.53 }],
+    payment: { valueDate: "2028-01-20", reference: "IRD 2028Q3", payeeName: "Inland Revenue", payeeAccount: "****0001" },
+    fundTaxPayment: { managedFundId: fundId, fundTaxQuarterId: quarterId }, ...overrides,
+  });
+};

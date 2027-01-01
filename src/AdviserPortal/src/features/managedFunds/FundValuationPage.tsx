@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { isNotFound } from "@/features/dueDiligence/problems";
 import { accruedText } from "@/features/fundCharges/fundChargeText";
 import { ExchangeRate } from "@/features/managedFunds/ExchangeRate";
+import { quarterName } from "@/features/fundTax/fundTaxText";
 import { valuationKindWords } from "@/features/managedFunds/fundValuationText";
 import { useMoney, waitsClass } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
@@ -48,6 +49,14 @@ function What({ line, day, base, amount }: LineProps) {
   }
   if (line.pricingErrorId) {
     details.push(<Link to={`${base}/pricing-errors/${line.pricingErrorId}`} className={recordLinkClass}>Pricing error</Link>);
+  }
+  // adviser-portal-fund-tax FT36: the tax of a quarter names no account.
+  if (line.fundTaxQuarterId && line.quarter != null && line.taxYear != null) {
+    details.push(
+      <Link to={`${base}/tax/quarters/${line.fundTaxQuarterId}`} className={recordLinkClass}>
+        {quarterName({ quarter: line.quarter, taxYear: line.taxYear })}
+      </Link>,
+    );
   }
   // adviser-portal-fund-charges FC17: a charge names no account.
   if (line.kind === "ExpensePayable" && line.fundExpenseId) {

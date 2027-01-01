@@ -39,3 +39,7 @@ describe("the words of the firm's payment for a pricing error (adviser-portal-fu
     expect(methodLabel("PricingErrorPayment")).toBe("Firm's payment for a pricing error");
   });
 });
+
+it("names the method of the tax payment of a fund (adviser-portal-fund-tax FT38)", () => {
+  expect(methodLabel("FundTaxPayment")).toBe("Tax payment of a fund");
+});

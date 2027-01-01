@@ -8,16 +8,19 @@ import { UnitConfirmation } from "@/features/unitDealing/UnitConfirmation";
 
 /**
  * adviser-portal-fund-dealing UD24: the deal behind a Transaction that issued or cancelled units. A deal with no instruction has no
- * Unit Confirmation; one of a pricing error says when it was booked (adviser-portal-fund-pricing-errors PE29).
+ * Unit Confirmation; one of a pricing error, and one of the tax of a fund, says when it was booked (adviser-portal-fund-pricing-errors
+ * PE29; adviser-portal-fund-tax FT33).
  */
 export function UnitDealingBlock({
   deal,
   currency,
   isCompensation,
+  isTax,
 }: {
   deal: TransactionUnitDealing;
   currency: string | undefined;
   isCompensation: boolean;
+  isTax: boolean;
 }) {
   return (
     <Section title="Unit dealing">
@@ -38,6 +41,8 @@ export function UnitDealingBlock({
           Booked when the pricing error was applied. The pricing day is the day it was applied on, and the price is the published price
           of that day.
         </p>
+      ) : isTax ? (
+        <p className="text-muted-foreground text-sm">Booked when the tax was applied, not on its pricing day.</p>
       ) : null}
       <p className="text-muted-foreground text-sm">An issue or a cancellation of units is corrected by its fund.</p>
     </Section>

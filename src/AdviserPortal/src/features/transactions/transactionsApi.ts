@@ -150,6 +150,22 @@ export type Transaction = {
   pricingErrorCompensation?: TransactionPricingErrorCompensation | null;
   /** fund-pricing-errors R44: the pricing error that the firm paid the fund for; otherwise null. */
   pricingErrorPayment?: { managedFundId: string; pricingErrorId: string } | null;
+  /** fund-tax R42: the tax line behind a `UnitCancellation` or a `UnitIssue`; otherwise null. */
+  fundTax?: TransactionFundTax | null;
+  /** fund-tax R42: the quarter whose tax this money paid, or refunded; otherwise null. */
+  fundTaxPayment?: { managedFundId: string; fundTaxQuarterId: string } | null;
+};
+
+/** fund-tax R42. */
+export type TransactionFundTax = {
+  managedFundId: string;
+  managedFundName: string;
+  fundTaxQuarterId: string;
+  fundTaxLineId: string;
+  taxYear: number;
+  from: string;
+  to: string;
+  outcome: string;
 };
 
 /** fund-pricing-errors R44. */

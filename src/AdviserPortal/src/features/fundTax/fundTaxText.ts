@@ -1,4 +1,5 @@
 import type { ManagedFund } from "@/features/managedFunds/managedFundsApi";
+import { formatUnits } from "@/features/managedFunds/units";
 import { formatAmount } from "@/shared/format/money";
 
 // adviser-portal-fund-income "Dates, amounts and words". Every figure is a field of a read: nothing is added or rounded here.
@@ -18,6 +19,7 @@ export const isIncomeBehind = ({ multiRatePieFrom, incomeThrough, valuedThrough 
 export const noTaxSettings = "No tax settings";
 export const notWorkedOutYet = "Not worked out yet";
 export const notValuedYet = "Not valued yet";
+export const notAttributedYet = "Not yet";
 
 /** A total of a day, or the amount of a line, with the 8 decimals the server keeps. */
 export const incomeText = (amount: number) => formatAmount(amount, 8);
@@ -58,3 +60,63 @@ export const treatmentWords: Record<string, string> = {
   Attributing: "Attributing interest",
   AttributingNoFdr: "Attributing interest, FDR not allowed",
 };
+
+// adviser-portal-fund-tax "Dates, amounts and words".
+
+/** Said once on a page whose cells name no currency. */
+export const amountsIn = (currency: string) => `Every amount is in ${currency}.`;
+
+/** The name of a quarter, and its days. */
+export const quarterName = ({ quarter, taxYear }: { quarter: number; taxYear: number }) => `Quarter ${quarter} of tax year ${taxYear}`;
+export const daysOf = ({ from, to }: { from: string; to: string }) => `${from} to ${to}`;
+
+export const quarterStatusWords: Record<string, string> = { Held: "Held", Ready: "Ready to apply", Applied: "Applied" };
+export const dayNotComplete = "A day is not complete";
+
+/** Where the payment of a quarter stands, and whether it waits for a person. Nothing is said before the quarter is applied. */
+export function paymentOf(quarter: { status: string; paymentStatus: string; taxPayable: number | null }): { words: string; waits: boolean } {
+  switch (quarter.paymentStatus) {
+    case "None":
+      return { words: quarter.status === "Applied" ? "Nothing to pay" : "", waits: false };
+    case "Due":
+      return { words: (quarter.taxPayable ?? 0) < 0 ? "A refund, not recorded" : "To pay, not recorded", waits: true };
+    default:
+      return { words: quarter.paymentStatus, waits: false };
+  }
+}
+
+/** Point 5: what the two days of a quarter are. The platform claims nothing about them. */
+export const twoDaysSentence =
+  "The platform works out the two days from the last day of the quarter: the last day of the month after it, and of the second month after it. It sends no reminder and stops nothing on either day.";
+
+/** What was done with a line when its quarter was applied. */
+export const outcomeWords: Record<string, string> = {
+  UnitsCancelled: "Units cancelled for the tax",
+  UnitsIssued: "Units issued for a tax credit",
+  NothingToAdjust: "Nothing to cancel or to issue",
+  ZeroRated: "Rate of 0 %: no tax worked out",
+  Exited: "Left the fund: no tax for the quarter",
+};
+
+/** Which way the payment of a quarter goes, in a sentence. */
+export const directionWords: Record<string, string> = {
+  ToInlandRevenue: "from the fund to Inland Revenue",
+  FromInlandRevenue: "from Inland Revenue to the fund",
+};
+
+/** Why a quarter uses the rate it uses, in the middle of a sentence. */
+export const basisWords: Record<string, string> = {
+  Notified: "the rate the customer notified",
+  NotNotified: "no rate notified",
+  NoIrdNumber: "no IRD number held",
+  NonResident: "overseas resident",
+};
+
+/** The same words at the start of an option of a filter. */
+export const basisOptions = Object.entries(basisWords).map(([name, words]) => ({ name, words: words.charAt(0).toUpperCase() + words.slice(1) }));
+
+export const notAppliedYet = "Not applied yet";
+
+/** How many units were cancelled or issued for a line, or null when none were. */
+export const unitsDone = ({ outcome, units }: { outcome: string | null; units: number | null }) =>
+  units !== null && units > 0 ? `${formatUnits(units)} ${outcome === "UnitsIssued" ? "issued" : "cancelled"}` : null;

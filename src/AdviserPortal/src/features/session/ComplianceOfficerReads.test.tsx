@@ -22,6 +22,8 @@ const pageCalls = [
   // in-kind-transfers.read.
   /^\/accounts$/,
   /^\/accounts\/[^/]+(\/holdings|\/valuation|\/valuations(\/[^/]+)?|\/performance|\/interest-accruals)?$/,
+  // adviser-portal-fund-tax FT30, FT32: the tax lines of a Custodial account of a Customer, on its tab Holdings (accounts.read).
+  /^\/accounts\/[^/]+\/fund-tax-lines$/,
   /^\/transactions(\/[^/]+)?$/,
   /^\/withdrawals(\/[^/]+)?$/,
   /^\/in-kind-transfers(\/[^/]+)?$/,
@@ -62,6 +64,7 @@ const subjects: Record<string, string[]> = {
   "/customers/:id/bank-accounts": [world.customerId],
   "/accounts/:id": [world.custodialId, world.externalId, world.closedId],
   "/accounts/:id/holdings": [world.custodialId, world.externalId, world.closedId],
+  "/accounts/:id/fund-tax": [world.custodialId, world.externalId],
   "/accounts/:id/activity": [world.custodialId, world.externalId, world.closedId],
   "/accounts/:id/valuation": [world.custodialId, world.externalId],
   "/transactions/:id": [world.buyId, world.fillId, world.splitId, world.feeCollectionId],
@@ -89,6 +92,7 @@ describe("the calls of the pages of a ComplianceOfficer (adviser-portal-complian
 
   it("drives every page of the constant", () => {
     expect(complianceOfficerPages.every((page) => (subjects[page.route] ?? []).length > 0)).toBe(true);
+    expect(Object.keys(subjects).filter((route) => !complianceOfficerPages.some((page) => page.route === route))).toEqual([]);
   });
 
   it.each(cases)("$name at $path sends no call outside the list and draws no action", async ({ path, actions }) => {

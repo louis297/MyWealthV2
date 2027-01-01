@@ -10,4 +10,7 @@ export const valuationKindWords: Record<string, string> = {
   // adviser-portal-fund-pricing-errors PE34.
   CompensationReceivable: "Compensation not yet paid by the firm",
   CompensationPayable: "Compensation not yet paid to former unit holders",
+  // adviser-portal-fund-tax FT36.
+  TaxPayable: "Tax not yet paid to Inland Revenue",
+  TaxReceivable: "Tax refund not yet received from Inland Revenue",
 };
