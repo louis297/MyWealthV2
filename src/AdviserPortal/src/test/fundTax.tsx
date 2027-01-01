@@ -360,3 +360,67 @@ export const madeFile = (overrides: Record<string, unknown> = {}) => ({
 });
 export const madeReturn = (overrides: Record<string, unknown> = {}) =>
   madeFile({ id: "ir-0", kind: "PeriodicReturn", quarter: 3, periodEnd: "2027-12-31", lines: 1, investorNumbersMissing: 0, madeAt: "2028-01-20T03:00:00Z", ...overrides });
+
+export const taxYearCall = `${taxYearsCall}/2028`;
+export const taxYearHoldersCall = `${taxYearCall}/unit-holders`;
+
+/** fund-tax-statements §8.1: tax year 2028 of the fund, final. */
+export const fundTaxYear = (overrides: Record<string, unknown> = {}) => ({
+  ...taxYearSummary(), managedFundId: fundId, fundIrdNumber: "049091850" as string | null, periodEnd: "2028-03-31", currency: "NZD",
+  informationDueOn: "2028-05-15", statementsDueOn: "2028-05-31",
+  quarters: [
+    { id: quarterId, quarter: 3, from: "2027-12-29", to: "2027-12-31", status: "Applied" },
+    { id: "q-4", quarter: 4, from: "2028-01-01", to: "2028-03-31", status: "Applied" },
+  ],
+  totalTaxCreditsUsed: 2025.62, lowerRates: { attributedIncome: 915, netTax: -9.87, creditsAttributed: 170 }, zeroRatedIncome: 2006.12,
+  zeroRatedForeignTaxCredits: 140.01, zeroRatedImputationCredits: 158.01, exitedInvestorsTaxPayment: 0, ...overrides,
+});
+
+/** The same year while only quarter 3 is applied. */
+export const openTaxYear = (overrides: Record<string, unknown> = {}) =>
+  fundTaxYear({
+    through: "2027-12-31", final: false,
+    quarters: [
+      { id: quarterId, quarter: 3, from: "2027-12-29", to: "2027-12-31", status: "Applied" },
+      { id: "q-4", quarter: 4, from: "2028-01-01", to: "2028-03-31", status: "Held" },
+    ],
+    ...overrides,
+  });
+
+/** fund-tax-statements §8.1: the tax summary of B, who was taxed at two rates. */
+export const taxSummary = (overrides: Record<string, unknown> = {}) => ({
+  managedFundId: fundId, managedFundName: fundName, symbol: "EXBF", accountId: "b0b0b0b0-0000-4000-8000-000000000001", accountName: "B NZD",
+  customerId: "b1b1b1b1-0000-4000-8000-000000000001", customerName: "Customer B", taxYear: 2028, certificateReference: "J8N3R5TWD-2028", through: "2028-03-31",
+  final: true, attributedIncome: 2915.38, grossTax: 720.24, foreignTaxCreditsUsed: 350.05, imputationCreditsUsed: 220.03, creditsUsed: 570.08, netTax: 150.16,
+  foreignTaxCreditsNotUsed: 0, zeroRatedIncome: 0, zeroRatedForeignTaxCredits: 0, zeroRatedImputationCredits: 0, exitPayment: 0, unitsCancelled: 152.4096,
+  unitsIssued: 9.4721, rateAtYearEnd: 28, rateChanged: true,
+  byRate: [
+    { ratePercent: 17.5, attributedIncome: 915, grossTax: 160.13, creditsUsed: 170, netTax: -9.87 },
+    { ratePercent: 28, attributedIncome: 2000.38, grossTax: 560.11, creditsUsed: 400.08, netTax: 160.03 },
+  ],
+  lowerRates: { attributedIncome: 915, netTax: -9.87, creditsAttributed: 170 } as { attributedIncome: number; netTax: number; creditsAttributed: number } | null,
+  ...overrides,
+});
+
+/** The tax summary of D, a company that notified 0% and has no IRD number stored. */
+export const untaxedSummary = (overrides: Record<string, unknown> = {}) =>
+  taxSummary({
+    accountId: "d0d0d0d0-0000-4000-8000-000000000002", accountName: "D NZD", customerId: "d1d1d1d1-0000-4000-8000-000000000001", customerName: "Customer D",
+    certificateReference: "M2Q9XTB4K-2028", attributedIncome: 1166.12, grossTax: 0, foreignTaxCreditsUsed: 0, imputationCreditsUsed: 0, creditsUsed: 0, netTax: 0,
+    zeroRatedIncome: 1166.12, zeroRatedForeignTaxCredits: 140.01, zeroRatedImputationCredits: 88.01, unitsCancelled: 0, unitsIssued: 0, rateAtYearEnd: 0,
+    rateChanged: false, byRate: [], lowerRates: null, ...overrides,
+  });
+
+/** fund-tax-statements R12: the holders of the two, as a certificate names them. */
+export const holderOfB = {
+  name: "Bo Example", irdNumber: "****8576" as string | null, dateOfBirth: "1987-07-22" as string | null, address: ["12 Sample Road", "Tauranga 3110"],
+  country: "NZ" as string | null, email: "bo@example.test", missing: [] as string[],
+};
+export const holderOfD = {
+  name: "Delta Example Limited", irdNumber: null, dateOfBirth: null, address: ["4 Sample Quay", "Wellington 6011"], country: "NZ",
+  email: "accounts@delta.example.test", missing: ["IrdNumber"],
+};
+/** A record with a fault: nothing but the name and the email address. */
+export const holderOfNothing = { ...holderOfD, name: "Customer D", address: [] as string[], country: null, missing: ["IrdNumber", "Address", "DateOfBirth"] };
+export const yearHolder = (overrides: Record<string, unknown> = {}) => ({ ...taxSummary(), holder: holderOfB, ...overrides });
+export const untaxedHolder = (overrides: Record<string, unknown> = {}) => ({ ...untaxedSummary(), holder: holderOfD, ...overrides });
