@@ -9,6 +9,8 @@ import { FundTaxPage } from "@/features/fundTax/FundTaxPage";
 import { FundTaxQuarterPage } from "@/features/fundTax/FundTaxQuarterPage";
 import { FundTaxQuartersTab } from "@/features/fundTax/FundTaxQuartersTab";
 import { FundTaxSettingsFormPage } from "@/features/fundTax/FundTaxSettingsFormPage";
+import { FundTaxYearPage } from "@/features/fundTax/FundTaxYearPage";
+import { FundTaxYearsTab } from "@/features/fundTax/FundTaxYearsTab";
 import { RecordFundTaxPaymentPage } from "@/features/fundTax/RecordFundTaxPaymentPage";
 import { UnitHolderTaxTab } from "@/features/fundTax/UnitHolderTaxTab";
 import { RoleGate } from "@/features/session/RoleGate";
@@ -38,6 +40,9 @@ export const taxOfFundRoute: RouteObject = {
     { path: "quarters", element: <FundTaxQuartersTab /> },
     { path: "quarters/:quarterId", element: <FundTaxQuarterPage /> },
     { path: "unit-holders", element: <UnitHolderTaxTab /> },
+    // adviser-portal-fund-tax-statements "Routes".
+    { path: "years", element: <FundTaxYearsTab /> },
+    { path: "years/:taxYear", element: <FundTaxYearPage /> },
     {
       element: <RoleGate allow={[roles.tenantAdmin]} />,
       children: [

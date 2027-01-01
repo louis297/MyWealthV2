@@ -216,6 +216,37 @@ export type AccountFundTaxLine = FundTaxLine & {
   to: string;
 };
 
+/** fund-tax-statements R47: a tax year of the fund as the list has it, with the figures of its applied quarters. */
+export type FundTaxYearSummary = {
+  taxYear: number;
+  from: string;
+  to: string;
+  /** The last day of the latest applied quarter. Null while none is applied. */
+  through: string | null;
+  final: boolean;
+  /** False when a quarter of the year was held and released. */
+  complete: boolean;
+  certificateCount: number;
+  totalIncome: number;
+  taxPaid: number;
+  holdersWithoutIrdNumber: number;
+};
+
+/** fund-tax-statements R39: the record that a file was made. It does not say what was done with the file. */
+export type InlandRevenueFile = {
+  id: string;
+  kind: string;
+  taxYear: number;
+  /** Null for a file of a tax year. */
+  quarter: number | null;
+  periodEnd: string;
+  lines: number;
+  investorNumbersMissing: number;
+  sha256: string;
+  madeBy: { id: string; name: string };
+  madeAt: string;
+};
+
 /** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
 type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
@@ -285,6 +316,18 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ accountId, ...args }) => `/accounts/${accountId}/fund-tax-lines${query(args)}`,
       providesTags: (_result, _error, { accountId }) => ["ManagedFund", { type: "Account", id: accountId }],
     }),
+    getFundTaxYears: builder.query<PagedList<FundTaxYearSummary>, { fundId: string; page?: number; pageSize: number }>({
+      query: ({ fundId, ...args }) => `${base(fundId)}/tax-years${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    // A tag of its own: a file that is made changes this list and nothing else of the fund.
+    getInlandRevenueFiles: builder.query<
+      PagedList<InlandRevenueFile>,
+      { fundId: string; kind?: string; taxYear?: string; page: number; pageSize: number }
+    >({
+      query: ({ fundId, ...args }) => `${base(fundId)}/inland-revenue-files${query(args)}`,
+      providesTags: ["InlandRevenueFile"],
+    }),
     // fund-tax R18. The quarter, and the count of the open ones on the fund, are read again.
     releaseFundTaxQuarter: builder.mutation<void, { fundId: string; quarterId: string; body: { reason: string; rowVersion: string } }>({
       query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/release`, method: "POST", body }),
@@ -322,6 +365,8 @@ export const {
   useGetFundTaxLinesQuery,
   useGetUnitHolderTaxQuery,
   useGetAccountFundTaxLinesQuery,
+  useGetFundTaxYearsQuery,
+  useGetInlandRevenueFilesQuery,
   useReleaseFundTaxQuarterMutation,
   useRecordFundTaxPaymentMutation,
   useStateFundTaxSettingsMutation,

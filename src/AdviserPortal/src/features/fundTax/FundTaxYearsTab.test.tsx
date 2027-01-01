@@ -70,8 +70,8 @@ describe("The tax years of a fund (adviser-portal-fund-tax-statements TS2)", () 
   it("go through their pages, and leave the files where they are", async () => {
     const { requests } = render(page([taxYearSummary()], 21));
 
-    await table();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    const section = (await table()).closest("section") as HTMLElement;
+    fireEvent.click(within(section).getByRole("button", { name: "Next" }));
     await waitFor(() => expect(queriesTo(requests, taxYearsCall)).toEqual([{ page: "1", pageSize: "20" }, { page: "2", pageSize: "20" }]));
     expect(queriesTo(requests, filesCall)).toEqual([{ page: "1", pageSize: "20" }]);
   });

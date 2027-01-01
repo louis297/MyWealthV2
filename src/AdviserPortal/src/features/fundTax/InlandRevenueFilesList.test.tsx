@@ -24,12 +24,12 @@ describe("The Inland Revenue files that were made (adviser-portal-fund-tax-state
     ]));
 
     const files = await table();
-    const shortHash = "9f2c41d07ab3";
+    const hash = "9f2c41d07ab3Copy";
     expect(tableRows(files)).toEqual([
       ["Made", "Kind", "Tax year", "Quarter", "Period end", "Lines", "Without an IRD number", "Hash", "Made by"],
-      [formatInstant("2028-05-10T01:15:00Z"), "Certificates file (layout IR854)", "2028", "", "2028-03-31", "5", "2", shortHash, "Alex Admin"],
-      [formatInstant("2028-05-10T01:15:00Z"), "Annual reconciliation file (layout IR853)", "2028", "", "2028-03-31", "1", "", shortHash, "Alex Admin"],
-      [formatInstant("2028-01-20T03:00:00Z"), "Periodic return file (layout IR852)", "2028", "Quarter 3", "2027-12-31", "1", "", shortHash, "Alex Admin"],
+      [formatInstant("2028-05-10T01:15:00Z"), "Certificates file (layout IR854)", "2028", "", "2028-03-31", "5", "2", hash, "Alex Admin"],
+      [formatInstant("2028-05-10T01:15:00Z"), "Annual reconciliation file (layout IR853)", "2028", "", "2028-03-31", "1", "", hash, "Alex Admin"],
+      [formatInstant("2028-01-20T03:00:00Z"), "Periodic return file (layout IR852)", "2028", "Quarter 3", "2027-12-31", "1", "", hash, "Alex Admin"],
     ]);
     expect(numericColumns(files)).toEqual(numericOnly(["Lines", "Without an IRD number"]));
     expect(screen.getByText(
