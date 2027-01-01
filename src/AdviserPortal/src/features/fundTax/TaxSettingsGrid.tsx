@@ -1,7 +1,14 @@
 import { DetailGrid, DetailItem, Muted } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import type { FundTaxSettings } from "@/features/fundTax/fundTaxApi";
-import { attributionPeriodWords, calculationOptionWords, notValuedYet, notWorkedOutYet, settingsStateWords } from "@/features/fundTax/fundTaxText";
+import {
+  attributionPeriodWords,
+  calculationOptionWords,
+  notAttributedYet,
+  notValuedYet,
+  notWorkedOutYet,
+  settingsStateWords,
+} from "@/features/fundTax/fundTaxText";
 import type { ManagedFund } from "@/features/managedFunds/managedFundsApi";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -17,6 +24,7 @@ export function TaxSettingsGrid({ fund, settings }: { fund: ManagedFund; setting
             <DetailItem label="Attribution period">{attributionPeriodWords[settings.attributionPeriod] ?? settings.attributionPeriod}</DetailItem>
             <DetailItem label="Tax is worked out">{calculationOptionWords[settings.calculationOption] ?? settings.calculationOption}</DetailItem>
             <DetailItem label="Income worked out through">{settings.incomeThrough ?? notWorkedOutYet}</DetailItem>
+            <DetailItem label="Attributed through">{fund.attributedThrough ?? notAttributedYet}</DetailItem>
             <DetailItem label="Valued through">{fund.valuedThrough ?? notValuedYet}</DetailItem>
             <DetailItem label="Stated by">{`${settings.statedBy.name}, ${formatInstant(settings.statedAt)}`}</DetailItem>
           </DetailGrid>

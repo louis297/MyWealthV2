@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router";
 import { CheckField, Muted, Page, PageHeading, recordLinkClass, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { isIncomeBehind, noTaxSettings, notValuedYet, notWorkedOutYet } from "@/features/fundTax/fundTaxText";
+import { isIncomeBehind, notAttributedYet, noTaxSettings, notValuedYet, notWorkedOutYet } from "@/features/fundTax/fundTaxText";
 import { fundStatusTone, waitsClass } from "@/features/managedFunds/fundText";
 import { type ManagedFund, useGetManagedFundsQuery } from "@/features/managedFunds/managedFundsApi";
 import { Pager } from "@/shared/components/Pager";
@@ -24,11 +24,23 @@ function FundRow({ fund }: { fund: ManagedFund }) {
       <TableCell>{fund.multiRatePieFrom ?? noTaxSettings}</TableCell>
       <TableCell>{fund.multiRatePieFrom === null ? null : (fund.incomeThrough ?? notWorkedOutYet)}</TableCell>
       <TableCell>{fund.valuedThrough ?? notValuedYet}</TableCell>
+      <TableCell>{fund.multiRatePieFrom === null ? null : (fund.attributedThrough ?? notAttributedYet)}</TableCell>
+      <TableCell numeric>
+        {fund.multiRatePieFrom === null ? null : (
+          <Link
+            to={`/managed-funds/${fund.id}/tax/quarters?open=true`}
+            className={cn(recordLinkClass, fund.openFundTaxQuarters > 0 ? waitsClass : null)}
+          >
+            {fund.openFundTaxQuarters}
+          </Link>
+        )}
+      </TableCell>
     </TableRow>
   );
 }
 
-/** adviser-portal-fund-income "The page Fund tax" (FI4, FI5): the funds of the firm and the state of their tax. */
+/** adviser-portal-fund-income "The page Fund tax" (FI4, FI5) and adviser-portal-fund-tax FT23: the funds of the firm and the state of
+ * their tax. */
 export function FundTaxListPage() {
   const [params, setParams] = useSearchParams();
   const page = Number(params.get("page") || "1") || 1;
@@ -62,6 +74,8 @@ export function FundTaxListPage() {
                   <TableHead className="whitespace-normal">Tax settings from</TableHead>
                   <TableHead className="whitespace-normal">Income worked out through</TableHead>
                   <TableHead className="whitespace-normal">Valued through</TableHead>
+                  <TableHead className="whitespace-normal">Attributed through</TableHead>
+                  <TableHead numeric className="whitespace-normal">Open quarters</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

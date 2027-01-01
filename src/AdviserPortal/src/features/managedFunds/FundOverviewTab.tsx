@@ -163,6 +163,8 @@ function SubjectRow({ subject, state, waits, link }: { subject: string; state: s
 function TaxUpdateAndLimits() {
   const { fund, base } = useFundPage();
   const worked = fund.incomeThrough === null ? "No income is worked out yet." : `Income worked out through ${fund.incomeThrough}.`;
+  // adviser-portal-fund-tax: the quarters that wait for a person or for the run.
+  const open = fund.openFundTaxQuarters > 0 ? ` ${fund.openFundTaxQuarters} quarter(s) open.` : "";
   return (
     <Section title="Tax, fund update and limits">
       <Card>
@@ -170,7 +172,7 @@ function TaxUpdateAndLimits() {
           <dl className="flex flex-col gap-4">
             <SubjectRow
               subject="Tax"
-              state={fund.multiRatePieFrom === null ? "No tax settings." : `Tax settings from ${fund.multiRatePieFrom}. ${worked}`}
+              state={fund.multiRatePieFrom === null ? "No tax settings." : `Tax settings from ${fund.multiRatePieFrom}. ${worked}${open}`}
               waits={isIncomeBehind(fund) ? "The income is behind the valuation of the fund." : null}
               link={<Link to={`${base}/tax`} className={recordLinkClass}>Tax of the fund</Link>}
             />

@@ -19,6 +19,7 @@ export const isIncomeBehind = ({ multiRatePieFrom, incomeThrough, valuedThrough 
 export const noTaxSettings = "No tax settings";
 export const notWorkedOutYet = "Not worked out yet";
 export const notValuedYet = "Not valued yet";
+export const notAttributedYet = "Not yet";
 
 /** A total of a day, or the amount of a line, with the 8 decimals the server keeps. */
 export const incomeText = (amount: number) => formatAmount(amount, 8);

@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Muted, Section } from "@/components/portal";
+import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useRemoveFundTaxSettingsMutation } from "@/features/fundTax/fundTaxApi";
+import { type FundTaxQuarterSummary, useGetFundTaxQuartersQuery, useRemoveFundTaxSettingsMutation } from "@/features/fundTax/fundTaxApi";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
+import { quarterName } from "@/features/fundTax/fundTaxText";
 import { TaxSettingsGrid } from "@/features/fundTax/TaxSettingsGrid";
 import { FundDialog } from "@/features/managedFunds/FundDialog";
+import { waitsClass } from "@/features/managedFunds/fundText";
+import { formatMoney } from "@/shared/format/money";
 import { cn } from "cn";
 
 /** FI11. The base currency of a fund cannot be changed, so a fund in another currency never has the form (point 5). */
@@ -25,7 +28,48 @@ function NoTaxSettings() {
   );
 }
 
-/** adviser-portal-fund-income "The tab Overview" (FI11 to FI14). */
+/** What an open quarter waits for, after its name, and whether that is a person. */
+function waitOf({ status, taxPayable }: FundTaxQuarterSummary, currency: string): { words: string; isPerson: boolean } {
+  if (status === "Held") {
+    return { words: " is held: a person releases it.", isPerson: true };
+  }
+  if (status === "Ready") {
+    return { words: " is ready: the next valuation run applies it.", isPerson: false };
+  }
+  return {
+    words: (taxPayable ?? 0) < 0
+      ? ": a refund from Inland Revenue is not recorded as received."
+      : `: ${formatMoney(taxPayable ?? 0, currency, 2)} to pay to Inland Revenue is not recorded as paid.`,
+    isPerson: true,
+  };
+}
+
+/** adviser-portal-fund-tax FT22: the quarters that wait for a person or for the run. */
+function OpenQuarters() {
+  const { fund, base } = useFundTaxPage();
+  const { data, isError } = useGetFundTaxQuartersQuery({ fundId: fund.id, open: true, pageSize: 20 });
+  return (
+    <Section title="Open quarters">
+      {data ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {data.items.map((quarter) => {
+            const { words, isPerson } = waitOf(quarter, fund.baseCurrency);
+            return (
+              <li key={quarter.id} className={isPerson ? waitsClass : undefined}>
+                <Link to={`${base}/quarters/${quarter.id}`} className={recordLinkClass}>{quarterName(quarter)}</Link>
+                {words}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Muted>{isError ? "The open quarters could not be read." : "Loading…"}</Muted>
+      )}
+    </Section>
+  );
+}
+
+/** adviser-portal-fund-income "The tab Overview" (FI11 to FI14), and what the tax has come to (adviser-portal-fund-tax FT22). */
 export function FundTaxOverviewTab() {
   const { fund, settings, base, mayWrite, mayChange, readAgain } = useFundTaxPage();
   const [remove] = useRemoveFundTaxSettingsMutation();
@@ -56,6 +100,7 @@ export function FundTaxOverviewTab() {
         {settings ? <TaxSettingsGrid fund={fund} settings={settings} /> : <NoTaxSettings />}
         {settings?.state === "InEffect" && mayWrite ? <Muted>Settings in effect cannot be changed or removed.</Muted> : null}
       </Section>
+      {settings && fund.openFundTaxQuarters > 0 ? <OpenQuarters /> : null}
       {/* Beside the section, since a refusal stays in the dialog when the fund, read again, has no tax settings any more. */}
       {removing ? (
         <FundDialog
