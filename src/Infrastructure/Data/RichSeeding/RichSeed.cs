@@ -184,6 +184,12 @@ public static class RichSeed
             await RichSeedManagedFund.WorkInProgressAsync(services, settings, window, managedFund, directory, cancellationToken);
             logger.LogInformation("Rich seed: pending settings and rate, expenses, applications and a redemption of the managed fund done");
 
+            // Rich-seed-fund-tax R17 to R21: each reads what the runs stored.
+            step = "tax and limits of the managed fund";
+            await RichSeedFundTax.AfterTheRunsAsync(services, window, managedFund, directory, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: fund update settings, an Inland Revenue file, a recorded breach, a pricing error and four report requests of the managed fund done");
+
             // Account-monitoring §9.1: alerts in their states and a suspicion record, then checkedThrough at the end of the seed.
             step = "account monitoring";
             await RichSeedDueDiligence.MonitoringAsync(services, settings, people, directory, cancellationToken);
