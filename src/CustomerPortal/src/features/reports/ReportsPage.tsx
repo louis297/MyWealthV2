@@ -3,6 +3,7 @@ import { useAppSelector } from "@/app/hooks";
 import { CheckField, Messages, Muted, Page, PageHeading, Section, SelectField, StatusBadge, type StatusTone, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
+import { NoticesPanel } from "@/features/reports/NoticesPanel";
 import { type PeriodChoice, type PeriodDates, periodChoices, periodDates, periodLine } from "@/features/reports/performancePeriod";
 import { downloadExecution, runsByPerson } from "@/features/reports/reportDownload";
 import { type StatementChoice, statementChoices, statementDates } from "@/features/reports/statementPeriod";
@@ -392,6 +393,7 @@ export function ReportsPage() {
           <Button type="button" variant="outline" onClick={() => setPage((current) => current + 1)}>Next</Button>
         ) : null}
       </Section>
+      <NoticesPanel reports={reports.data ?? []} />
     </Page>
   );
 }

@@ -38,14 +38,18 @@ export const reportsApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Report"],
     }),
-    getExecutions: builder.query<PagedList<ReportExecution>, { page: number; reportId?: string }>({
-      query: ({ page, reportId }) => {
+    /** With no `triggerKind` the server leaves off every execution that an event made (trade-confirmation R26). */
+    getExecutions: builder.query<PagedList<ReportExecution>, { page: number; reportId?: string; triggerKind?: "Event" }>({
+      query: ({ page, reportId, triggerKind }) => {
         const params = new URLSearchParams();
         params.set("scope", "Customer");
         params.set("page", String(page));
         params.set("pageSize", "20");
         if (reportId) {
           params.set("reportId", reportId);
+        }
+        if (triggerKind) {
+          params.set("triggerKind", triggerKind);
         }
         return `/reports/executions?${params.toString()}`;
       },
