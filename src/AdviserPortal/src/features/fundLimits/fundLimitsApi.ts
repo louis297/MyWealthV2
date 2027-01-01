@@ -59,6 +59,9 @@ export type LimitBreach = LimitBreachSummary & {
   rowVersion: string;
 };
 
+/** fund-limits R17: a breach that a person records. An empty day is null, which the server refuses at its field. */
+export type NewLimitBreach = { group: string; title: string; description: string; firstDay: string | null };
+
 /** The filters of the list of breaches. An empty one is not sent. */
 type BreachFilters = { status?: string; group?: string; source?: string; assessed?: string; from?: string; to?: string };
 
@@ -75,6 +78,10 @@ export const fundLimitsApi = api.injectEndpoints({
       query: ({ fundId, breachId }) => `${base(fundId)}/limit-breaches/${breachId}`,
       providesTags: ["ManagedFund"],
     }),
+    recordLimitBreach: builder.mutation<{ id: string }, { fundId: string; body: NewLimitBreach }>({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/limit-breaches`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     // fund-limits R17: what a person does to a breach that a person recorded.
     endLimitBreach: builder.mutation<void, { fundId: string; breachId: string; body: { lastDay: string; rowVersion: string } }>({
       query: ({ fundId, breachId, body }) => ({ url: `${base(fundId)}/limit-breaches/${breachId}/end`, method: "POST", body }),
@@ -87,4 +94,10 @@ export const fundLimitsApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetLimitBreachesQuery, useGetLimitBreachQuery, useEndLimitBreachMutation, useWithdrawLimitBreachMutation } = fundLimitsApi;
+export const {
+  useGetLimitBreachesQuery,
+  useGetLimitBreachQuery,
+  useRecordLimitBreachMutation,
+  useEndLimitBreachMutation,
+  useWithdrawLimitBreachMutation,
+} = fundLimitsApi;
