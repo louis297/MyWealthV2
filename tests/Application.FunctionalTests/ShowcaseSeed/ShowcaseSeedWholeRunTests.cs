@@ -77,7 +77,7 @@ public class ShowcaseSeedWholeRunTests : TestBase
         await RichSeedFirmWorkChecks.Run_ClosesACustodialAccountWithAnAccountClosure();
         await RichSeedFirmWorkChecks.Run_ReconcilesEachClientMoneyAndSafekeepingAccount();
         await RichSeedManagedFundChecks.Run_WritesAManagedFund_WithItsAccountsAtTheBankAndTheCustodian_AndAFirmBankAccount();
-        await RichSeedManagedFundChecks.Run_GivesFiveAccountsUnitsByADealtApplication_AndASixthMoneyAndNoUnit();
+        await RichSeedManagedFundChecks.Run_GivesTwentyFiveAccountsUnitsByADealtApplication_AndOneMoneyAndNoUnit();
         await RichSeedManagedFundChecks.Run_SettlesTheApplications_AndGivesTheFundAHistoryOfItsOwn();
         await RichSeedManagedFundChecks.Run_ValuesAndPricesTheFundThroughTheLastFinalDay_AndLeavesNoPriceHeld();
         await RichSeedManagedFundChecks.Run_LeavesWorkInProgressOnTheFund_ByThePeopleTheFlowsName();
