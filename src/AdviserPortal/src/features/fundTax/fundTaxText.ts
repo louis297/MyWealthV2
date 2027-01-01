@@ -1,4 +1,5 @@
 import type { ManagedFund } from "@/features/managedFunds/managedFundsApi";
+import { formatUnits } from "@/features/managedFunds/units";
 import { formatAmount } from "@/shared/format/money";
 
 // adviser-portal-fund-income "Dates, amounts and words". Every figure is a field of a read: nothing is added or rounded here.
@@ -101,3 +102,20 @@ export const directionWords: Record<string, string> = {
   ToInlandRevenue: "from the fund to Inland Revenue",
   FromInlandRevenue: "from Inland Revenue to the fund",
 };
+
+/** Why a quarter uses the rate it uses, in the middle of a sentence. */
+export const basisWords: Record<string, string> = {
+  Notified: "the rate the customer notified",
+  NotNotified: "no rate notified",
+  NoIrdNumber: "no IRD number held",
+  NonResident: "overseas resident",
+};
+
+/** The same words at the start of an option of a filter. */
+export const basisOptions = Object.entries(basisWords).map(([name, words]) => ({ name, words: words.charAt(0).toUpperCase() + words.slice(1) }));
+
+export const notAppliedYet = "Not applied yet";
+
+/** How many units were cancelled or issued for a line, or null when none were. */
+export const unitsDone = ({ outcome, units }: { outcome: string | null; units: number | null }) =>
+  units !== null && units > 0 ? `${formatUnits(units)} ${outcome === "UnitsIssued" ? "issued" : "cancelled"}` : null;

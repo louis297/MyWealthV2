@@ -237,6 +237,13 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, quarterId }) => `${base(fundId)}/tax-quarters/${quarterId}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundTaxLines: builder.query<
+      PagedList<FundTaxLine>,
+      { fundId: string; quarterId: string; accountId?: string; outcome?: string; basis?: string; page: number; pageSize: number }
+    >({
+      query: ({ fundId, quarterId, ...args }) => `${base(fundId)}/tax-quarters/${quarterId}/lines${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -261,6 +268,7 @@ export const {
   useGetFundAttributionLinesQuery,
   useGetFundTaxQuartersQuery,
   useGetFundTaxQuarterQuery,
+  useGetFundTaxLinesQuery,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,

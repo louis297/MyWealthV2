@@ -4,6 +4,7 @@ import { DetailItem, Muted, recordLinkClass, Section } from "@/components/portal
 import { Card, CardContent } from "@/components/ui/card";
 import { isNotFound } from "@/features/dueDiligence/problems";
 import { type FundTaxQuarter, useGetFundTaxQuarterQuery } from "@/features/fundTax/fundTaxApi";
+import { FundTaxLines } from "@/features/fundTax/FundTaxLines";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
 import {
   amountsIn,
@@ -116,7 +117,7 @@ function WorkedOut({ quarter }: { quarter: FundTaxQuarter }) {
   );
 }
 
-/** FT8: what was done with the lines, for a quarter that is applied. */
+/** FT8: what was done with the lines, for a quarter that is applied. A count shows the lines it counts. */
 function Applied({ quarter }: { quarter: FundTaxQuarter }) {
   const { totals } = quarter;
   const counts: [string, number | null][] = [
@@ -129,7 +130,11 @@ function Applied({ quarter }: { quarter: FundTaxQuarter }) {
   return (
     <Section title="Applied">
       <Figures>
-        {counts.map(([outcome, count]) => <DetailItem key={outcome} label={outcomeWords[outcome]}>{count}</DetailItem>)}
+        {counts.map(([outcome, count]) => (
+          <DetailItem key={outcome} label={outcomeWords[outcome]}>
+            <Link to={`?outcome=${outcome}`} className={recordLinkClass}>{count}</Link>
+          </DetailItem>
+        ))}
         <DetailItem label="Units cancelled">{formatUnits(totals.unitsCancelled ?? 0)}</DetailItem>
         <DetailItem label="Units issued">{formatUnits(totals.unitsIssued ?? 0)}</DetailItem>
         <DetailItem label="For Inland Revenue">{centsText(quarter.taxPayable ?? 0)}</DetailItem>
@@ -224,6 +229,7 @@ function QuarterOfFund({ quarterId }: { quarterId: string }) {
       <WorkedOut quarter={data} />
       {data.status === "Applied" ? <Applied quarter={data} /> : null}
       <Payment quarter={data} />
+      <FundTaxLines quarter={data} />
     </div>
   );
 }
