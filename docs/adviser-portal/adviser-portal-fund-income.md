@@ -211,7 +211,7 @@ The notice of a held price is not shown here. It is on the page of the fund.
 
 ### The tabs
 
-Page tabs, each a route, the first at the address of the page (PS1, PS4): **Overview** (`/managed-funds/:id/tax`) and **Income** (`…/tax/income`). [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) adds Attribution, Quarters and Unit holders (FT1; accepted and landed 2027-01-01).
+Page tabs, each a route, the first at the address of the page (PS1, PS4): **Overview** (`/managed-funds/:id/tax`) and **Income** (`…/tax/income`). [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) adds Attribution, Quarters and Unit holders (FT1; accepted and landed 2027-01-01). [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) adds the sixth, Tax years (TS1; accepted 2027-01-01, not landed).
 
 Rules for this cut and for the cuts that add a tab:
 
@@ -225,7 +225,7 @@ Rules for this cut and for the cuts that add a tab:
 
 ## The tab Overview
 
-`/managed-funds/:id/tax`. One section in this cut, **Tax settings**. [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) adds "Attributed through" to its grid, and under it the section Open quarters while the fund has any (FT22; accepted and landed 2027-01-01). A later cut adds its section under it: the IRD number of the fund ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md)) and the last PIE day ([adviser-portal-fund-limits.md](adviser-portal-fund-limits.md)).
+`/managed-funds/:id/tax`. One section in this cut, **Tax settings**. [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) adds "Attributed through" to its grid, and under it the section Open quarters while the fund has any (FT22; accepted and landed 2027-01-01). [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) adds the section IRD number of the fund, under the tax settings (TS22, TS23; accepted 2027-01-01, not landed). A later cut adds the last PIE day ([adviser-portal-fund-limits.md](adviser-portal-fund-limits.md)).
 
 ### A fund with no tax settings
 
@@ -394,7 +394,7 @@ Under the tables: "A change in the value of a holding, a buy, a conversion betwe
 | FI29 | A kind, a status, a reason or a treatment the page has no words for is shown as the server sent it, and the line is still drawn. |
 | FI30 | Overview of a fund has the section "Tax, fund update and limits" with the row Tax: the two dates, or "No tax settings.", the link "Tax of the fund", and the sentence of an income that is behind. The page of a fund valuation links to the income of its day only for a day from `multiRatePieFrom` through `incomeThrough`. |
 | FI31 | A ComplianceOfficer opens `/fund-tax`, both tabs and the page of a day, reads the notice, and sees no button, no form and no dialog of this cut. The two form routes show `/forbidden`. |
-| FI32 | No page of this cut works out an amount: every figure shown is a field of a read. The words "multi-rate PIE" stand only in the label of the grid and in the sentence of the form. No page of this cut holds the words "registered", "licensed" or "compliant", and no source of the page of a fund holds "PIE". |
+| FI32 | No page of this cut works out an amount: every figure shown is a field of a read. The words "multi-rate PIE" stand only in the label of the grid and in the sentence of the form. No page of this cut holds the words "registered", "licensed" or "compliant", and no source of the page of a fund holds "PIE". The names of Inland Revenue's layout hold "PIE" too: in the column Element of the return figures and of a tax year, in the dialog of a certificate, and in the sentence of the dialog of a file that names Inland Revenue's specification ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md), point 5; accepted 2027-01-01, not landed). |
 
 ---
 
@@ -506,3 +506,4 @@ Made when this file was accepted (2027-01-01). When it landed, the notes of thos
 | 2027-01-01 | Accepted. The fourteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the words of one treatment, and a fund with a last PIE day. Not landed |
 | 2027-01-01 | Landed. "Found while building" added; the words of a line of a holding and of a dividend. No row changed |
 | 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: three tabs more on the tax of a fund; "Attributed through" and the open quarters on its Overview, on the page Fund tax and on Overview of a fund; the count of the nav item. No row of this file changed. Landed 2027-01-01 |
+| 2027-01-01 | [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) accepted: the sixth tab; the section IRD number of the fund on Overview; FI32, where the names of Inland Revenue's layout stand. Not landed |

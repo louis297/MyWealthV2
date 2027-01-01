@@ -1,9 +1,9 @@
 ---
 title: "Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -45,7 +45,7 @@ It adds the tab **Tax years** of the page "the tax of a fund", with the page of 
 
 It needs **no server change**. Every route it calls is under a prefix that the BFF proxies today: `/managed-funds`, `/users`, `/accounts` and `/reports`.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The eighteen points of "Points to confirm" wait for confirmation. It is built after [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), which is built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md): the first opens the tabs Quarters and Unit holders and the tax lines of an Account, the second the page "the tax of a fund" with its tab Overview.
+**Status is `accepted`** (2027-01-01), not landed. It is a build contract. Its eighteen points were confirmed as recommended ("Points confirmed"). It is built after [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) and [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which have landed: the first opens the tabs Quarters and Unit holders and the tax lines of an Account, the second the page "the tax of a fund" with its tab Overview.
 
 Nothing on a page of this cut says that a fund is a portfolio investment entity, that a figure is the one a return of Inland Revenue asks for, that a document is the notice an Act asks for, or that Inland Revenue takes a file the platform makes (fund-tax-statements, the paragraph before §1; roadmap P9). A page says what the platform summed from the rows it stored, under which name of Inland Revenue's layout, and what a person made and when. No page says that a file was filed.
 
@@ -486,9 +486,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, why, and the alternative.
+All eighteen were confirmed as recommended on 2027-01-01, with the acceptance. Each point states the recommendation, why, and the alternative.
 
 1. **A tab Tax years, and a page of one tax year under it.** Recommended: the list is short and the year is a subject with four blocks: the figures, the quarters, the unit holders and the files. The page keeps the header and the tabs of the tax page. Alternative: everything on the tab, with a select of the tax year.
 2. **A file is made where its figures are, and the person chooses nothing.** Recommended: the periodic return file on the page of its quarter, the two files of a year on the page of the year. The person has the figures in front of them, and the three refusals of a wrong field cannot happen. Alternative: one form "Make a file" on the tab Tax years, with a select of the kind and of its quarter or tax year.
@@ -508,6 +508,11 @@ Each point states the recommendation, why, and the alternative.
 16. **A ComplianceOfficer sees the state of an exit notice and no link.** Recommended: the role does not hold `reports.customer.read`, so the download would answer 403. Alternative: the link for the role too, which needs a permission (a decision of [compliance-role.md](../features/compliance-role.md), and a server change).
 17. **The IRD number of a Customer has actions of its own, and its form never shows a number.** Recommended: two routes, one value, no `rowVersion`; "Change" opens empty because no read gives the number. Alternative: a field in the form of the three attributes, which makes one "Save" two calls with two ways to fail.
 18. **The box "The firm holds the IRD number" stays usable while a number is stored.** Recommended: a sentence says to remove the number first, and the server's refusal is shown at the box (fund-tax-statements §9 says so). Alternative: the box disabled while a number is stored.
+
+### Found at acceptance
+
+- **The names of Inland Revenue's layout stand in two places beside the column Element** (point 5). The dialog of a certificate names each figure as its position is named, "PIE tax paid / credited" among them, and the dialog of a file names the specification that the file follows, "Inland Revenue's file upload specification for a PIE". FI32 names the three places; "PIR" stands in the column Element only (FT39). No other text of a page holds "PIE" or "PIR" but what FI32 allowed before.
+- **The three figures of the lower rates have one name in fund-tax-statements R37** (its positions 15 to 17). The dialog of a certificate names them as positions 10 to 12 of the year are named: the same figures, for one unit holder.
 
 ### Found while writing
 
@@ -538,7 +543,7 @@ Each point states the recommendation, why, and the alternative.
 
 ## Changes to other docs
 
-To make when this file is accepted. None is made now.
+Made when this file was accepted (2027-01-01). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -564,3 +569,4 @@ To make when this file is accepted. None is made now.
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Eighteen points wait for confirmation |
+| 2027-01-01 | Accepted. The eighteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: where the names of Inland Revenue's layout stand. Not landed |
