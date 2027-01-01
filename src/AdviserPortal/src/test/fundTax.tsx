@@ -280,3 +280,10 @@ export const bankLine = (overrides: Record<string, unknown> = {}) => ({
   receivedAt: "2028-01-21T00:10:00Z", status: "Unmatched", unmatchedReason: "UnknownPayment", match: null, lastAction: null, relatedLineId: null,
   fundTaxQuarterId: null, rowVersion: "AAAL", ...overrides,
 });
+
+/** fund-tax R38, with the three fields of fund-tax-statements R45: a unit holder who notified a rate and whose IRD number is held. */
+export const unitHolder = (overrides: Record<string, unknown> = {}) => ({
+  ...holderC, kindOfHolder: "Individual", units: 120000, taxResidency: "NewZealand", irdNumberHeld: true, becameUnitHolderOn: "2027-12-28",
+  irdNumberDueBy: "2028-02-08", irdNumberOverdue: false, investorRate: { ratePercent: 10.5, notifiedOn: "2027-12-30" },
+  fundTaxRate: { ratePercent: 10.5, basis: "Notified" }, rateNotifiedInTaxYear: true, rateLastNotifiedOn: "2027-12-30", irdNumberStored: true, ...overrides,
+});
