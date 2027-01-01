@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { DetailGrid, DetailItem, Muted, recordLinkClass, Section } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isNotFound, isRefusal } from "@/features/dueDiligence/problems";
@@ -10,6 +11,7 @@ import { amountsIn, daysOf, notSet, quarterStatusWords } from "@/features/fundTa
 import { FundTaxYearUnitHolders } from "@/features/fundTax/FundTaxYearUnitHolders";
 import { InlandRevenueFilesList } from "@/features/fundTax/InlandRevenueFilesList";
 import { yearPositions, yearPositionsOfNothing } from "@/features/fundTax/inlandRevenuePositions";
+import { type FileToMake, MakeInlandRevenueFile, SetIrdNumberFirst } from "@/features/fundTax/MakeInlandRevenueFile";
 import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
 import { PositionsTable } from "@/features/fundTax/PositionsTable";
 import { YearState } from "@/features/fundTax/YearState";
@@ -110,12 +112,51 @@ function Figures({ year }: { year: FundTaxYear }) {
   );
 }
 
+/** TS10: the two files of the year, or what it waits for. The server decides; this says what to do before it is asked. */
+function MakeFiles({ year, onMake }: { year: FundTaxYear; onMake: (file: FileToMake) => void }) {
+  if (year.fundIrdNumber === null) {
+    return <SetIrdNumberFirst />;
+  }
+  if (!year.final) {
+    return <p className="text-sm">The files of a tax year can be made when the year is final.</p>;
+  }
+  if (year.certificateCount === 0) {
+    return <p className="text-sm">No unit holder has a certificate for this tax year.</p>;
+  }
+  const { taxYear, periodEnd, fundIrdNumber, certificateCount, holdersWithoutIrdNumber } = year;
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        type="button" size="sm"
+        onClick={() => onMake({ body: { kind: "InvestorCertificates", taxYear }, periodEnd, fundIrdNumber, certificateCount, holdersWithoutIrdNumber })}
+      >
+        Make the certificates file
+      </Button>
+      <Button type="button" size="sm" onClick={() => onMake({ body: { kind: "AnnualReconciliation", taxYear }, periodEnd, fundIrdNumber })}>
+        Make the annual reconciliation file
+      </Button>
+    </div>
+  );
+}
+
 /** The files of the year. Their page is not in the address, which has the filter and the page of the unit holders. */
 function Files({ year }: { year: FundTaxYear }) {
+  const { mayWrite } = useFundTaxPage();
   const [page, setPage] = useState(1);
+  const [file, setFile] = useState<FileToMake | null>(null);
   return (
     <Section title="Files of this tax year">
+      {mayWrite ? <MakeFiles year={year} onMake={setFile} /> : null}
       <InlandRevenueFilesList taxYear={String(year.taxYear)} page={page} onPage={setPage} none="No file was made." />
+      {mayWrite ? (
+        <Muted>
+          {"The Fund Tax Statement of every unit holder of a tax year is made by one batch, and the Fund Tax Return Report prints these figures for the firm's records. Both are asked for on the "}
+          <Link to="/reports" className={recordLinkClass}>Reports page</Link>
+          .
+        </Muted>
+      ) : null}
+      {/* Beside the buttons: a refusal stays in view when the year, read again, has them no more. */}
+      {file ? <MakeInlandRevenueFile file={file} onClose={() => setFile(null)} /> : null}
     </Section>
   );
 }

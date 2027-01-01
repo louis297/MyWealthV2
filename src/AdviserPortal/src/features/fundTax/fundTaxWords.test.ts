@@ -41,7 +41,11 @@ describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () 
   });
 
   it("says multi-rate PIE in the label of the grid and in the sentence of the form, as what the firm states, and PIE in the names of Inland Revenue's layout only", () => {
-    const stated = ["Your firm states that the fund is a multi-rate PIE from", "Whether the fund is a multi-rate PIE is your firm's to settle with its tax adviser"];
+    const stated = [
+      "Your firm states that the fund is a multi-rate PIE from", "Whether the fund is a multi-rate PIE is your firm's to settle with its tax adviser",
+      // The dialog of a file names the specification that the file follows (adviser-portal-fund-tax-statements TS11).
+      "in the layout of Inland Revenue&apos;s file upload specification for a PIE, version 1.4 of February 2026.",
+    ];
     for (const sentence of stated) {
       expect(sources.filter(([, text]) => text.includes(sentence))).toHaveLength(1);
     }

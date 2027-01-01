@@ -1,8 +1,12 @@
-import { Muted, Section } from "@/components/portal";
+import { useState } from "react";
+import { Link } from "react-router";
+import { Muted, recordLinkClass, Section } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { type FundTaxQuarter, type QuarterReturn, useGetQuarterReturnQuery } from "@/features/fundTax/fundTaxApi";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
 import { centsText, incomeText, notSet } from "@/features/fundTax/fundTaxText";
 import { returnPositions, returnPositionsOfNothing } from "@/features/fundTax/inlandRevenuePositions";
+import { type FileToMake, MakeInlandRevenueFile, SetIrdNumberFirst } from "@/features/fundTax/MakeInlandRevenueFile";
 import { PositionsTable } from "@/features/fundTax/PositionsTable";
 import { waitsClass } from "@/features/managedFunds/fundText";
 
@@ -42,6 +46,26 @@ function UnderTheTable({ figures }: { figures: QuarterReturn }) {
   );
 }
 
+/** TS18: the file of these figures, and the files that were made of the quarters of the year. */
+function PeriodicReturnFile({ figures }: { figures: QuarterReturn }) {
+  const { base, mayWrite } = useFundTaxPage();
+  const [file, setFile] = useState<FileToMake | null>(null);
+  const { fundIrdNumber, fundTaxQuarterId, periodEnd, taxYear } = figures;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      {!mayWrite ? null : fundIrdNumber === null ? (
+        <SetIrdNumberFirst />
+      ) : (
+        <Button type="button" size="sm" onClick={() => setFile({ body: { kind: "PeriodicReturn", fundTaxQuarterId }, periodEnd, fundIrdNumber })}>
+          Make the periodic return file
+        </Button>
+      )}
+      <Link to={`${base}/years?kind=PeriodicReturn&taxYear=${taxYear}`} className={recordLinkClass}>Files made</Link>
+      {file ? <MakeInlandRevenueFile file={file} onClose={() => setFile(null)} /> : null}
+    </div>
+  );
+}
+
 function Figures({ quarter }: { quarter: FundTaxQuarter }) {
   const { fund } = useFundTaxPage();
   const { data, isError } = useGetQuarterReturnQuery({ fundId: fund.id, quarterId: quarter.id });
@@ -55,6 +79,7 @@ function Figures({ quarter }: { quarter: FundTaxQuarter }) {
         <>
           <PositionsTable label="Return figures" rows={returnPositions(data)} nothing={returnPositionsOfNothing} />
           <UnderTheTable figures={data} />
+          <PeriodicReturnFile figures={data} />
         </>
       ) : (
         <Muted>{isError ? "The return figures could not be read." : "Loading…"}</Muted>

@@ -10,7 +10,7 @@ export type FileCall<T> =
   | { ok: true; value: T }
   | { ok: false; status: number; code?: string; detail?: string; errorKeys: string[]; errors?: Record<string, string[]> };
 
-async function refusal(response: Response): Promise<FileCall<never>> {
+export async function refusal(response: Response): Promise<FileCall<never>> {
   try {
     const body = (await response.json()) as { code?: string; detail?: string; errors?: Record<string, string[]> };
     const detail = body.detail ?? Object.values(body.errors ?? {}).flat()[0];

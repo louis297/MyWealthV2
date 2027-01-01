@@ -165,7 +165,8 @@ describe("Make and save (adviser-portal-fund-tax-statements TS12, TS13)", () => 
     await made();
     files = [madeFile({ id: "ir-9", madeBy: { id: "u-2", name: "Robin Admin" } }), ...files];
     press(await open(buttons.certificates));
-    expect(await within(await made()).findByText("Robin Admin")).toBeInTheDocument();
+    // The list is behind the dialog, which is still open.
+    expect((await screen.findByText("Robin Admin")).closest("table")).toHaveAccessibleName("Inland Revenue files");
     expect(requestsOf(requests, "GET", filesCall)).toHaveLength(2);
     expect(requestsOf(requests, "GET", taxYearCall)).toHaveLength(1);
   });
