@@ -115,7 +115,7 @@ export function noteLines(codes: string[], of: { quarterEnd: string; taxFrom: st
 }
 
 /** The state of a release in short: a release that is not current was replaced or withdrawn. */
-function stateOfRelease({ replacedAt, withdrawn }: FundUpdateRelease): string {
+export function stateOfRelease({ replacedAt, withdrawn }: FundUpdateRelease): string {
   if (withdrawn) {
     return `Withdrawn ${formatInstant(withdrawn.at)}`;
   }

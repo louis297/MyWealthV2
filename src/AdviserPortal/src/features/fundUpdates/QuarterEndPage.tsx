@@ -3,6 +3,7 @@ import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { isNotFound, isRefusal } from "@/features/dueDiligence/problems";
 import { FundUpdateDocuments } from "@/features/fundUpdates/FundUpdateDocuments";
 import { type FundUpdateQuarter, useGetFundUpdateQuarterQuery } from "@/features/fundUpdates/fundUpdatesApi";
+import { FundUpdateHistory, FundUpdateRelease } from "@/features/fundUpdates/FundUpdateRelease";
 import { useFundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
 import { missingWords, notReadyWords, printsNotStated, readyWords } from "@/features/fundUpdates/fundUpdateText";
 import { QuarterEndAssets } from "@/features/fundUpdates/QuarterEndAssets";
@@ -49,7 +50,7 @@ function Missing({ missing, quarterEnd }: { missing: string[]; quarterEnd: strin
 export function QuarterEndPage() {
   const { quarterEnd = "" } = useParams();
   const { fund, base, mayWrite } = useFundUpdatesPage();
-  const { currentData: quarter, error } = useGetFundUpdateQuarterQuery({ fundId: fund.id, quarterEnd }, { refetchOnMountOrArgChange: true });
+  const { currentData: quarter, error, refetch } = useGetFundUpdateQuarterQuery({ fundId: fund.id, quarterEnd }, { refetchOnMountOrArgChange: true });
 
   // A 404 is a day that is no quarter end, and a 400 a path that is no date.
   if (isNotFound(error) || isRefusal(error)) {
@@ -77,6 +78,8 @@ export function QuarterEndPage() {
         </>
       ) : null}
       {mayWrite ? <FundUpdateDocuments key={`document-${quarter.quarterEnd}`} quarter={quarter} /> : null}
+      <FundUpdateRelease key={`release-${quarter.quarterEnd}`} quarter={quarter} onRefused={() => void refetch()} />
+      <FundUpdateHistory key={`history-${quarter.quarterEnd}`} quarter={quarter} />
     </div>
   );
 }

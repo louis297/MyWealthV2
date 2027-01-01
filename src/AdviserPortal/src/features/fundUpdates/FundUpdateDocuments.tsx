@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { isNotFound } from "@/features/dueDiligence/problems";
 import type { FundUpdateQuarter } from "@/features/fundUpdates/fundUpdatesApi";
 import { useFundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
+import { ReleaseDialog, releaseAction, type Releasing } from "@/features/fundUpdates/FundUpdateRelease";
 import { stateOfDocument } from "@/features/fundUpdates/fundUpdateText";
 import { TableCard } from "@/features/fundUpdates/QuarterEndReturns";
 import { notAvailable, useDocumentDownload } from "@/features/fundUpdates/releasedFundUpdate";
@@ -53,6 +54,8 @@ function MakeDocument({ report, quarterEnd }: { report: ReportCatalogItem; quart
 
 function DocumentsMade({ documents, quarter }: { documents: ReportExecution[]; quarter: FundUpdateQuarter }) {
   const { refused, download } = useDocumentDownload();
+  const [releasing, setReleasing] = useState<Releasing | null>(null);
+  const current = quarter.releases.find((release) => release.current);
   return (
     <>
       {refused ? <p className="text-sm">{notAvailable}</p> : null}
@@ -78,6 +81,11 @@ function DocumentsMade({ documents, quarter }: { documents: ReportExecution[]; q
                   {status === "Succeeded" ? (
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" size="sm" variant="outline" onClick={() => void download(id)}>Download</Button>
+                      {id === current?.executionId ? null : (
+                        <Button type="button" size="sm" variant="outline" onClick={() => setReleasing({ executionId: id, replaced: current })}>
+                          {releaseAction(current)}
+                        </Button>
+                      )}
                     </div>
                   ) : null}
                 </TableCell>
@@ -86,6 +94,7 @@ function DocumentsMade({ documents, quarter }: { documents: ReportExecution[]; q
           </TableBody>
         </Table>
       </TableCard>
+      {releasing ? <ReleaseDialog releasing={releasing} quarter={quarter} onClose={() => setReleasing(null)} /> : null}
     </>
   );
 }

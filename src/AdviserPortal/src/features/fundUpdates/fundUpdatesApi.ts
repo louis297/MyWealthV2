@@ -204,6 +204,17 @@ export const fundUpdatesApi = api.injectEndpoints({
       query: ({ fundId, quarterEnd }) => `${base(fundId)}/fund-updates/${encodeURIComponent(quarterEnd)}`,
       providesTags: ["ManagedFund"],
     }),
+    // A refusal is of a document or a release as they are now, so both writes read the page again whatever the answer.
+    releaseFundUpdate: builder.mutation<void, OfFund<{ quarterEnd: string; executionId: string }>>({
+      query: ({ fundId, quarterEnd, executionId }) => ({
+        url: `${base(fundId)}/fund-updates/${quarterEnd}/release`, method: "POST", body: { executionId },
+      }),
+      invalidatesTags: ["ManagedFund", "Report"],
+    }),
+    withdrawFundUpdate: builder.mutation<void, OfFund<{ quarterEnd: string; reason: string }>>({
+      query: ({ fundId, quarterEnd, reason }) => ({ url: `${base(fundId)}/fund-updates/${quarterEnd}/withdraw`, method: "POST", body: { reason } }),
+      invalidatesTags: ["ManagedFund", "Report"],
+    }),
     getFundReturn: builder.query<FundReturn | NoFundReturn, OfFund<{ from?: string; to?: string }>>({
       query: ({ fundId, from, to }) => `${base(fundId)}/returns${query({ from, to })}`,
       providesTags: ["ManagedFund"],
@@ -243,6 +254,8 @@ export const {
   useGetReleasedFundUpdatesQuery,
   useGetFundUpdateQuartersQuery,
   useGetFundUpdateQuarterQuery,
+  useReleaseFundUpdateMutation,
+  useWithdrawFundUpdateMutation,
   useGetFundReturnQuery,
   useGetFundUpdateTextsQuery,
   useWriteFundUpdateTextsMutation,
