@@ -81,12 +81,27 @@ public class ShowcaseSeedWholeRunTests : TestBase
         await RichSeedManagedFundChecks.Run_SettlesTheApplications_AndGivesTheFundAHistoryOfItsOwn();
         await RichSeedManagedFundChecks.Run_ValuesAndPricesTheFundThroughTheLastFinalDay_AndLeavesNoPriceHeld();
         await RichSeedManagedFundChecks.Run_LeavesWorkInProgressOnTheFund_ByThePeopleTheFlowsName();
+        await RichSeedFundTaxChecks.Run_AddsTwentyCustomers_EachWithAnApprovedRecord_AndOneAccountOfTheFund();
+        await RichSeedFundTaxChecks.Run_GivesTheFundTwentyInvestorsOrMore_AndNoneAboveTwentyPercent();
+        await RichSeedFundTaxChecks.Run_StatesTheTaxSettingsOnTheSetUpDay_FromTheStartDay();
+        await RichSeedFundTaxChecks.Run_StoresTheTaxDetailsOfTheUnitHolders_ByTheirAdviser();
+        await RichSeedFundTaxChecks.Run_StatesATargetMixWithThreeRanges_ThatHoldsFromTheFirstDay();
+        await RichSeedFundTaxChecks.Run_StoresAnIncomeAnAttributionAndACheckOfTheLimits_ForEveryDayOfTheFund();
+        await RichSeedFundTaxChecks.Run_AppliesTheFirstQuarter_WithALineOfEachUnitHolder_AndLeavesItsPaymentDue();
+        await RichSeedFundTaxChecks.Run_OpensThreeBreachesInTheFirstDays_AndEndsEachWhenItIsBackInside();
+        await RichSeedFundTaxChecks.Run_CarriesTheTotalsOfAnAppliedQuarter_InItsLinesTheRegisterTheLedgerAndTheFundValuation();
+        await RichSeedFundTaxChecks.Run_WritesTheFundUpdateSettings_AndMakesTheReturnOfTheLatestAppliedQuarter();
+        await RichSeedFundTaxChecks.Run_AssessesTheCashBreachAsNotMaterial_AndLeavesARecordedMaterialBreachOpen();
+        await RichSeedFundTaxChecks.Run_LeavesAPricingErrorOfOneDayApproved_ByASecondPerson();
+        await RichSeedFundTaxChecks.Run_AsksForFourReportsOfTheFund_AndReleasesNoFundUpdate();
 
         // R2: every seeded person signs in with the operator's password, none with the Development password.
         await EveryoneSignsInWithTheOperatorsPasswordOnlyAsync();
 
         // R10: the runs name the bootstrap SystemAdmin.
         await RichSeedRunsChecks.Run_StartsAValuationRunForEachQuarterEndAndTwoThroughTheLastFinalDay_AndTheOtherRunsOnce_AsTheSystemAdmin(OwnerEmail);
+
+        await RichSeedFundTaxChecks.AFurtherRunThroughTheSameDay_StoresNothingOfTheFund(OwnerEmail);
 
         // R13, R16: the real rows are kept, no Seed row lies after a live series' first real row, and every row the
         // seed wrote has the source Seed.
@@ -100,8 +115,10 @@ public class ShowcaseSeedWholeRunTests : TestBase
 
         // Rich-demo-seed R4: a second run finds the marker and writes nothing.
         var before = await CountsAsync();
+        var fundTax = await RichSeedFundTaxChecks.CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
+        (await RichSeedFundTaxChecks.CountsAsync()).ShouldBe(fundTax);
     }
 
     private static Task<RichSeedResult> RunAsync() =>
@@ -213,6 +230,7 @@ public class ShowcaseSeedWholeRunTests : TestBase
         var emails = SeedBase.People.Select(person => person.Email)
             .Concat(plan.Advisers.Select(adviser => adviser.Email))
             .Concat(plan.Customers.Select(customer => customer.Email))
+            .Concat(RichSeedFundTaxPlan.Investors.Select(investor => investor.Customer.Email))
             .ToList();
         emails.ShouldContain("rich-customer-01@localhost");
         foreach (var email in emails)
