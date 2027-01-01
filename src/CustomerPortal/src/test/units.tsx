@@ -413,6 +413,7 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
       [`/dealing-funds/${southFundId}/fund-updates/2027-12-31/download`]: pdf,
       "/reports/executions/e-unit/download": pdf,
       "/reports/executions/e-notice/download": pdf,
+      "/reports/executions/e-exit/download": pdf,
     },
   );
 

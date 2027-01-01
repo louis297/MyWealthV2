@@ -1,8 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { accountId } from "@/test/advice";
 import { openSelect, pickOption } from "@/test/chooseOption";
-import { renderUnits, southFundId, taxLine, taxSummary, type UnitWorld } from "@/test/units";
+import { renderUnits, savedFiles, secondTaxLine, southFundId, taxLine, taxSummary, type UnitWorld } from "@/test/units";
 
 // customer-portal-fund-tax "Fund tax" (C164 to C170), with the unit holder B of fund-tax-statements §1.1.
 
@@ -162,6 +162,13 @@ describe("the totals of a tax year that is not final (C166)", () => {
   });
 });
 
+/** What a cell says, its first words and then the lines under them. */
+function linesOf(cell: HTMLElement) {
+  const under = [...cell.querySelectorAll("p")].map((line) => line.textContent!);
+  const first = under.reduce((text, line) => text.replace(line, ""), cell.textContent!);
+  return [first, ...under].filter(Boolean);
+}
+
 /** A table of a block: its rows, the heads first, and which of its columns are figures. */
 function tableOf(name: string) {
   const table = within(block()).getByRole("table", { name });
@@ -250,5 +257,145 @@ describe("what a fund did not tax (C168)", () => {
     await open([taxSummary({ lines: [taxLine(), taxLine({ id: "x-2", outcome: "NothingToAdjust" })] })]);
     expect(headings(4, block())).not.toContain(name);
     expect(block()).not.toHaveTextContent(explanation);
+  });
+});
+
+describe("each quarter of a tax year (C169)", () => {
+  const name = "Each quarter";
+  /** The rows of the quarters under the heads, each cell as its lines. */
+  const quarters = () =>
+    within(within(block()).getByRole("table", { name })).getAllByRole("row").slice(1).map((row) => ([...row.children] as HTMLElement[]).map(linesOf));
+  const openLines = (...lines: ReturnType<typeof taxLine>[]) => open([taxSummary({ lines })]);
+
+  it("has a row for each line, oldest first, with what was attributed, the tax and what was done", async () => {
+    await open([taxSummary()]);
+
+    expect(tableOf(name).rows[0]).toEqual(["Quarter", "Income", "Rate", "Tax", "Credits used", "Net tax", "What was done"]);
+    expect(tableOf(name).numeric).toEqual(["Income", "Tax", "Net tax"]);
+    expect(quarters()).toEqual([
+      [
+        ["2027-12-29 to 2027-12-31"],
+        ["915.00 NZD"],
+        ["17.5 %", "you told us"],
+        ["160.13 NZD"],
+        ["Foreign tax: 100.00 NZD", "Imputation: 70.00 NZD"],
+        ["-9.87 NZD", "credit"],
+        ["Units issued", "9.4721 units at 1.0420"],
+      ],
+      [
+        ["2028-01-01 to 2028-03-31"],
+        // 2,000.38395627 as sent.
+        ["2,000.38 NZD"],
+        ["28 %", "you told us"],
+        ["560.11 NZD"],
+        ["Foreign tax: 250.05 NZD", "Imputation: 150.03 NZD"],
+        ["160.03 NZD"],
+        ["Units cancelled", "152.4096 units at 1.0500"],
+      ],
+    ]);
+    expect(within(block()).getByText(/^A quarter is listed once/)).toHaveTextContent(
+      'A quarter is listed once the fund has applied its tax, which is after the quarter ends. Units cancelled for tax count as money out in "Value and return" on this page, and units issued for a tax credit as money in.',
+    );
+  });
+
+  it.each([
+    ["a loss, rounded half away from zero", -915.005, ["-915.01 NZD", "loss"]],
+    ["an income, rounded half away from zero", 1200.575, ["1,200.58 NZD"]],
+    ["a loss of less than half a cent", -0.00499999, ["0.00 NZD"]],
+  ])("shows %s, to the cent", async (_case, attributedAmount, words) => {
+    await openLines(taxLine({ attributedAmount }));
+    expect(quarters()[0][1]).toEqual(words);
+  });
+
+  it.each([
+    ["Notified", "you told us"],
+    ["NotNotified", "no rate on file"],
+    ["NoIrdNumber", "no IRD number held"],
+    ["NonResident", "overseas"],
+    ["SomethingNew", "SomethingNew"],
+  ])("names the basis %s of a rate", async (rateBasis, words) => {
+    await openLines(taxLine({ rateBasis }));
+    expect(quarters()[0][2]).toEqual(["17.5 %", words]);
+  });
+
+  it.each([
+    ["foreign tax credits alone", { foreignTaxCreditsUsed: 57.65, imputationCreditsUsed: 0 }, ["Foreign tax: 57.65 NZD"]],
+    ["imputation credits alone", { foreignTaxCreditsUsed: 0, imputationCreditsUsed: 42 }, ["Imputation: 42.00 NZD"]],
+    ["no credit", { foreignTaxCreditsUsed: 0, imputationCreditsUsed: 0 }, ["None"]],
+  ])("names the credits that were used: %s", async (_case, credits, words) => {
+    await openLines(taxLine(credits));
+    expect(quarters()[0][4]).toEqual(words);
+  });
+
+  it("says that nothing was to adjust", async () => {
+    await openLines(taxLine({ outcome: "NothingToAdjust", netTax: 0, units: null, price: null, amount: 0 }));
+    expect(quarters()[0].slice(5)).toEqual([["0.00 NZD"], ["Nothing to adjust"]]);
+  });
+
+  it("shows an outcome that it does not know as sent", async () => {
+    await openLines(taxLine({ outcome: "SomethingNew" }));
+    expect(quarters()[0][6]).toEqual(["SomethingNew"]);
+  });
+
+  /** The line of E: it keeps the tax and the credits that were worked out before it was known that E had left. */
+  const left = { ratePercent: 28, rateBasis: "NotNotified", tax: 235.2, foreignTaxCreditsUsed: 0, netTax: 165.2, outcome: "Exited" };
+
+  it.each([
+    ["a rate of 0 %", { outcome: "ZeroRated", ratePercent: 0, tax: 0, netTax: 0, units: null, price: null }, ["Not taxed: your rate is 0%"]],
+    [
+      "a Customer who held no units",
+      { ...left, units: 0, amount: 0 },
+      ["Not taxed: you had left the fund", "This account held no units when the fund applied the tax."],
+    ],
+    [
+      "a Customer whose units were worth no more than the tax",
+      { ...left, units: 120.5, amount: 125.56 },
+      [
+        "Not taxed: you had left the fund",
+        "Your 120.5000 units were cancelled. Their value, 125.56 NZD, is paid to Inland Revenue as tax for you.",
+      ],
+    ],
+  ])("leaves the tax, the credits and the net tax empty for %s", async (_case, overrides, done) => {
+    await openLines(taxLine(overrides));
+
+    const [, income, , tax, credits, netTax, whatWasDone] = quarters()[0];
+    expect(income).toEqual(["915.00 NZD"]);
+    expect([tax, credits, netTax]).toEqual([[], [], []]);
+    expect(whatWasDone).toEqual(done);
+  });
+
+  it("leaves out what is no use to a Customer: credits attributed, brought forward, carried and forfeited, and the lower rates", async () => {
+    await open([taxSummary()]);
+    expect(block()).not.toHaveTextContent(/101\.11|2\.22|3\.33|4\.44|173\.33|200,000|Savings|Riley/);
+  });
+
+  it("has no action in a row, and stands over the sentence about the statement", async () => {
+    await open([taxSummary()]);
+    expect(within(block()).queryByRole("button")).not.toBeInTheDocument();
+    expect(headings(4, block())).toEqual(["Total for the year", "At each rate", name]);
+    expect(block().textContent).toMatch(/as money in\.The Fund Tax Statement of this tax year .* covers all your accounts\.$/);
+  });
+});
+
+describe("the Fund Exit Notice (C170)", () => {
+  const exited = (status: string) =>
+    taxLine({ outcome: "Exited", units: 0, amount: 0, documents: { exitNotice: { executionId: "e-exit", status } } });
+
+  it("is linked on the line once it is made, and downloads the file", async () => {
+    const saved = savedFiles();
+    const { sent } = await open([taxSummary({ lines: [exited("Succeeded"), secondTaxLine()] })]);
+
+    const link = within(block()).getByRole("button", { name: "Fund exit notice" });
+    expect(link.closest("tr")).toHaveTextContent("Not taxed: you had left the fund");
+    expect(link.closest("td")).toBe(link.closest("tr")!.lastElementChild);
+    fireEvent.click(link);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(sent()).toContain("GET /reports/executions/e-exit/download");
+  });
+
+  it.each(["Queued", "Running", "Failed"])("is neither linked nor named while it is %s", async (status) => {
+    await open([taxSummary({ lines: [exited(status)] })]);
+    expect(block()).toHaveTextContent("Not taxed: you had left the fund");
+    expect(block()).not.toHaveTextContent(/notice/i);
   });
 });
