@@ -62,6 +62,18 @@ export type LimitBreach = LimitBreachSummary & {
 /** fund-limits R17: a breach that a person records. An empty day is null, which the server refuses at its field. */
 export type NewLimitBreach = { group: string; title: string; description: string; firstDay: string | null };
 
+/** fund-limits R18: what the firm says of a breach. A field that the server needs and that is empty is null, which it refuses at that field. */
+export type NewLimitBreachAssessment = {
+  outcome: string | null;
+  awareOn: string | null;
+  cause: string | null;
+  reason: string | null;
+  correctionSteps: string | null;
+  preventionSteps: string | null;
+  timeframe: string | null;
+  reportedOn: string | null;
+};
+
 /** The filters of the list of breaches. An empty one is not sent. */
 type BreachFilters = { status?: string; group?: string; source?: string; assessed?: string; from?: string; to?: string };
 
@@ -91,6 +103,11 @@ export const fundLimitsApi = api.injectEndpoints({
       query: ({ fundId, breachId, body }) => ({ url: `${base(fundId)}/limit-breaches/${breachId}/withdraw`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
+    // fund-limits R18: it adds a row and takes no `rowVersion`, so two people who assess at the same time are both kept.
+    assessLimitBreach: builder.mutation<{ id: string }, { fundId: string; breachId: string; body: NewLimitBreachAssessment }>({
+      query: ({ fundId, breachId, body }) => ({ url: `${base(fundId)}/limit-breaches/${breachId}/assessments`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
   }),
 });
 
@@ -100,4 +117,5 @@ export const {
   useRecordLimitBreachMutation,
   useEndLimitBreachMutation,
   useWithdrawLimitBreachMutation,
+  useAssessLimitBreachMutation,
 } = fundLimitsApi;
