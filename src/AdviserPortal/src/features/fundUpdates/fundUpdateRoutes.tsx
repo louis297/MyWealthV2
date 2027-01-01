@@ -4,6 +4,7 @@ import { FundUpdatesLandingPage } from "@/features/fundUpdates/FundUpdatesLandin
 import { FundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
 import { FundUpdateTextsFormPage } from "@/features/fundUpdates/FundUpdateTextsFormPage";
 import { FundUpdateTextsTab } from "@/features/fundUpdates/FundUpdateTextsTab";
+import { QuarterEndPage } from "@/features/fundUpdates/QuarterEndPage";
 import { QuarterEndsTab } from "@/features/fundUpdates/QuarterEndsTab";
 import { ReleasedFundUpdatesPage } from "@/features/fundUpdates/ReleasedFundUpdatesPage";
 import { TargetMixFormPage } from "@/features/fundUpdates/TargetMixFormPage";
@@ -30,7 +31,7 @@ export const updatesOfFundRoute: RouteObject = {
   element: <FundUpdatesPage />,
   children: [
     { index: true, element: <QuarterEndsTab /> },
-    { path: ":quarterEnd" },
+    { path: ":quarterEnd", element: <QuarterEndPage /> },
     { path: "returns", element: <FundReturnsTab /> },
     { path: "texts", element: <FundUpdateTextsTab /> },
     { path: "target-mix", element: <TargetMixTab /> },

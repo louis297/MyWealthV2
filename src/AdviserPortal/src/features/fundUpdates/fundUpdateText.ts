@@ -18,6 +18,22 @@ export const noneReleased = "None released";
 /** What a document prints where a text or the target mix is missing. */
 export const notStated = "Not stated";
 
+/** The line over the list of what is missing. */
+export const printsNotStated = `A document made now prints "${notStated}" for:`;
+
+/** What a document of the quarter end would print as "Not stated". */
+export function missingWords(code: string, quarterEnd: string): string {
+  const words: Record<string, string> = {
+    SchemeName: "The name of the scheme",
+    Description: "The description of the fund",
+    RiskProfileUrl: "The address where a person works out a risk profile",
+    OfferRegisterUrl: "The address of the offer register",
+    KeyPersonnel: `Key personnel: nobody was in a position on ${quarterEnd}`,
+    TargetMix: `The target investment mix of ${quarterEnd}`,
+  };
+  return words[code] ?? code;
+}
+
 export const readyWords = (ready: boolean) => (ready ? "Ready" : "Not ready");
 
 /** What a quarter end that is not ready waits for. */

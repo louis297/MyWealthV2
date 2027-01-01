@@ -98,6 +98,54 @@ export type TargetMix = { id: string; effectiveFrom: string | null; rows: Target
 /** fund-update R7: a mix as it is sent. The first one of a fund has no `effectiveFrom`; a later one with none is refused at that field. */
 export type TargetMixBody = { effectiveFrom?: string | null; rows: TargetMixRow[] };
 
+/** fund-update R19, R20: a return a year over whole years. `afterTaxPercent` is null when the return after tax has no figure. */
+export type PeriodReturn = { from: string; to: string; afterTaxPercent: number | null; beforeTaxPercent: number };
+
+/** fund-update R17 to R29: the figures of a quarter end that is ready. */
+export type FundUpdateFigures = {
+  currency: string;
+  fund: { netAssetValue: number; totalValue: number; valuationComplete: boolean; startDate: string; firstPriceDay: string };
+  returns: { afterTaxStatus: string; taxFrom: string | null; pastYear: PeriodReturn | null; fiveYears: PeriodReturn | null };
+  yearlyReturns: { yearEnd: string; afterTaxPercent: number | null; beforeTaxPercent: number }[];
+  /** Null once the fund has ten years to 31 March, which `lastTenYears` then has. */
+  sinceStart: {
+    firstPriceDay: string;
+    dayCount: number;
+    annualised: boolean;
+    afterTaxPercent: number | null;
+    beforeTaxPercent: number;
+  } | null;
+  lastTenYears: PeriodReturn | null;
+  fundCharges: {
+    from: string;
+    to: string;
+    days: number;
+    estimate: boolean;
+    complete: boolean;
+    averageNetAssetValue: number;
+    managementFee: number;
+    expenses: number;
+    totalPercent: number | null;
+    managementAndAdministrationPercent: number | null;
+    managersBasicFeePercent: number | null;
+    otherManagementAndAdministrationPercent: number | null;
+    performanceBasedFeesPercent: number | null;
+  };
+  missing: string[];
+};
+
+/** fund-update R40, R41, R45: a release of a quarter end, current or not. */
+export type FundUpdateRelease = CurrentRelease & {
+  current: boolean;
+  replacedAt: string | null;
+  withdrawn: { reason: string; by: Person; at: string } | null;
+};
+
+/** fund-update R45: a quarter end with its figures, or with what it waits for. */
+export type FundUpdateQuarter =
+  & { quarterEnd: string; releases: FundUpdateRelease[] }
+  & (({ ready: true } & FundUpdateFigures) | { ready: false; notReady: string });
+
 type OfFund<T = object> = { fundId: string } & T;
 
 const base = (fundId: string) => `/managed-funds/${fundId}`;
@@ -112,6 +160,10 @@ export const fundUpdatesApi = api.injectEndpoints({
     }),
     getFundUpdateQuarters: builder.query<PagedList<QuarterEnd>, OfFund<{ page?: number; pageSize: number }>>({
       query: ({ fundId, ...args }) => `${base(fundId)}/fund-updates${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundUpdateQuarter: builder.query<FundUpdateQuarter, OfFund<{ quarterEnd: string }>>({
+      query: ({ fundId, quarterEnd }) => `${base(fundId)}/fund-updates/${encodeURIComponent(quarterEnd)}`,
       providesTags: ["ManagedFund"],
     }),
     getFundReturn: builder.query<FundReturn | NoFundReturn, OfFund<{ from?: string; to?: string }>>({
@@ -152,6 +204,7 @@ export const fundUpdatesApi = api.injectEndpoints({
 export const {
   useGetReleasedFundUpdatesQuery,
   useGetFundUpdateQuartersQuery,
+  useGetFundUpdateQuarterQuery,
   useGetFundReturnQuery,
   useGetFundUpdateTextsQuery,
   useWriteFundUpdateTextsMutation,
