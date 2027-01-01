@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { type FundTaxQuarterSummary, useGetFundTaxQuartersQuery, useRemoveFundTaxSettingsMutation } from "@/features/fundTax/fundTaxApi";
+import { FundIrdNumber } from "@/features/fundTax/FundIrdNumber";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
 import { quarterName } from "@/features/fundTax/fundTaxText";
 import { TaxSettingsGrid } from "@/features/fundTax/TaxSettingsGrid";
@@ -100,6 +101,7 @@ export function FundTaxOverviewTab() {
         {settings ? <TaxSettingsGrid fund={fund} settings={settings} /> : <NoTaxSettings />}
         {settings?.state === "InEffect" && mayWrite ? <Muted>Settings in effect cannot be changed or removed.</Muted> : null}
       </Section>
+      {settings ? <FundIrdNumber settings={settings} /> : null}
       {settings && fund.openFundTaxQuarters > 0 ? <OpenQuarters /> : null}
       {/* Beside the section, since a refusal stays in the dialog when the fund, read again, has no tax settings any more. */}
       {removing ? (

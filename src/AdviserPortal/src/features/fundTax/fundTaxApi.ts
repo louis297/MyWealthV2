@@ -18,6 +18,8 @@ export type FundTaxSettings = {
   waitingFor: FundIncomeWait | null;
   statedBy: { id: string; name: string };
   statedAt: string;
+  /** fund-tax-statements R7: the nine digits, or null while none is set. */
+  irdNumber: string | null;
   rowVersion: string;
 };
 
@@ -478,6 +480,11 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "PUT", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
+    // fund-tax-statements R7: a route of its own, which the state of the settings and of the fund does not refuse. Null removes it.
+    setFundIrdNumber: builder.mutation<void, { fundId: string; body: { irdNumber: string | null; rowVersion: string } }>({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings/ird-number`, method: "PUT", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     removeFundTaxSettings: builder.mutation<void, string>({
       query: (fundId) => ({ url: `${base(fundId)}/tax-settings`, method: "DELETE" }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -508,4 +515,5 @@ export const {
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,
+  useSetFundIrdNumberMutation,
 } = fundTaxApi;
