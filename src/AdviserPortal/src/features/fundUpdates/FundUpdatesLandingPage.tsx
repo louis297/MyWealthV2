@@ -15,7 +15,7 @@ import { Pager } from "@/shared/components/Pager";
 function FundRow({ fund }: { fund: ManagedFund }) {
   return (
     <TableRow>
-      <TableCell>
+      <TableCell className="min-w-40 whitespace-normal">
         <Link to={`/managed-funds/${fund.id}/fund-updates`} className={recordLinkClass}>{fund.name}</Link>
       </TableCell>
       <TableCell>{fund.unit?.symbol ?? "No unit"}</TableCell>
@@ -58,7 +58,7 @@ function FundsOfTheFirm() {
                   <TableHead>Fund</TableHead>
                   <TableHead>Unit</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="whitespace-normal">Latest released fund update</TableHead>
+                  <TableHead className="py-1.5 whitespace-normal">Latest released fund update</TableHead>
                   <TableHead>Target mix</TableHead>
                   <TableHead>Dealt through</TableHead>
                 </TableRow>
@@ -100,7 +100,7 @@ function ReleasedByTheFirm() {
               <TableBody>
                 {data.items.map((fund) => (
                   <TableRow key={fund.managedFundId}>
-                    <TableCell>
+                    <TableCell className="min-w-40 whitespace-normal">
                       <Link to={`/fund-updates/${fund.managedFundId}`} className={recordLinkClass}>{fundAndSymbol(fund)}</Link>
                     </TableCell>
                     <TableCell>

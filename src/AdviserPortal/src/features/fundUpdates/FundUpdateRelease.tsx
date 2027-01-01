@@ -120,7 +120,7 @@ export function FundUpdateHistory({ quarter: { releases } }: { quarter: FundUpda
               {releases.map((release) => (
                 <TableRow key={release.id}>
                   <TableCell>{formatInstant(release.releasedAt)}</TableCell>
-                  <TableCell className="whitespace-normal">{release.releasedBy.name}</TableCell>
+                  <TableCell className="min-w-28 whitespace-normal">{release.releasedBy.name}</TableCell>
                   <TableCell className="break-words whitespace-pre-line">
                     {stateOfRelease(release)}
                     {release.withdrawn ? ` by ${release.withdrawn.by.name}: ${release.withdrawn.reason}` : null}

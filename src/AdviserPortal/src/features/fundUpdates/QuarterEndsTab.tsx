@@ -31,11 +31,11 @@ function QuarterEndRow({ quarter: { quarterEnd, ready, notReady, release } }: { 
       <TableCell>
         <Link to={`${base}/${quarterEnd}`} className={recordLinkClass}>{quarterEnd}</Link>
       </TableCell>
-      <TableCell className="whitespace-normal">
+      <TableCell className="min-w-48 whitespace-normal">
         {readyWords(ready)}
         {notReady ? <span className="block text-xs text-muted-foreground">{notReadyWords[notReady] ?? notReady}</span> : null}
       </TableCell>
-      <TableCell>{release ? `${formatInstant(release.releasedAt)} by ${release.releasedBy.name}` : "Not released"}</TableCell>
+      <TableCell className="min-w-40 whitespace-normal">{release ? `${formatInstant(release.releasedAt)} by ${release.releasedBy.name}` : "Not released"}</TableCell>
     </TableRow>
   );
 }

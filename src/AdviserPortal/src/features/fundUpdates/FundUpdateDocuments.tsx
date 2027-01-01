@@ -75,7 +75,7 @@ function DocumentsMade({ documents, quarter }: { documents: ReportExecution[]; q
                 <TableCell>
                   <StatusBadge status={status} tone={reportExecutionStatusTone(status)} />
                 </TableCell>
-                <TableCell>{stateOfDocument(id, quarter.releases)}</TableCell>
+                <TableCell className="min-w-28 whitespace-normal">{stateOfDocument(id, quarter.releases)}</TableCell>
                 <TableCell>
                   {status === "Succeeded" ? (
                     <div className="flex flex-wrap gap-2">

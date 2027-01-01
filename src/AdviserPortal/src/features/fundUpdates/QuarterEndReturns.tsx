@@ -71,11 +71,11 @@ function Returns({ returns: { afterTaxStatus, taxFrom, pastYear, fiveYears } }: 
           <TableHeader>
             <TableRow>
               <TableHead />
-              <TableHead numeric>
+              <TableHead numeric className="py-1.5">
                 Past year
                 {pastYear ? <span className="block text-xs font-normal">{`${pastYear.from} to ${pastYear.to}`}</span> : null}
               </TableHead>
-              {fiveYears === null ? null : <TableHead numeric className="whitespace-normal">Average a year over the past 5 years</TableHead>}
+              {fiveYears === null ? null : <TableHead numeric className="py-1.5 whitespace-normal">Average a year over the past 5 years</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -183,7 +183,7 @@ function FundCharges({ charges, currency }: { charges: FundUpdateFigures["fundCh
           <TableHeader>
             <TableRow>
               <TableHead />
-              <TableHead numeric className="whitespace-normal">% of the average net asset value</TableHead>
+              <TableHead numeric className="py-1.5 whitespace-normal">% of the average net asset value</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

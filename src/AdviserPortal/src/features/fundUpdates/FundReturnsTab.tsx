@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { DetailGrid, DetailItem, FilterBar, KeyFigure, Messages, Muted, recordLinkClass, Section, TextField } from "@/components/portal";
+import { DetailGrid, DetailItem, KeyFigure, Messages, Muted, recordLinkClass, Section, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { problemsOf } from "@/features/dueDiligence/problems";
@@ -29,7 +29,8 @@ function Period({ unit, messages }: { unit: ManagedFundUnit; messages: Record<st
 
   return (
     <form className="flex flex-col gap-2" onSubmit={onSubmit}>
-      <FilterBar>
+      {/* Aligned at the top, so that the button stays beside the fields while one of them shows a message under it. */}
+      <div className="flex flex-wrap items-start gap-3">
         <Filter messages={messages.From}>
           <TextField id="returns-from" width="short" type="date" label="From" value={from} onChange={(event) => setFrom(event.target.value)} />
         </Filter>
@@ -39,8 +40,8 @@ function Period({ unit, messages }: { unit: ManagedFundUnit; messages: Record<st
             onChange={(event) => setTo(event.target.value)}
           />
         </Filter>
-        <Button type="submit" variant="outline">Show</Button>
-      </FilterBar>
+        <Button type="submit" variant="outline" className="sm:mt-[calc(0.75rem*1.375+0.5rem)]">Show</Button>
+      </div>
       <Muted>With no dates: from the day after the first price day to the last day the fund is dealt for.</Muted>
     </form>
   );

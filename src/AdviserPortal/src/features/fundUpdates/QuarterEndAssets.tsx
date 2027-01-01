@@ -101,7 +101,7 @@ function LargestAssets({ assets: { items, totalPercent }, currency }: { assets: 
               <TableHead>Type</TableHead>
               <TableHead>Country</TableHead>
               <TableHead numeric>Value</TableHead>
-              <TableHead numeric>Share of the net asset value</TableHead>
+              <TableHead numeric className="py-1.5 whitespace-normal">Share of the net asset value</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -9,9 +9,9 @@ import { notStated } from "@/features/fundUpdates/fundUpdateText";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
-/** A text as the firm wrote it, with its own lines. */
+/** A text as the firm wrote it, with its own lines. A value of a grid breaks anywhere, as an id does; a text breaks between its words. */
 function Written({ text, none }: { text: string | null; none: string }) {
-  return <span className="break-words whitespace-pre-line">{text ?? none}</span>;
+  return <span className="[word-break:normal] break-words whitespace-pre-line">{text ?? none}</span>;
 }
 
 function otherPositionText(other: KeyPerson["otherPosition"]) {
@@ -29,8 +29,8 @@ function KeyPersonnel({ people }: { people: KeyPerson[] }) {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Position</TableHead>
-                  <TableHead>In the position since</TableHead>
-                  <TableHead>Previous or other position</TableHead>
+                  <TableHead className="py-1.5 whitespace-normal">In the position since</TableHead>
+                  <TableHead className="py-1.5 whitespace-normal">Previous or other position</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -39,7 +39,7 @@ function KeyPersonnel({ people }: { people: KeyPerson[] }) {
                     <TableCell className="whitespace-normal">{person.name}</TableCell>
                     <TableCell className="whitespace-normal">{person.position}</TableCell>
                     <TableCell>{person.positionSince}</TableCell>
-                    <TableCell className="whitespace-normal">{otherPositionText(person.otherPosition)}</TableCell>
+                    <TableCell className="min-w-44 whitespace-normal">{otherPositionText(person.otherPosition)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

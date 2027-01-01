@@ -20,7 +20,7 @@ export function MixRowsTable({ label, rows }: { label: string; rows: TargetMixRo
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.category}>
-                <TableCell>{assetCategoryLabel(row.category)}</TableCell>
+                <TableCell className="whitespace-normal">{assetCategoryLabel(row.category)}</TableCell>
                 <TableCell numeric>{`${row.percent}%`}</TableCell>
                 <TableCell numeric>{rangeText(row)}</TableCell>
               </TableRow>

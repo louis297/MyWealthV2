@@ -29,7 +29,7 @@ const columns = [["target", "Target %"], ["min", "Lowest %"], ["max", "Highest %
 
 function Lines({ lines, onChange }: { lines: MixLine[]; onChange: (lines: MixLine[]) => void }) {
   return (
-    <Table aria-label="Asset categories">
+    <Table aria-label="Asset categories" className="max-sm:[&_:is(td,th)]:px-1.5 max-sm:[&_th]:whitespace-normal">
       <TableHeader>
         <TableRow>
           <TableHead>Asset category</TableHead>
@@ -41,7 +41,7 @@ function Lines({ lines, onChange }: { lines: MixLine[]; onChange: (lines: MixLin
           const label = assetCategoryLabel(line.category);
           return (
             <TableRow key={line.category}>
-              <TableCell className="min-w-28 whitespace-normal">{label}</TableCell>
+              <TableCell className="min-w-24 whitespace-normal">{label}</TableCell>
               {columns.map(([column, name]) => (
                 <TableCell key={column}>
                   <Input
