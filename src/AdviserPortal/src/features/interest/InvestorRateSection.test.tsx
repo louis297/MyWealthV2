@@ -43,7 +43,7 @@ describe("The investor rate of a Customer (adviser-portal-fund-tax FT26)", () =>
       const block = await section();
       expect(within(block).getByText(`Rate for the income of a managed fund: 28 % (${words})`)).toBeInTheDocument();
       // The line, and the place of the list.
-      expect(await within(block).findAllByText("No rate has been notified.")).toHaveLength(2);
+      await waitFor(() => expect(within(block).getAllByText("No rate has been notified.")).toHaveLength(2));
       expect(within(block).queryByText(/^Last notified/)).not.toBeInTheDocument();
     });
 });

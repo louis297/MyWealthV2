@@ -1,3 +1,4 @@
+import { InvestorRateSection } from "@/features/interest/InvestorRateSection";
 import { TaxDetailsSection } from "@/features/interest/TaxDetailsSection";
 import { useState } from "react";
 import { Link, Outlet, useParams } from "react-router";
@@ -230,10 +231,15 @@ export function CustomerAccountsTab() {
   );
 }
 
-/** PS16: the tab Tax details of the customer page. */
+/** PS16: the tab Tax details of the customer page, with the investor rate (adviser-portal-fund-tax FT26). */
 export function CustomerTaxTab() {
   const { id = "" } = useParams();
-  return <TaxDetailsSection customerId={id} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <TaxDetailsSection customerId={id} />
+      <InvestorRateSection customerId={id} />
+    </div>
+  );
 }
 
 /** PS16, PS18: the tab Bank accounts of the customer page, with Add bank account. */

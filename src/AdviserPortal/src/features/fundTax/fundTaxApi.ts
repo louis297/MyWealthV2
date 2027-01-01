@@ -268,7 +268,7 @@ export const fundTaxApi = api.injectEndpoints({
     >({
       query: ({ fundId, ...args }) => `${base(fundId)}/unit-holder-tax-details${query(args)}`,
       // A notice, and a change of the tax details of a Customer, move the rate of a quarter.
-      providesTags: ["ManagedFund", "TaxProfile"],
+      providesTags: (result) => ["ManagedFund", ...(result?.items ?? []).map(({ customerId }) => ({ type: "TaxProfile" as const, id: customerId }))],
     }),
     // fund-tax R18. The quarter, and the count of the open ones on the fund, are read again.
     releaseFundTaxQuarter: builder.mutation<void, { fundId: string; quarterId: string; body: { reason: string; rowVersion: string } }>({
