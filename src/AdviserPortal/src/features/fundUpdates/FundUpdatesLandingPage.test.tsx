@@ -30,7 +30,7 @@ describe("The page Fund updates of a TenantAdmin and a ComplianceOfficer (advise
     expect(within(table).getByRole("link", { name: fundName })).toHaveAttribute("href", U);
     expect(screen.getByRole("heading", { level: 1, name: "Fund updates" })).toBeInTheDocument();
     expect(screen.getAllByText("Every date on this page is a UTC date.")).toHaveLength(1);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Previous", "Next"]);
     expect(requests.map(pathOf)).toEqual([list]);
   });
 

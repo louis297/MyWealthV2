@@ -20,6 +20,7 @@ import {
   LayoutDashboardIcon,
   ListChecksIcon,
   MegaphoneIcon,
+  NewspaperIcon,
   PackageIcon,
   PackageSearchIcon,
   PencilLineIcon,
@@ -224,12 +225,14 @@ export const navGroups: NavGroup[] = [
     // adviser-portal-managed-funds FU1, FU2: the count is of the Open funds with a held unit price, for a TenantAdmin.
     id: "managed-funds",
     label: "Managed funds",
-    // adviser-portal-fund-dealing UD12: Unit dealing has no count. It is the only item of an Adviser here.
+    // adviser-portal-fund-dealing UD12: Unit dealing has no count. It is, with Fund updates, what an Adviser has here.
     // adviser-portal-fund-tax FT24: the count of Fund tax is of the open fund tax quarters, for a TenantAdmin.
     items: [
       { to: "/managed-funds", label: "Funds", icon: ChartPieIcon, visible: canReadManagedFunds, count: "unitPricesHeld" },
       { to: "/dealing-instructions", label: "Unit dealing", icon: CoinsIcon, visible: canReadDealingInstructions },
       { to: "/fund-tax", label: "Fund tax", icon: CalculatorIcon, visible: canReadManagedFunds, count: "fundTaxQuarters", fundSubject: "tax" },
+      // adviser-portal-fund-update UP1, UP2: no count, since nothing of a fund update waits for a person. An Adviser reads the released ones.
+      { to: "/fund-updates", label: "Fund updates", icon: NewspaperIcon, visible: canReadDealingInstructions, fundSubject: "fund-updates" },
     ],
   },
   {
