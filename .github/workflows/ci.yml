@@ -13,14 +13,14 @@ concurrency:
 
 # The full suite is split over parallel jobs, each on its own runner: one runner ran out of
 # the 30-minute limit. Application.FunctionalTests is cut into shards by top-level folder.
-# Shards 1, 2, 3 and seeds name their folders; the "rest" shard runs every test not in them,
+# Shards 1 to 4 and seeds name their folders; the "rest" shard runs every test not in them,
 # so a new folder is never left out. The seed folders have a shard of their own because their
 # whole-run fixtures take about 6 minutes each and would otherwise start late and end last.
-# The lists were balanced on the average of four CI runs (2026-12-26): about 110 summed test
-# minutes for each of 1, 2 and 3, 100 for rest, which takes the new folders, and 6 for seeds.
-# A runner gets through about 12 of them in a minute. Move folders between the lists, or add a
-# shard, when one shard is much slower than the others over several runs: the same tests can
-# take twice as long on one runner as on another.
+# The lists were balanced on the average of six CI runs (2027-01-01): about 155 summed test
+# minutes for 1, 140 for each of 2 and 3, 125 for 4, which is one folder, 115 for rest, which
+# takes the new folders, and 7 for seeds. A runner gets through about 13 of them in a minute.
+# Move folders between the lists, or add a shard, when one shard is much slower than the
+# others over several runs: the same tests can take twice as long on one runner as on another.
 env:
   FUNCTIONAL_NAMESPACE: MyWealthV2.Application.FunctionalTests
   FUNCTIONAL_SHARD_1: >-
@@ -30,8 +30,9 @@ env:
     BankReconciliations Bff Custody DueDiligence InKindTransfers NominatedBankAccounts
     Performance Users Valuations
   FUNCTIONAL_SHARD_3: >-
-    Accounts AdjustmentRequests CorporateActions Instruments MigrationBatches NetWorth
-    PeriodClose Reports Tenants TradeSettlements Withdrawals
+    AdjustmentRequests CorporateActions Instruments MigrationBatches NetWorth PeriodClose
+    Reports Tenants TradeSettlements Withdrawals
+  FUNCTIONAL_SHARD_4: ManagedFunds
   FUNCTIONAL_SHARD_SEEDS: RichSeed ShowcaseSeed
 
 jobs:
@@ -62,6 +63,10 @@ jobs:
             id: functional-3
             projects: tests/Application.FunctionalTests
             shard: '3'
+          - name: functional 4
+            id: functional-4
+            projects: tests/Application.FunctionalTests
+            shard: '4'
           - name: functional rest
             id: functional-rest
             projects: tests/Application.FunctionalTests
@@ -97,7 +102,8 @@ jobs:
         run: |
           filter=""
           if [ "$SHARD" = rest ]; then
-            for folder in $FUNCTIONAL_SHARD_1 $FUNCTIONAL_SHARD_2 $FUNCTIONAL_SHARD_3 $FUNCTIONAL_SHARD_SEEDS; do
+            for folder in $FUNCTIONAL_SHARD_1 $FUNCTIONAL_SHARD_2 $FUNCTIONAL_SHARD_3 \
+              $FUNCTIONAL_SHARD_4 $FUNCTIONAL_SHARD_SEEDS; do
               filter+="&FullyQualifiedName!~$FUNCTIONAL_NAMESPACE.$folder."
             done
           elif [ -n "$SHARD" ]; then
