@@ -58,7 +58,8 @@ export function ReportCatalog({
   children?: ReactNode;
 }) {
   const { data, isLoading, isError, refetch } = useReportCatalog(scope, withFirm, withBatches);
-  const forColumn = hasFirmReport(data);
+  // The column is of `/reports` (PS25). On the page of a customer every report is for that customer.
+  const forColumn = scope !== "Customer" && hasFirmReport(data);
   const Title = title ?? "h2";
   const titleClass = title === "h1" ? "text-lg font-semibold tracking-tight" : "text-base font-medium";
   // The report run is named one level under the title of the section, or as a section of the page.
