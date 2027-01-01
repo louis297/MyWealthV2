@@ -36,6 +36,8 @@ export function missingWords(code: string, quarterEnd: string): string {
   return words[code] ?? code;
 }
 
+export const noQuarterEnded = "No quarter of this fund has ended yet.";
+
 export const readyWords = (ready: boolean) => (ready ? "Ready" : "Not ready");
 
 /** What a quarter end that is not ready waits for. */

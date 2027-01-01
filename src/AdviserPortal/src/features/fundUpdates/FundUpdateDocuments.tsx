@@ -9,6 +9,7 @@ import { ReleaseDialog, releaseAction, type Releasing } from "@/features/fundUpd
 import { stateOfDocument } from "@/features/fundUpdates/fundUpdateText";
 import { TableCard } from "@/features/fundUpdates/QuarterEndReturns";
 import { notAvailable, useDocumentDownload } from "@/features/fundUpdates/releasedFundUpdate";
+import { fundUpdateCode } from "@/features/reports/FundUpdateGenerate";
 import { QueuedRun } from "@/features/reports/QueuedRun";
 import { reportExecutionStatusTone } from "@/features/reports/reportLabels";
 import { problemMessages } from "@/features/reports/reportProblems";
@@ -20,8 +21,6 @@ import {
   useRequestReportMutation,
 } from "@/features/reports/reportsApi";
 import { formatInstant } from "@/shared/time/instant";
-
-const reportCode = "fund-update";
 
 /** "Make the Fund Update" (UP17): the document that was asked for is followed under the button as on the Reports page. */
 function MakeDocument({ report, quarterEnd }: { report: ReportCatalogItem; quarterEnd: string }) {
@@ -121,7 +120,7 @@ function Documents({ reportId, quarter }: { reportId: string; quarter: FundUpdat
 /** adviser-portal-fund-update "The document" (UP17, UP18), for a TenantAdmin of an Open or a Closed fund. */
 export function FundUpdateDocuments({ quarter }: { quarter: FundUpdateQuarter }) {
   const { data: reports, isError } = useGetReportsQuery({ scope: "Tenant" }, { refetchOnMountOrArgChange: true });
-  const report = reports?.find((item) => item.code === reportCode);
+  const report = reports?.find((item) => item.code === fundUpdateCode);
   return (
     <>
       <Section title="The document">

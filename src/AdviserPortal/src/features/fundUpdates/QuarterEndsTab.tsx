@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type QuarterEnd, useGetFundUpdateQuartersQuery } from "@/features/fundUpdates/fundUpdatesApi";
 import { useFundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
-import { notReadyWords, readyWords } from "@/features/fundUpdates/fundUpdateText";
+import { noQuarterEnded, notReadyWords, readyWords } from "@/features/fundUpdates/fundUpdateText";
 import { waitsClass } from "@/features/managedFunds/fundText";
 import type { ManagedFundUnit } from "@/features/managedFunds/managedFundsApi";
 import { useListParams } from "@/features/managedFunds/useListParams";
@@ -59,7 +59,7 @@ function QuarterEnds({ unit }: { unit: ManagedFundUnit }) {
       {!data ? (
         <Muted>{isError ? "The quarter ends of the fund could not be read." : "Loading…"}</Muted>
       ) : data.items.length === 0 ? (
-        <Muted>No quarter of this fund has ended yet.</Muted>
+        <Muted>{noQuarterEnded}</Muted>
       ) : (
         <Card className="gap-0 py-0">
           <CardContent className="px-0">

@@ -10,6 +10,7 @@ import {
   type ReportScope,
 } from "@/features/reports/reportsApi";
 import { FundOfReturn, namesFundOfReturn } from "@/features/reports/FundTaxReturnGenerate";
+import { FundOfUpdate, fundUpdateCode } from "@/features/reports/FundUpdateGenerate";
 import { namesReconciledAccount, ReconciledAccountParameters } from "@/features/reports/reconciledAccounts";
 import { downloadExecution } from "@/features/reports/reportDownload";
 import { hasFirmReport, runsByPerson } from "@/features/reports/reportCatalog";
@@ -43,6 +44,7 @@ export function ReportHistory({
   const catalog = useGetReportsQuery({ scope: shown });
   const history = useGetReportExecutionsQuery({ scope: shown, page, reportId: reportId || undefined, customerId });
   const rows = history.data?.items ?? [];
+  const codeOf = (id: string) => catalog.data?.find((report) => report.id === id)?.code;
 
   async function onDownload(id: string) {
     setDownloadError(false);
@@ -126,7 +128,10 @@ export function ReportHistory({
                       ) : namesFundOfReturn(item.parameters) ? (
                         // adviser-portal-fund-tax-statements TS37.
                         <FundOfReturn parameters={item.parameters} />
-                      ) : catalog.data?.find((report) => report.id === item.reportId)?.code === dueDiligenceRegisterCode ? (
+                      ) : codeOf(item.reportId) === fundUpdateCode ? (
+                        // adviser-portal-fund-update UP34.
+                        <FundOfUpdate parameters={item.parameters} />
+                      ) : codeOf(item.reportId) === dueDiligenceRegisterCode ? (
                         // D132: the year of a run of the Due Diligence Register.
                         registerParametersSummary(item.parameters)
                       ) : (
