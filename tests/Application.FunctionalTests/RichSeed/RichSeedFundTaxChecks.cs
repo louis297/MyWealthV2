@@ -161,6 +161,21 @@ internal static class RichSeedFundTaxChecks
         return await FunctionalTestSetup.WebApiServices.GetRequiredService<IRichSeedActor>().SendAsync(tenantAdmin.PublicId, query, CancellationToken.None);
     }
 
+    // R11: the first row of the fund, which holds from its first day, so that the check of every day has three ranges.
+    internal static async Task Run_StatesATargetMixWithThreeRanges_ThatHoldsFromTheFirstDay()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var mix = (await db.FundTargetInvestmentMixes.AsNoTracking().Include(row => row.Rows).Where(row => row.ManagedFundId == fund.Id).ToListAsync())
+            .ShouldHaveSingleItem();
+
+        (mix.EffectiveFrom, mix.CreatedByUserId).ShouldBe((null, (await TenantAdminAsync(db)).Id));
+        mix.Rows.Select(row => new TargetMixRowInput(row.Category, row.Percent, row.Min, row.Max)).ShouldBe(RichSeedFundTaxPlan.TargetMix, ignoreOrder: true);
+        var firstRun = await db.ValuationRuns.AsNoTracking().Where(row => row.TenantId == fund.TenantId).MinAsync(row => row.StartedAt);
+        mix.CreatedAt.ShouldBeLessThan(firstRun);
+    }
+
     private static Task<ManagedFund> FundAsync(ApplicationDbContext db) =>
         db.ManagedFunds.AsNoTracking().SingleAsync(row => row.Name == RichSeedManagedFund.Name);
 }
