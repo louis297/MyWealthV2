@@ -13,6 +13,45 @@ export type CurrentRelease = { id: string; executionId: string; releasedBy: Pers
 /** fund-update R45: a quarter end of a fund. `notReady` says what it waits for, null when it is ready. */
 export type QuarterEnd = { quarterEnd: string; ready: boolean; notReady: string | null; release: CurrentRelease | null };
 
+/** fund-update R9: a price that a return read, with the day it is of. */
+export type ReturnPrice = { date: string; price: number };
+
+/** fund-update R10, R11: a return of a period, and a year when the period is longer than 366 days. */
+export type ReturnFigure = { returnPercent: number; annualisedPercent: number | null };
+
+/** fund-update R14: a pricing error of a unit price that a return read. */
+export type ReturnPricingError = { date: string; publishedPrice: number; correctPrice: number; errorPercent: number; status: string };
+
+/** fund-update R12, R13: the return of the model unit holder. Only `status` and `incompleteDays` are set when it has no figure. */
+type ReturnAfterTax = {
+  status: string;
+  returnPercent: number | null;
+  annualisedPercent: number | null;
+  taxFrom: string | null;
+  incompleteDays: number;
+  unitsAtEnd: number | null;
+  accruedTax: number | null;
+};
+
+/** fund-update R44: the return of a fund over a period. */
+export type FundReturn = {
+  status: "Ok";
+  currency: string;
+  from: string;
+  to: string;
+  dayCount: number;
+  firstPriceDay: string;
+  dealtThrough: string;
+  opening: ReturnPrice;
+  closing: ReturnPrice;
+  beforeTax: ReturnFigure;
+  afterTax: ReturnAfterTax;
+  pricingErrors: ReturnPricingError[];
+};
+
+/** The same of a fund with no return yet: every other field is null. */
+type NoFundReturn = { status: "NoPrice"; firstPriceDay: string | null; dealtThrough: string | null };
+
 type OfFund<T = object> = { fundId: string } & T;
 
 const base = (fundId: string) => `/managed-funds/${fundId}`;
@@ -29,7 +68,11 @@ export const fundUpdatesApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${base(fundId)}/fund-updates${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundReturn: builder.query<FundReturn | NoFundReturn, OfFund<{ from?: string; to?: string }>>({
+      query: ({ fundId, from, to }) => `${base(fundId)}/returns${query({ from, to })}`,
+      providesTags: ["ManagedFund"],
+    }),
   }),
 });
 
-export const { useGetReleasedFundUpdatesQuery, useGetFundUpdateQuartersQuery } = fundUpdatesApi;
+export const { useGetReleasedFundUpdatesQuery, useGetFundUpdateQuartersQuery, useGetFundReturnQuery } = fundUpdatesApi;

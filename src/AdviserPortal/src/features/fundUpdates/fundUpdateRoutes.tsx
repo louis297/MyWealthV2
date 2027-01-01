@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import { FundReturnsTab } from "@/features/fundUpdates/FundReturnsTab";
 import { FundUpdatesLandingPage } from "@/features/fundUpdates/FundUpdatesLandingPage";
 import { FundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
 import { QuarterEndsTab } from "@/features/fundUpdates/QuarterEndsTab";
@@ -26,7 +27,7 @@ export const updatesOfFundRoute: RouteObject = {
   children: [
     { index: true, element: <QuarterEndsTab /> },
     { path: ":quarterEnd" },
-    { path: "returns" },
+    { path: "returns", element: <FundReturnsTab /> },
     { path: "texts" },
     { path: "target-mix" },
     {
