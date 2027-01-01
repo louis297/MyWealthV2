@@ -136,6 +136,8 @@ describe("The tax of a fund on Overview (adviser-portal-fund-income FI30)", () =
     ["whose income is behind", { incomeThrough: "2026-12-20" }, "Tax settings from 2026-11-01. Income worked out through 2026-12-20.", true],
     ["with no income yet", { multiRatePieFrom: "2027-01-01", incomeThrough: null }, "Tax settings from 2027-01-01. No income is worked out yet.", false],
     ["with no tax settings", { multiRatePieFrom: null, incomeThrough: null }, "No tax settings.", false],
+    // adviser-portal-fund-tax "The tax page, the page Fund tax and the count".
+    ["with open quarters", { openFundTaxQuarters: 2 }, "Tax settings from 2026-11-01. Income worked out through 2026-12-24. 2 quarter(s) open.", false],
   ])("is one line with the link to its page, for a fund %s", async (_case, overrides, line, isBehind) => {
     const { requests } = renderFund(F, { [F]: taxed(overrides) });
 
