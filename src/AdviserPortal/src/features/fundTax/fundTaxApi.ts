@@ -335,6 +335,9 @@ export type UnitHolderTaxSummary = {
   lowerRates: TaxAtLowerRates | null;
 };
 
+/** fund-tax-statements R49: the tax summary as its Account reads it, with the tax lines it sums, oldest first. */
+export type AccountFundTaxSummary = UnitHolderTaxSummary & { lines: AccountFundTaxLine[] };
+
 /** fund-tax-statements R42: the part of the tax year read of a Customer that is of managed funds. */
 export type CustomerFundTaxYear = { summaries: UnitHolderTaxSummary[]; notices: { notice: string; managedFundId: string }[] };
 
@@ -466,6 +469,10 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, taxYear, ...args }) => `${base(fundId)}/tax-years/${taxYear}/unit-holders${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getAccountFundTaxSummaries: builder.query<PagedList<AccountFundTaxSummary>, { accountId: string; page: number; pageSize: number }>({
+      query: ({ accountId, ...args }) => `/accounts/${accountId}/fund-tax-summaries${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
     // The read works out the whole tax year of the Customer, and the portal keeps the one part that it shows. It has no tag: it is sent
     // when a person asks, and never because something else was written.
     getCustomerFundTaxYear: builder.query<CustomerFundTaxYear, { customerId: string; taxYear: string }>({
@@ -532,6 +539,7 @@ export const {
   useGetFundTaxYearQuery,
   useGetFundTaxYearUnitHoldersQuery,
   useLazyGetCustomerFundTaxYearQuery,
+  useGetAccountFundTaxSummariesQuery,
   useGetInlandRevenueFilesQuery,
   useReleaseFundTaxQuarterMutation,
   useMakeExitNoticesMutation,
