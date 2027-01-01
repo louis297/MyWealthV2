@@ -20,7 +20,12 @@ export type DialogField = {
   missing?: string;
   start?: string;
   maxLength?: number;
-} & ({ kind: "text" | "number" | "date" } | { kind: "choice"; options: DialogOption[] });
+} & (
+  | { kind: "text" | "number" }
+  /** `min` and `max` are the first and the last day that the field offers. The server still decides. */
+  | { kind: "date"; min?: string; max?: string }
+  | { kind: "choice"; options: DialogOption[] }
+);
 
 /** A choice of one of a few options, with none chosen at the start. */
 function Choice({
@@ -138,7 +143,7 @@ export function FundDialog({
           return field.kind !== "text" ? (
             <div key={field.name} className="flex flex-col gap-1">
               <TextField
-                id={id} label={field.label} {...(field.kind === "date" ? { type: "date" } : { inputMode: "decimal" as const })}
+                id={id} label={field.label} {...(field.kind === "date" ? { type: "date", min: field.min, max: field.max } : { inputMode: "decimal" as const })}
                 value={values[field.name] ?? ""} onChange={(event) => set(event.target.value)}
               />
               <FieldMessages messages={problems.fields[field.name]} />

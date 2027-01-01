@@ -164,6 +164,13 @@ describe("Remove (adviser-portal-fund-income FI7, FI14)", () => {
     expect(requestsOf(requests, "GET", settingsCall)).toHaveLength(2);
   });
 
+  // adviser-portal-fund-limits FL31.
+  it.each([["with", "2028-03-31", 1], ["with no", null, 0]])("says that the last PIE day goes too, for settings %s such a day", async (_case, multiRatePieTo, says) => {
+    renderTax(T, { ...pending, [settingsCall]: { ...pending[settingsCall], multiRatePieTo } });
+
+    expect(within(await openDialog()).queryAllByText("The last PIE day goes with them.")).toHaveLength(says);
+  });
+
   it("sends nothing when it is cancelled", async () => {
     const { requests } = renderTax(T, pending);
 

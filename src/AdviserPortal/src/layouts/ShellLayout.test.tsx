@@ -19,7 +19,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
 import { type Handler, adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
-import { fundsWithHeldPrices, fundsWithOpenErrors, fundsWithOpenQuarters } from "@/test/managedFunds";
+import { fundsToAssess, fundsWithHeldPrices, fundsWithOpenErrors, fundsWithOpenQuarters } from "@/test/managedFunds";
 
 const tenant: Tenant = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -208,8 +208,8 @@ const adminNav: [string, ...[string, string][]][] = [
     ["Transfers", "/transfers"],
     ["Corporate actions", "/corporate-actions"],
   ],
-  // adviser-portal-managed-funds FU1; adviser-portal-fund-dealing UD12; adviser-portal-fund-income FI1; adviser-portal-fund-update UP1.
-  ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"], ["Fund tax", "/fund-tax"], ["Fund updates", "/fund-updates"]],
+  // adviser-portal-managed-funds FU1; adviser-portal-fund-dealing UD12; adviser-portal-fund-income FI1; adviser-portal-fund-update UP1; adviser-portal-fund-limits FL1.
+  ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"], ["Fund tax", "/fund-tax"], ["Fund updates", "/fund-updates"], ["Fund limits", "/fund-limits"]],
   ["Ledger", ["Adjustments", "/adjustments"], ["Period close", "/period-close"], ["Ledger check", "/ledger-check"]],
   [
     "Firm setup",
@@ -287,12 +287,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     localStorage.clear();
   });
 
-  it("shows a TenantAdmin the nine groups and their 36 items in the order of the spec (NG1; managed funds FU1, UD12; fund income FI1; fund update UP1; CL1, LC1, F1; advice review AR32; disclosure DS1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
+  it("shows a TenantAdmin the nine groups and their 37 items in the order of the spec (NG1; managed funds FU1, UD12; fund income FI1; fund update UP1; fund limits FL1; CL1, LC1, F1; advice review AR32; disclosure DS1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: true }));
 
     expect(shownNav()).toEqual(adminNav);
     expect(adminNav).toHaveLength(9);
-    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(36);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(37);
     expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
     for (const label of adminNav.map(([group]) => group)) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -304,11 +304,11 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     }
   });
 
-  it("shows a TenantAdmin of a Tenant that reserves compliance nine groups and 33 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
+  it("shows a TenantAdmin of a Tenant that reserves compliance nine groups and 34 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: false }));
 
     expect(shownNav()).toEqual(reservedAdminNav);
-    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(33);
+    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(34);
     expect(screen.queryByRole("link", { name: /^Screening hits/ })).not.toBeInTheDocument();
   });
 
@@ -321,7 +321,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
-  it("shows a ComplianceOfficer five groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records, Reliance arrangements, Funds, Unit dealing, Fund tax, Fund updates and Disclosure statement (NG2; managed funds FU1; fund income FI1; fund update UP1; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1; disclosure DS1)", () => {
+  it("shows a ComplianceOfficer five groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records, Reliance arrangements, Funds, Unit dealing, Fund tax, Fund updates, Fund limits and Disclosure statement (NG2; managed funds FU1; fund income FI1; fund update UP1; fund limits FL1; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1; disclosure DS1)", () => {
     renderShell(user({ role: "complianceOfficer", name: "Morgan Reid", compliancePermissions: true }));
 
     expect(shownNav()).toEqual([
@@ -335,7 +335,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
         ["Suspicion records", "/suspicion-records"],
         ["Reliance arrangements", "/reliance-arrangements"],
       ],
-      ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"], ["Fund tax", "/fund-tax"], ["Fund updates", "/fund-updates"]],
+      ["Managed funds", ["Funds", "/managed-funds"], ["Unit dealing", "/dealing-instructions"], ["Fund tax", "/fund-tax"], ["Fund updates", "/fund-updates"], ["Fund limits", "/fund-limits"]],
       ["Firm setup", ["Disclosure statement", "/disclosure-statement"]],
     ]);
   });
@@ -496,6 +496,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     ["/managed-funds/f0f0/fund-updates/2028-03-31", "Fund updates"],
     ["/managed-funds/f0f0/fund-updates/returns", "Fund updates"],
     ["/managed-funds/f0f0/fund-updates/target-mix/m1m1/edit", "Fund updates"],
+    // adviser-portal-fund-limits FL1.
+    ["/fund-limits", "Fund limits"],
+    ["/managed-funds/f0f0/limits", "Fund limits"],
+    ["/managed-funds/f0f0/limits/breaches/b1b1/assess", "Fund limits"],
+    ["/managed-funds/f0f0/limits/checks/2028-05-08", "Fund limits"],
+    ["/managed-funds/f0f0/limits/pie-requirements", "Fund limits"],
     ["/managed-funds", "Funds"],
     ["/managed-funds/new", "Funds"],
     ["/managed-funds/f0f0", "Funds"],
@@ -633,6 +639,36 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     await waitFor(() => expect(requestsTo(requests, "GET", "/screening-hits")).toHaveLength(1));
     expect(countIn(screen.getByRole("link", { name: /^Fund tax/ }))).toBeNull();
     expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(0);
+  });
+
+  // adviser-portal-fund-limits FL2.
+  const withBreachesToAssess: Handler = (request) =>
+    new URL(request.url).pathname === "/api/managed-funds"
+      ? json(fundsToAssess(2, 0, 5))
+      : serve({ transfers: 0, movements: 0, adjustments: 0 })(request);
+
+  it("shows a TenantAdmin the limit breaches that nobody assessed on Fund limits, and in the sum of its folded group, from the one call of the funds (fund limits FL2)", async () => {
+    const { requests } = renderFees(feeUser(), shell, "/reports", withBreachesToAssess);
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Fund limits/ }))).toBe("7"));
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
+    expect(requests).toHaveLength(9);
+    fireEvent.click(groupLabel("Managed funds")!);
+    expect(countIn(groupLabel(/^Managed funds/))).toBe("7");
+  });
+
+  it("shows no count on Fund limits with every breach assessed, and a ComplianceOfficer none at all (fund limits FL2)", async () => {
+    const { requests, unmount } = renderFees(feeUser(), shell, "/reports", (request) =>
+      new URL(request.url).pathname === "/api/managed-funds" ? json(fundsToAssess(0)) : serve({ transfers: 3, movements: 0, adjustments: 0 })(request));
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Transfers/ }))).toBe("3"));
+    await waitFor(() => expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1));
+    expect(countIn(screen.getByRole("link", { name: /^Fund limits/ }))).toBeNull();
+    unmount();
+
+    const officer = renderFees(feeUser({ role: "complianceOfficer", compliancePermissions: true }), shell, "/reports", withBreachesToAssess);
+    await waitFor(() => expect(requestsTo(officer.requests, "GET", "/screening-hits")).toHaveLength(1));
+    expect(countIn(screen.getByRole("link", { name: /^Fund limits/ }))).toBeNull();
+    expect(requestsTo(officer.requests, "GET", "/managed-funds")).toHaveLength(0);
   });
 
   it("shows a TenantAdmin the Open funds with a held price on Funds, and on its folded group (managed funds FU2)", async () => {
@@ -968,7 +1004,7 @@ describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
   });
 
   it.each([
-    ["TenantAdmin", user(), 36],
+    ["TenantAdmin", user(), 37],
     ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 20],
   ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
     renderShell(me);

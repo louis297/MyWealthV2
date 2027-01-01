@@ -88,7 +88,7 @@ describe("startLogin host", () => {
     expect(window.location.assign).toHaveBeenCalledWith("/bff/login?returnUrl=%2Freports");
   });
 
-  it.each(["/managed-funds", "/managed-funds/f0f0/unit-prices/2026-12-23", "/managed-funds/f0f0/charges/payments/5e5e", "/managed-funds/f0f0/price-checks/2026-12-23", "/managed-funds/f0f0/pricing-errors/7c1e/edit", "/managed-funds/f0f0/tax/income/2027-10-01", "/managed-funds/f0f0/tax/quarters/q1q1/record-payment", "/managed-funds/f0f0/tax/years", "/managed-funds/f0f0/tax/years/2028", "/accounts/a1a1/fund-tax", "/fund-tax", "/fund-updates", "/fund-updates/f0f0", "/managed-funds/f0f0/fund-updates/2028-03-31", "/dealing-instructions", "/dealing-instructions/d1d1"])("keeps %s as the login return path (managed funds, Routes)", (path) => {
+  it.each(["/managed-funds", "/managed-funds/f0f0/unit-prices/2026-12-23", "/managed-funds/f0f0/charges/payments/5e5e", "/managed-funds/f0f0/price-checks/2026-12-23", "/managed-funds/f0f0/pricing-errors/7c1e/edit", "/managed-funds/f0f0/tax/income/2027-10-01", "/managed-funds/f0f0/tax/quarters/q1q1/record-payment", "/managed-funds/f0f0/tax/years", "/managed-funds/f0f0/tax/years/2028", "/accounts/a1a1/fund-tax", "/fund-tax", "/fund-updates", "/fund-updates/f0f0", "/managed-funds/f0f0/fund-updates/2028-03-31", "/fund-limits", "/managed-funds/f0f0/limits/breaches/b1b1/assess", "/dealing-instructions", "/dealing-instructions/d1d1"])("keeps %s as the login return path (managed funds, Routes)", (path) => {
     vi.stubEnv("VITE_BFF_HTTP", "");
 
     startLogin(path);

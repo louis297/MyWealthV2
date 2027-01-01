@@ -182,6 +182,30 @@ describe("The fund updates of a fund on Overview (adviser-portal-fund-update UP3
   });
 });
 
+describe("The limits of a fund on Overview (adviser-portal-fund-limits FL30)", () => {
+  const checked = { limitsCheckedThrough: "2026-12-24" };
+
+  it.each([
+    ["with breaches to assess", feeUser(), { ...checked, openLimitBreaches: 3, unassessedLimitBreaches: 2 }, "Checked through 2026-12-24. 3 breach(es) open, 2 not assessed.", "2 not assessed."],
+    ["with breaches that are assessed, to a ComplianceOfficer", officer(), { ...checked, openLimitBreaches: 1, unassessedLimitBreaches: 0 },
+      "Checked through 2026-12-24. 1 breach(es) open, 0 not assessed.", null],
+    ["that is not checked yet", feeUser(), { limitsCheckedThrough: null }, "Not checked yet.", null],
+    ["with no unit", feeUser(), { unit: null, limitsCheckedThrough: null }, "Not checked: this fund has no unit.", null],
+  ])("are the third row, for a fund %s, with the link to their page", async (_case, me, overrides, line, waits) => {
+    const { requests } = renderFund(F, { [F]: fund({ pieRequirements: { quarterEnd: "2026-09-30", state: "NotRemedied" }, ...overrides }) }, me);
+
+    const root = await section("Tax, fund update and limits");
+    expect([...root.querySelectorAll("dt")].map((label) => label.textContent)).toEqual(["Tax", "Fund updates", "Limits"]);
+    const row = within(root).getByText("Limits", { selector: "dt" }).parentElement as HTMLElement;
+    expect(row.querySelector("dd")).toHaveTextContent(`${line}Limits`);
+    expect(row.querySelector(".text-status-attention-foreground")?.textContent ?? null).toBe(waits);
+    expect(within(row).getByRole("link", { name: "Limits" })).toHaveAttribute("href", `${F}/limits`);
+    // The state of a quarter end is in the header of the page of the limits.
+    expect(root).not.toHaveTextContent(/2026-09-30|Failed|PIE/);
+    expect(requests.filter((request) => /limit-breaches|limit-checks|pie-requirements/.test(request.url))).toEqual([]);
+  });
+});
+
 describe("The accounts of a fund (adviser-portal-managed-funds FU9)", () => {
   it("lists them, each as a link", async () => {
     renderFund(F);

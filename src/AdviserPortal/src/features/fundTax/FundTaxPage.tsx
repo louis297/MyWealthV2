@@ -68,7 +68,7 @@ function BehindNotice({ fund }: { fund: ManagedFundDetail }) {
 
 /**
  * adviser-portal-fund-income "The tax of a fund" (FI6 to FI10): the header, the notice of an income that waits and the page tabs, on
- * every page of the tax of a fund. It is a page of its own, not under the tabs of the page of the fund
+ * every page of the tax of a fund. A last PIE day has its line under the header (adviser-portal-fund-limits FL31). It is a page of its own, not under the tabs of the page of the fund
  * (adviser-portal-page-structure PS38). The tabs Attribution, Quarters and Unit holders are of adviser-portal-fund-tax (FT1), and Tax
  * years is of adviser-portal-fund-tax-statements (TS1).
  */
@@ -109,6 +109,11 @@ export function FundTaxPage() {
         </div>
         <p className="text-xs text-muted-foreground">Every date on this page is a UTC date.</p>
       </div>
+      {fund.multiRatePieTo === null ? null : (
+        <p className="text-sm">
+          {`Your firm states this fund as a multi-rate PIE through ${fund.multiRatePieTo}. No income is worked out for a later day.`}
+        </p>
+      )}
       {settings?.waitingFor ? <WaitingNotice waiting={settings.waitingFor} /> : settings && isIncomeBehind(fund) ? <BehindNotice fund={fund} /> : null}
       <PageTabs label="Fund tax pages" tabs={[
           { to: base, label: "Overview", end: true, also: [`${base}/settings`] },

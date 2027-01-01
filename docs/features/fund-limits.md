@@ -32,6 +32,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - ../adviser-portal/adviser-portal-fund-limits.md
 ---
 
 # Fund limits: the daily check of a managed fund, and its breaches
@@ -313,7 +314,7 @@ The notes (R30). `{firm}` is the first line of the firm block, and `{fund}` the 
 
 | ID | Rule |
 | --- | --- |
-| R36 | **What later items rely on, and add.** A portal spec of this item adds the pages: the ranges on the form of a target mix, the checks of a fund with the lines of a day, the breaches with their assessments and the forms to record, end, withdraw and assess, the quarter ends of a PIE, the last PIE day on the tax settings, the form of the report, a count in the nav and a line on the Dashboard, and a seeded fund with ranges, a breach and enough unit holders for the investor requirements (roadmap P12). Candidate MF15, classes, makes the investor requirements a matter of each class. Candidate MF20, the supervisor's login, reads the breaches and their assessments. A list of working days (roadmap Q23) would let the platform say when 5 working days have passed. A later kind of limit, reason of a line, end reason or outcome changes no record that is stored. |
+| R36 | **What later items rely on, and add.** A portal spec of this item adds the pages: the ranges on the form of a target mix, the checks of a fund with the lines of a day, the breaches with their assessments and the forms to record, end, withdraw and assess, the quarter ends of a PIE, the last PIE day on the tax settings, the form of the report, a count in the nav and a line on the Dashboard, and a seeded fund with ranges, a breach and enough unit holders for the investor requirements (roadmap P12). For the Adviser Portal it is [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) (accepted and landed 2027-01-01), with the form of a target mix in [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md); the seed is [rich-seed-fund-tax.md](rich-seed-fund-tax.md) (`review`). Candidate MF15, classes, makes the investor requirements a matter of each class. Candidate MF20, the supervisor's login, reads the breaches and their assessments. A list of working days (roadmap Q23) would let the platform say when 5 working days have passed. A later kind of limit, reason of a line, end reason or outcome changes no record that is stored. |
 | R37 | **Nothing else changes.** A unit price, a fund valuation, a fund charge accrual and a pricing error are as they were. A fund with no `multiRatePieTo` has the income, the attribution, the quarters and the tax years it had. A target mix with no range is read, printed and dated as before, and the figures of a fund update are as they were for every fund with no last PIE day. Nothing is posted to the ledger, no unit is issued or cancelled, and no line of a fund valuation is added. An order, an application and a redemption are entered, dealt and settled as before. The performance of an account and of a Customer is as it was. Period close gets no new bound. A fund with no unit, a Tenant with no fund and a Customer see no route answer differently, except the new fields that are `null` or 0. The simulator does not change. |
 
 Policies: none new. The reads take `managed-funds.read`, the writes `managed-funds.manage`, the report the policies of its scope.
@@ -410,7 +411,7 @@ Folders: `src/Application/ManagedFunds/Limits/` and `src/Application/Reports/Lim
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20 max 100.
 
-No BFF allow-list changes: the new routes are under `/managed-funds` and `/reports`, which the Adviser Portal BFF proxies today. No page calls them before the portal spec of this item.
+No BFF allow-list changes: the new routes are under `/managed-funds` and `/reports`, which the Adviser Portal BFF proxies today. The pages that call them are those of [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) (accepted and landed 2027-01-01).
 
 ### 8.1 Bodies
 
@@ -551,7 +552,7 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec of this item (roadmap §9): what R36 lists. The routes of this slice are called from Scalar and from tests.
+None in this slice. The pages are [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) (accepted and landed 2027-01-01), a portal spec of this item (roadmap §9.1): what R36 lists. With that file the Reports page has the form of the Limit Breach Report and the page of a fund reads the new fields.
 
 Pages that exist show what they already show. The form of a target investment mix, with the range of each row, is in [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) (UP30 to UP32; accepted and landed 2027-01-01). The Reports page of the Adviser Portal lists the Limit Breach Report when it is granted, with "parameters not available in this version" and no form. The page of a fund ignores the new fields.
 
@@ -774,3 +775,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless
 | 2026-12-29 | Accepted. The thirty-one points of §11 confirmed as recommended; the docs of §12 changed. "Found at acceptance" added to §11: R17, R24, R25, R30, R31, §6, §8.2 and §9.1 |
 | 2026-12-29 | Landed. "Found while building" added to §11. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |
 | 2027-01-01 | [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) accepted: §9, the form that writes `min` and `max`. No rule changed. Landed 2027-01-01 |
+| 2027-01-01 | [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) accepted: R36, §8 and §9, the pages are that file. No rule changed. Landed 2027-01-01 |

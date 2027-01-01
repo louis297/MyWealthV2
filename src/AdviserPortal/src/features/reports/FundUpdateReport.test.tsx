@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { chooseOption, optionsOf } from "@/test/chooseOption";
 import { json, problem } from "@/test/fees";
 import { renderFundTaxReports, run } from "@/test/fundTaxReports";
+import { limitBreachReport } from "@/test/fundLimits";
 import { fundUpdateReport, quarterRow, U, updatedFund } from "@/test/fundUpdates";
 import { fundId, fundName, page, queriesTo, sentTo } from "@/test/managedFunds";
 import { newSchedule, reportRows, runReport } from "@/test/reports";
@@ -120,14 +121,13 @@ describe("The form of the Fund Update on /reports (adviser-portal-fund-update UP
   });
 
   it("names the fund and the quarter end in History, by the report and not by its parameters", async () => {
-    const other = { ...fundUpdateReport, id: "limits", code: "limit-breach-report", name: "Limit Breach Report" };
     const of = (report: typeof fundUpdateReport, id: string, managedFundId: string, quarterEnd: string) => run(report, { id, parameters: { managedFundId, quarterEnd } });
     renderFundTaxReports("/reports/history", {
       ...world,
-      "/reports": ofFirm([fundUpdateReport, other]),
+      "/reports": ofFirm([fundUpdateReport, limitBreachReport]),
       "/reports/executions": (request: Request) =>
         page(new URL(request.url).searchParams.get("scope") === "Tenant"
-          ? [of(fundUpdateReport, "r-1", fundId, "2028-03-31"), of(fundUpdateReport, "r-2", "gone", "2027-12-31"), of(other, "r-3", fundId, "2027-09-30")]
+          ? [of(fundUpdateReport, "r-1", fundId, "2028-03-31"), of(fundUpdateReport, "r-2", "gone", "2027-12-31"), of(limitBreachReport, "r-3", fundId, "2027-09-30")]
           : []),
     });
 
@@ -136,6 +136,7 @@ describe("The form of the Fund Update on /reports (adviser-portal-fund-update UP
     const history = await screen.findByRole("table", { name: "History" });
     expect(await within(history).findByText(`${fundName}, quarter to 2028-03-31`)).toBeInTheDocument();
     expect(within(history).getByText("Quarter to 2027-12-31")).toBeInTheDocument();
-    expect(within(history).queryByText(/2027-09-30/)).not.toBeInTheDocument();
+    // The Limit Breach Report has the same two parameters, and words of its own (adviser-portal-fund-limits FL29).
+    expect(within(history).getByText(`${fundName}, quarter ended 2027-09-30`)).toBeInTheDocument();
   });
 });

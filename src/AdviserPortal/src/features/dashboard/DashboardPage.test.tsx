@@ -10,7 +10,7 @@ import { api } from "@/shared/api/api";
 import { adviser, feeUser, json, renderFees, requestsTo, type Handler } from "@/test/fees";
 
 import { dayTexts, markerKind } from "@/test/chart";
-import { fundsWithHeldPrices, fundsWithOpenErrors, fundsWithOpenQuarters } from "@/test/managedFunds";
+import { fundsToAssess, fundsWithHeldPrices, fundsWithOpenErrors, fundsWithOpenQuarters } from "@/test/managedFunds";
 const netWorth = {
   asOf: "2026-10-12T16:00:00.000Z",
   currencies: [
@@ -1176,6 +1176,34 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
 
     const card = await panel();
     await waitFor(() => expect(lines(card!)).toContainEqual(["Fund tax quarters, not loaded", "/fund-tax"]));
+  });
+
+  it("shows a TenantAdmin the line Limit breaches after Fund tax quarters and before Adjustments, and counts it in the title (fund limits FL2)", async () => {
+    const withQuarters = fundsWithOpenQuarters(2);
+    const { requests } = renderFees(feeUser(), inShell, "/dashboard", withFunds({ ...withQuarters, items: [...withQuarters.items, ...fundsToAssess(2, 0, 5).items] }));
+
+    const card = await panel();
+    await waitFor(() => expect(lines(card!).slice(-3)).toEqual([
+      ["Fund tax quarters, 2 open", "/fund-tax"],
+      ["Limit breaches, 7 to assess", "/fund-limits"],
+      ["Adjustments, 4 waiting for approval", "/adjustments"],
+    ]));
+    const title = within(card!).getByRole("heading", { name: "Waiting for someone" });
+    const shown = lines(card!).map(([name]) => Number(/, (\d+) /.exec(name!)?.[1] ?? 0)).reduce((sum, count) => sum + count, 0);
+    expect(within(title.parentElement!).getByText(String(shown))).toBeInTheDocument();
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
+  });
+
+  it("has no line Limit breaches with every one assessed, and says that it is not loaded when the call of the funds failed (fund limits FL2)", async () => {
+    const { unmount } = renderFees(feeUser(), inShell, "/dashboard", withFunds(fundsToAssess(0, 0)));
+    let card = await panel();
+    await waitFor(() => expect(within(card!).getByText("36")).toBeInTheDocument());
+    expect(lines(card!).filter(([name]) => name!.startsWith("Limit breaches"))).toEqual([]);
+    unmount();
+
+    renderFees(feeUser(), inShell, "/dashboard", serve({ ...waiting, "/managed-funds": "fails" }));
+    card = await panel();
+    await waitFor(() => expect(lines(card!)).toContainEqual(["Limit breaches, not loaded", "/fund-limits"]));
   });
 
   it("puts the panel first in the first row, before the net worth card (WF6)", async () => {

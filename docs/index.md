@@ -21,6 +21,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | accepted | adviser-portal |
@@ -49,7 +50,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | review | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
 | 2026-12-29 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | review | backoffice |

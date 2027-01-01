@@ -12,6 +12,7 @@ import {
 import {
   F, fund, fundAccountId, fundId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
 } from "@/test/managedFunds";
+import * as limits from "@/test/fundLimits";
 import * as fundTax from "@/test/fundTax";
 import * as updates from "@/test/fundUpdates";
 import * as pricingErrors from "@/test/pricingErrors";
@@ -646,6 +647,67 @@ describe("the pages of the fund updates for a ComplianceOfficer (adviser-portal-
   });
 });
 
+describe("the pages of the limits of a fund for a ComplianceOfficer (adviser-portal-fund-limits FL32)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  const { L } = limits;
+  const ended = limits.endedBreach();
+  const recorded = limits.openRecorded();
+  /** A TenantAdmin has every action on these: a breach to assess, one to end and to withdraw, and a last PIE day to change or to take away. */
+  const reads = fundReads({
+    "/managed-funds": pageOf([limits.limitedFund()]),
+    [F]: limits.limitedFund({ multiRatePieTo: "2029-03-31" }),
+    [limits.breachesCall]: pageOf([limits.breachRow(), limits.recordedBreach()]),
+    [limits.breachCall(ended)]: ended,
+    [limits.breachCall(recorded)]: recorded,
+    [limits.checksCall]: pageOf([limits.checkRow()]),
+    [`${limits.checksCall}/2028-05-08`]: limits.limitCheck(),
+    [limits.quarterEndsCall]: pageOf([limits.quarterEnd()]),
+    [fundTax.settingsCall]: fundTax.taxSettings({
+      multiRatePieFrom: "2027-12-29", incomeThrough: "2028-05-14", multiRatePieTo: "2029-03-31", lastDayStatedBy: { id: "u-2", name: "Robin Admin" },
+      lastDayStatedAt: "2028-05-19T01:30:00Z",
+    }),
+  });
+  const world = (request: Request) => reads(request) ?? handler(request);
+  const ofFund = `Limits of ${fundName}`;
+  const paging = ["Previous", "Next"];
+
+  it.each([
+    ["/fund-limits", "Fund limits", "2028-05-14", paging, "Fund limits"],
+    [L, ofFund, "Shareholding in KORU Limited above 20%", paging, "Fund limits"],
+    [`${L}/checks`, ofFund, "2028-05-08", paging, "Fund limits"],
+    [`${L}/checks/2028-05-08`, ofFund, "Aroha Example", [], "Fund limits"],
+    [`${L}/pie-requirements`, ofFund, "Failed on this quarter end.", paging, "Fund limits"],
+    [limits.breachPath(ended), ofFund, "KORU rose by 3.5% in four days.", [], "Fund limits"],
+    [limits.breachPath(recorded), ofFund, "The fund holds 21% of the shares of KORU Limited.", [], "Fund limits"],
+    [fundTax.T, `Tax of ${fundName}`, "Last PIE day: 2029-03-31", [], "Fund tax"],
+  ])("opens %s with no action, no form and no dialog, and writes nothing", async (path, title, shown, buttons, item) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { level: 1, name: title }, { timeout: 3000 })).toBeInTheDocument();
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+    const main = screen.getByRole("main");
+    // The bar of the shell stands in the same landmark.
+    const names = within(main).queryAllByRole("button").filter((button) => !button.closest("header")).map((button) => button.textContent ?? "");
+    expect([...new Set(names)]).toEqual(buttons);
+    expect(within(main).queryAllByRole("link", { name: /^(Assess|Record|State|Change)/ })).toEqual([]);
+    expect(main.querySelector("form")).toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: item, current: "page" })).toBeInTheDocument();
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it.each([`${L}/breaches/new`, `${limits.breachPath(ended)}/assess`])("shows /forbidden on the form %s", async (path) => {
+    renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+});
+
 describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-fund-dealing UD26)", () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -716,7 +778,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     },
   );
 
-  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its 14 items", async (path) => {
+  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its 15 items", async (path) => {
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
@@ -741,6 +803,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/dealing-instructions",
       "/fund-tax",
       "/fund-updates",
+      "/fund-limits",
       "/disclosure-statement",
     ]);
   });

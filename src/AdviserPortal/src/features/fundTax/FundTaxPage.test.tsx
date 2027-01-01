@@ -154,6 +154,10 @@ describe("The notice of an income that is behind for another cause (adviser-port
     ["the income is worked out through the day the fund is valued through", {}],
     ["the settings are not in effect yet", { [F]: taxedFund({ multiRatePieFrom: "2027-11-01", incomeThrough: null }), [settingsCall]: taxSettings({ multiRatePieFrom: "2027-11-01", state: "Pending", incomeThrough: null }) }],
     ["the fund has no tax settings", noSettings],
+    // adviser-portal-fund-limits FL31.
+    ["the income is worked out through the last PIE day, before the day the fund is valued through", {
+      [F]: taxedFund({ incomeThrough: "2027-10-05", multiRatePieTo: "2027-10-05" }), [settingsCall]: taxSettings({ incomeThrough: "2027-10-05", multiRatePieTo: "2027-10-05", ended: true }),
+    }],
   ])("shows none when %s", async (_case, answers) => {
     const { requests } = renderTax(`${T}/income`, { [incomeCall]: { items: [], page: 1, pageSize: 20, totalCount: 0 }, ...answers });
 
@@ -161,5 +165,27 @@ describe("The notice of an income that is behind for another cause (adviser-port
     await waitFor(() => expect(requests.length).toBeGreaterThan(0));
     await waitFor(() => expect(screen.queryByText("Loading…")).not.toBeInTheDocument());
     expect(notice()).toBeNull();
+  });
+});
+
+describe("The line of a last PIE day (adviser-portal-fund-limits FL31)", () => {
+  const line = "Your firm states this fund as a multi-rate PIE through 2028-03-31. No income is worked out for a later day.";
+
+  it.each([...routes, ...holderRoutes.map(([path]) => path)])("stands under the header on %s", async (path) => {
+    renderTax(path, { [F]: taxedFund({ multiRatePieTo: "2028-03-31" }), [settingsCall]: taxSettings({ multiRatePieTo: "2028-03-31" }) });
+
+    const words = await screen.findByText(line);
+    expect(words).not.toHaveClass("text-status-attention-foreground");
+    expect((await header()).nextElementSibling).toBe(words);
+  });
+
+  it("is shown to a ComplianceOfficer, and for no fund without the day", async () => {
+    const { unmount } = renderTax(T, { [F]: taxedFund({ multiRatePieTo: "2028-03-31" }) }, officer());
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    unmount();
+
+    renderTax(T);
+    await header();
+    expect(screen.queryByText(/^Your firm states this fund as a multi-rate PIE through/)).not.toBeInTheDocument();
   });
 });

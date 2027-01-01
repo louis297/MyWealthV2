@@ -11,6 +11,7 @@ import {
 } from "@/features/reports/reportsApi";
 import { FundOfReturn, namesFundOfReturn } from "@/features/reports/FundTaxReturnGenerate";
 import { FundOfUpdate, fundUpdateCode } from "@/features/reports/FundUpdateGenerate";
+import { FundOfLimitBreaches, limitBreachCode } from "@/features/reports/LimitBreachGenerate";
 import { namesReconciledAccount, ReconciledAccountParameters } from "@/features/reports/reconciledAccounts";
 import { downloadExecution } from "@/features/reports/reportDownload";
 import { hasFirmReport, runsByPerson } from "@/features/reports/reportCatalog";
@@ -131,6 +132,9 @@ export function ReportHistory({
                       ) : codeOf(item.reportId) === fundUpdateCode ? (
                         // adviser-portal-fund-update UP34.
                         <FundOfUpdate parameters={item.parameters} />
+                      ) : codeOf(item.reportId) === limitBreachCode ? (
+                        // adviser-portal-fund-limits FL29.
+                        <FundOfLimitBreaches parameters={item.parameters} />
                       ) : codeOf(item.reportId) === dueDiligenceRegisterCode ? (
                         // D132: the year of a run of the Due Diligence Register.
                         registerParametersSummary(item.parameters)

@@ -147,7 +147,7 @@ function WhatComesNext() {
 /** A subject of the fund that has a page of its own: its state in one line or two, what of it waits for a person, and the link to the page. */
 function SubjectRow({ subject, state, more, waits, link }: {
   subject: string;
-  state: string;
+  state: ReactNode;
   more?: string | null;
   waits?: string | null;
   link: ReactNode;
@@ -163,9 +163,22 @@ function SubjectRow({ subject, state, more, waits, link }: {
   );
 }
 
+/** adviser-portal-fund-limits FL30: how far the limits of the fund are checked, and its breaches. Only an assessment waits for a person. */
+function LimitsChecked({ fund }: { fund: ManagedFundDetail }) {
+  if (fund.limitsCheckedThrough === null) {
+    return <>{fund.unit === null ? "Not checked: this fund has no unit." : "Not checked yet."}</>;
+  }
+  return (
+    <>
+      {`Checked through ${fund.limitsCheckedThrough}. ${fund.openLimitBreaches} breach(es) open, `}
+      <span className={fund.unassessedLimitBreaches > 0 ? waitsClass : undefined}>{`${fund.unassessedLimitBreaches} not assessed.`}</span>
+    </>
+  );
+}
+
 /**
  * adviser-portal-fund-income "Pages that exist" (FI30): a row for each subject of the fund that is not one of its tabs. The fund updates
- * come after Tax (adviser-portal-fund-update UP33), and the cut of the limits adds its row after them.
+ * come after Tax (adviser-portal-fund-update UP33), and the limits after them (adviser-portal-fund-limits FL30).
  */
 function TaxUpdateAndLimits() {
   const { fund, base } = useFundPage();
@@ -189,6 +202,7 @@ function TaxUpdateAndLimits() {
               more={fund.targetInvestmentMix === null ? "No target investment mix is stated." : null}
               link={<Link to={`${base}/fund-updates`} className={recordLinkClass}>Fund updates of the fund</Link>}
             />
+            <SubjectRow subject="Limits" state={<LimitsChecked fund={fund} />} link={<Link to={`${base}/limits`} className={recordLinkClass}>Limits</Link>} />
           </dl>
         </CardContent>
       </Card>

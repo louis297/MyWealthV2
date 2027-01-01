@@ -51,6 +51,11 @@ export type ManagedFund = {
   targetInvestmentMix: TargetMixRow[] | null;
   /** fund-update R42: the latest quarter end whose fund update is released. */
   latestFundUpdate: string | null;
+  /** fund-limits R34: the last day whose limits are checked, null before the first and for a fund with no unit, and how many limit
+   * breaches are open and how many nobody assessed, without those that were withdrawn. */
+  limitsCheckedThrough: string | null;
+  openLimitBreaches: number;
+  unassessedLimitBreaches: number;
   accounts: ManagedFundAccount[];
   rowVersion: string;
 };
@@ -77,6 +82,8 @@ export type ManagedFundSafekeepingAccount = {
 
 /** The fund read by itself. */
 export type ManagedFundDetail = ManagedFund & {
+  /** fund-limits R34: the state of the latest quarter end of a fund with tax settings, null for one with none. */
+  pieRequirements: { quarterEnd: string; state: string } | null;
   bankAccounts: ManagedFundBankAccount[];
   safekeepingAccounts: ManagedFundSafekeepingAccount[];
 };
