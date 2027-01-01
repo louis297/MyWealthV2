@@ -1,5 +1,6 @@
 import type { StatusTone } from "@/components/portal";
 import { isSchedulePeriod, type SchedulePeriod } from "@/features/reports/cron";
+import { fundTaxStatementCode } from "@/features/reports/reportCatalog";
 
 /** adviser-portal-page-pass "Tones": a run is at work until it has succeeded or failed. */
 export function reportExecutionStatusTone(status: string): StatusTone {
@@ -52,8 +53,11 @@ export function reportFor(scope: string): string {
 }
 
 /** D121, D122: whom a report of a list or a schedule is for; a report that takes a batch is for the customers who have
- * it on. */
-export function reportForItem(item: { scope: string; everyCustomer?: boolean }): string {
+ * it on, and the Fund Tax Statement for who has a tax line (adviser-portal-fund-tax-statements TS35). */
+export function reportForItem(item: { scope: string; code?: string; everyCustomer?: boolean }): string {
+  if (item.scope === "Customer" && item.code === fundTaxStatementCode) {
+    return "Every unit holder of the tax year";
+  }
   return item.scope === "Customer" && item.everyCustomer ? "Customers who have it on" : reportFor(item.scope);
 }
 

@@ -7,13 +7,14 @@ import { BankReconciliationGenerate } from "@/features/reports/BankReconciliatio
 import { CustodianReconciliationGenerate } from "@/features/reports/CustodianReconciliationGenerate";
 import { DueDiligenceRegisterGenerate } from "@/features/reports/DueDiligenceRegisterGenerate";
 import { FundsUnderManagementGenerate } from "@/features/reports/FundsUnderManagementGenerate";
+import { FundTaxStatementBatchGenerate } from "@/features/reports/FundTaxStatementBatchGenerate";
 import { PricingErrorGenerate } from "@/features/reports/PricingErrorGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportBatchGenerate } from "@/features/reports/ReportBatchGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
 import { ReportSchedules } from "@/features/reports/ReportSchedules";
-import { takesBatch, useReportCatalog } from "@/features/reports/reportCatalog";
+import { takesBatch, takesTaxYearBatch, useReportCatalog } from "@/features/reports/reportCatalog";
 import { canManageBankReconciliations, isComplianceOfficer, roles } from "@/features/session/roles";
 import type { ReportScope } from "@/features/reports/reportsApi";
 
@@ -87,6 +88,10 @@ export function ReportsRunTab() {
         // D121: a report for the customers who have it on is made by a batch.
         if (takesBatch(item)) {
           return <ReportBatchGenerate key={item.id} reportId={item.id} reportName={item.name} />;
+        }
+        // adviser-portal-fund-tax-statements TS35: a batch too, of a tax year.
+        if (takesTaxYearBatch(item)) {
+          return <FundTaxStatementBatchGenerate key={item.id} reportId={item.id} reportName={item.name} />;
         }
 
         // D52: the bank reconciliation report of the firm asks for the client money account.
