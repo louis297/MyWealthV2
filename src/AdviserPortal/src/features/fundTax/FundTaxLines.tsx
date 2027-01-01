@@ -18,7 +18,7 @@ function LinesTable({ quarter, lines }: { quarter: FundTaxQuarter; lines: FundTa
   const { accountId } = useOneAccount();
   return (
     <Card className="gap-0 py-0">
-      <CardContent className="px-0">
+      <CardContent className="@container px-0">
         <Table aria-label="Lines">
           <TableHeader>
             <TableRow>
@@ -43,10 +43,10 @@ function LinesTable({ quarter, lines }: { quarter: FundTaxQuarter; lines: FundTa
                 startsOpen={accountId !== ""}
                 lead={
                   <>
-                    <TableCell>
+                    <TableCell className="min-w-32 whitespace-normal">
                       <Link to={`/customers/${line.customerId}`} className={recordLinkClass}>{line.customerName}</Link>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <Link to={`/accounts/${line.accountId}`} className={recordLinkClass}>{line.accountName}</Link>
                     </TableCell>
                   </>

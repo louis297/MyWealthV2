@@ -18,7 +18,7 @@ function LinesTable({ lines }: { lines: AccountFundTaxLine[] }) {
   const under = "block text-xs text-muted-foreground";
   return (
     <Card className="gap-0 py-0">
-      <CardContent className="px-0">
+      <CardContent className="@container px-0">
         <Table aria-label="Tax lines">
           <TableHeader>
             <TableRow>

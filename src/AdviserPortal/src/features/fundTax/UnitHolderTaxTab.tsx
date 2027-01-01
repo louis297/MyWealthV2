@@ -32,7 +32,8 @@ function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
   return (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">
-        <Table aria-label="Unit holders">
+        {/* Ten columns: closer cells keep the last one in view on a laptop. */}
+        <Table aria-label="Unit holders" className="[&_td]:px-2 [&_th]:px-2">
           <TableHeader>
             <TableRow>
               <TableHead>Customer</TableHead>
@@ -42,7 +43,7 @@ function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
               <TableHead className="whitespace-normal">Tax residency</TableHead>
               <TableHead>IRD number</TableHead>
               <TableHead className="whitespace-normal">Unit holder since</TableHead>
-              <TableHead>Rate notified</TableHead>
+              <TableHead className="whitespace-normal">Rate notified</TableHead>
               <TableHead className="whitespace-normal">Rate of a quarter</TableHead>
               {mayWrite ? <TableHead /> : null}
             </TableRow>
@@ -50,24 +51,24 @@ function HoldersTable({ holders }: { holders: UnitHolderTax[] }) {
           <TableBody>
             {holders.map((holder) => (
               <TableRow key={holder.accountId}>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <Link to={`/customers/${holder.customerId}`} className={recordLinkClass}>{holder.customerName}</Link>
                 </TableCell>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <Link to={`/accounts/${holder.accountId}`} className={recordLinkClass}>{holder.accountName}</Link>
                 </TableCell>
                 <TableCell className="whitespace-normal">{holder.kindOfHolder ?? "No due diligence record"}</TableCell>
                 <TableCell numeric>{formatUnits(holder.units)}</TableCell>
-                <TableCell>{residencyLabel(holder.taxResidency)}</TableCell>
+                <TableCell className="whitespace-normal">{residencyLabel(holder.taxResidency)}</TableCell>
                 <TableCell className="min-w-40 whitespace-normal"><IrdNumber holder={holder} /></TableCell>
                 <TableCell>{holder.becameUnitHolderOn}</TableCell>
-                <TableCell>{holder.investorRate ? `${holder.investorRate.ratePercent} % on ${holder.investorRate.notifiedOn}` : "None"}</TableCell>
-                <TableCell>
+                <TableCell className="min-w-28 whitespace-normal">{holder.investorRate ? `${holder.investorRate.ratePercent} % on ${holder.investorRate.notifiedOn}` : "None"}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal">
                   {`${holder.fundTaxRate.ratePercent} %`}
                   <span className="block text-xs text-muted-foreground">{basisWords[holder.fundTaxRate.basis] ?? holder.fundTaxRate.basis}</span>
                 </TableCell>
                 {mayWrite ? (
-                  <TableCell>
+                  <TableCell className="whitespace-normal">
                     <Link to={`/customers/${holder.customerId}/tax`} className={recordLinkClass}>Tax details</Link>
                   </TableCell>
                 ) : null}

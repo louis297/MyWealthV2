@@ -70,7 +70,11 @@ export function FundTaxLineWorking({ line, children }: { line: FundTaxLine; chil
   const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   const sentence = outcomeSentence(line);
   return (
-    <div data-slot="tax-line-working" className="flex max-w-3xl flex-col gap-3 text-sm whitespace-normal">
+    // It stays in the part of a wide table that is in view: the button that opens it is at the far end of the row.
+    <div
+      data-slot="tax-line-working"
+      className="sticky left-3 flex max-w-[min(48rem,calc(100cqw-1.5rem))] flex-col gap-3 text-sm whitespace-normal"
+    >
       <dl className="flex flex-col gap-2 tabular-nums">
         <Row label="Income attributed in the quarter" note={line.attributedAmount < 0 ? "A loss" : null}>{incomeText(line.attributedAmount)}</Row>
         <Row label="Rate">{`${line.ratePercent} % (${rateBasis(line)})`}</Row>
@@ -104,7 +108,7 @@ export function FundTaxLineWorking({ line, children }: { line: FundTaxLine; chil
 
 /**
  * A tax line in a table, with its working under it when that is open. `lead` are its first two cells, which say whose line it is or of
- * which quarter, and `withAmount` adds what it is for Inland Revenue.
+ * which quarter, and `withAmount` adds what it is for Inland Revenue. The table stands in a `@container`, which the working measures.
  */
 export function TaxLineRows({
   line,
@@ -127,13 +131,13 @@ export function TaxLineRows({
       <TableRow>
         {lead}
         <TableCell numeric>{incomeText(line.attributedAmount)}</TableCell>
-        <TableCell>
+        <TableCell className="min-w-36 whitespace-normal">
           {`${line.ratePercent} %`}
           <span className={under}>{rateBasis(line)}</span>
         </TableCell>
         <TableCell numeric>{centsText(line.tax)}</TableCell>
         <TableCell numeric>{centsText(line.netTax)}</TableCell>
-        <TableCell className="whitespace-normal">
+        <TableCell className="min-w-36 whitespace-normal">
           {line.outcome === null ? notAppliedYet : outcomeOf(line.outcome)}
           {units ? <span className={under}>{units}</span> : null}
         </TableCell>
