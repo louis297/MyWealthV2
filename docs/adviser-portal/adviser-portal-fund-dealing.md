@@ -99,7 +99,7 @@ Routes in **bold** are new.
 
 | Call | When | Notes |
 | --- | --- | --- |
-| `GET /dealing-funds?pageSize=100` | The two forms; the tab Holdings of a Custodial account of a Customer; the tab Dealing | Needs the BFF prefix of "Server part" |
+| `GET /dealing-funds?pageSize=100` | The two forms; the tab Holdings of a Custodial account of a Customer; the tab Dealing | Needs the BFF prefix of "Server part". On the tab Holdings it is sent for every reader, a ComplianceOfficer among them, and for an account of any status ([adviser-portal-fund-update.md](adviser-portal-fund-update.md) UP36; accepted and landed 2027-01-01) |
 | `GET /accounts/{id}`, `GET /accounts/{id}/holdings` | The two forms | The withdrawable cash, the reserved units, the units held. Both are sent today |
 | `POST /dealing-instructions` | "Enter" of either form | With an `Idempotency-Key` made when the form opens and kept until it is left |
 | `GET /dealing-instructions?kind=&status=&managedFundId=&pricingDay=&from=&to=&page=&pageSize=20` | The list | |
@@ -145,6 +145,8 @@ On the tab Holdings of an Open Custodial account of a Customer, for a person who
 - On the row of a holding whose Instrument is the `instrumentId` of a fund of that read: under the quantity, "<units> reserved for a redemption" when `reservedUnits` has an entry of the fund with units above 0; and the link **"Redeem"**, which opens the form on that fund.
 - Under the table, when the account holds units: "Units of a managed fund are issued and cancelled by the fund. They cannot be bought, sold or transferred."
 
+For every reader of a Custodial account of a Customer, a ComplianceOfficer among them: on the row of a holding of units, the link "Fund updates" to the released fund updates of the fund, when it has one ([adviser-portal-fund-update.md](adviser-portal-fund-update.md) UP36; accepted and landed 2027-01-01).
+
 An account that follows a portfolio shows "Apply for units" disabled with "An account that follows a portfolio cannot apply for units." The server refuses the same (fund-dealing R8).
 
 ---
@@ -154,7 +156,7 @@ An account that follows a portfolio shows "Apply for units" disabled with "An ac
 `/accounts/:id/apply`. The header of the account stays; the form is in the place of the tabs' content.
 
 - **Fund.** A select of the funds of `GET /dealing-funds` whose `baseCurrency` is the currency of the account, by name, with none chosen unless `?fund=` names one or there is only one.
-- **About the fund**, once one is chosen, read from its entry: "Last published price: <lastPrice.price> <currency> for <lastPrice.date>" or "No price is published yet. The launch price applies while no unit is on issue."; "An application entered now gets the price of <nextPricingDay>. It can be cancelled until <nextCutOffAt>."; "Least application: <minimumApplicationAmount> <currency>" when it is above 0. When `heldDate` is not `null`, in the tone of something that waits: "The price of <heldDate> of this fund is held. An application waits until it is settled, and its money stays reserved."
+- **About the fund**, once one is chosen, read from its entry: "Last published price: <lastPrice.price> <currency> for <lastPrice.date>" or "No price is published yet. The launch price applies while no unit is on issue."; "An application entered now gets the price of <nextPricingDay>. It can be cancelled until <nextCutOffAt>."; "Least application: <minimumApplicationAmount> <currency>" when it is above 0. When `heldDate` is not `null`, in the tone of something that waits: "The price of <heldDate> of this fund is held. An application waits until it is settled, and its money stays reserved." When `latestFundUpdate` is not `null`, a last line with the latest released fund update as a download and the link "All fund updates", in the form of a redemption too ([adviser-portal-fund-update.md](adviser-portal-fund-update.md) UP35; accepted and landed 2027-01-01).
 - **Amount**, in the currency of the account. Under it: "Withdrawable cash: <withdrawableCash>". The form refuses, before it sends, an amount of 0 or less, above the withdrawable cash, or below the least application, with the server's words for each.
 - **The estimate**, while an amount and a last price are there: "About <units> units at the last published price. An estimate only: the price of <nextPricingDay> is worked out after that day and is not known now." The units are the amount divided by the last price, cut to the `unitDecimals` of the entry. With no last price no estimate is shown.
 - **Memo**, optional, with "An internal note. The customer does not read it."
@@ -383,3 +385,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | 2026-12-27 | Landed. S3 added, the fund of the settlement on a statement line. "Found while building" added; the words of a Unit Confirmation with no status corrected |
 | 2026-12-29 | [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) accepted: "Words", the direction `Compensation`, the type `UnitCompensation`, two source kinds and the words of the reconciliation item. The compensation lines of a dealing settlement. The section Unit dealing of a Transaction with no instruction. Landed 2026-12-29 |
 | 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: "Words" and UD25, the two Transactions of the tax; the section Unit dealing and UD24, one with no instruction for the tax. Landed 2027-01-01 |
+| 2027-01-01 | [adviser-portal-fund-update.md](adviser-portal-fund-update.md) accepted: "About the fund" of the two forms and the row of a holding of units, the latest released fund update; "Calls", who is sent `GET /dealing-funds` on the tab Holdings. UD1 to UD3 do not change. Landed 2027-01-01 |

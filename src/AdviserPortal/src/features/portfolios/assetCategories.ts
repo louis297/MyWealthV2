@@ -13,6 +13,9 @@ const labels: Record<string, string> = {
   Other: "Other",
 };
 
+/** The nine asset categories, in the order in which every list has them. */
+export const assetCategories = Object.keys(labels);
+
 export const notCategorised = "Not categorised";
 
 export function assetCategoryLabel(category: string): string {

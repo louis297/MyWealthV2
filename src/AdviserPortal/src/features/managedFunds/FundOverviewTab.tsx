@@ -144,12 +144,19 @@ function WhatComesNext() {
   ) : null;
 }
 
-/** A subject of the fund that has a page of its own: its state in one line, what of it waits for a person, and the link to the page. */
-function SubjectRow({ subject, state, waits, link }: { subject: string; state: string; waits?: string | null; link: ReactNode }) {
+/** A subject of the fund that has a page of its own: its state in one line or two, what of it waits for a person, and the link to the page. */
+function SubjectRow({ subject, state, more, waits, link }: {
+  subject: string;
+  state: string;
+  more?: string | null;
+  waits?: string | null;
+  link: ReactNode;
+}) {
   return (
     <DetailItem label={subject}>
       {/* A value of a grid breaks anywhere, as an id does. These are sentences. */}
       <span className="block break-normal">{state}</span>
+      {more ? <span className="block break-normal">{more}</span> : null}
       {waits ? <span className={`block break-normal ${waitsClass}`}>{waits}</span> : null}
       {link}
     </DetailItem>
@@ -157,8 +164,8 @@ function SubjectRow({ subject, state, waits, link }: { subject: string; state: s
 }
 
 /**
- * adviser-portal-fund-income "Pages that exist" (FI30): a row for each subject of the fund that is not one of its tabs. The cuts of the
- * fund update and of the limits add their rows after Tax, in that order.
+ * adviser-portal-fund-income "Pages that exist" (FI30): a row for each subject of the fund that is not one of its tabs. The fund updates
+ * come after Tax (adviser-portal-fund-update UP33), and the cut of the limits adds its row after them.
  */
 function TaxUpdateAndLimits() {
   const { fund, base } = useFundPage();
@@ -175,6 +182,12 @@ function TaxUpdateAndLimits() {
               state={fund.multiRatePieFrom === null ? "No tax settings." : `Tax settings from ${fund.multiRatePieFrom}. ${worked}${open}`}
               waits={isIncomeBehind(fund) ? "The income is behind the valuation of the fund." : null}
               link={<Link to={`${base}/tax`} className={recordLinkClass}>Tax of the fund</Link>}
+            />
+            <SubjectRow
+              subject="Fund updates"
+              state={fund.latestFundUpdate === null ? "No fund update is released." : `Latest released fund update: ${fund.latestFundUpdate}.`}
+              more={fund.targetInvestmentMix === null ? "No target investment mix is stated." : null}
+              link={<Link to={`${base}/fund-updates`} className={recordLinkClass}>Fund updates of the fund</Link>}
             />
           </dl>
         </CardContent>

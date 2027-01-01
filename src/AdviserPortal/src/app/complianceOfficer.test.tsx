@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "@/app/router";
 import { advicePath, adviceReads, adviceWorld, assessmentId } from "@/test/advice";
 import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, tenant, evidence } from "@/test/dueDiligence";
@@ -10,9 +10,10 @@ import {
   accrual, accruals, expense, expenses, payment, paymentRecord, payments, pendingRate, proposed, rate, rates,
 } from "@/test/fundCharges";
 import {
-  F, fund, fundAccountId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
+  F, fund, fundAccountId, fundId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
 } from "@/test/managedFunds";
 import * as fundTax from "@/test/fundTax";
+import * as updates from "@/test/fundUpdates";
 import * as pricingErrors from "@/test/pricingErrors";
 import { dealingFund, dealingSettlement, instruction, instructionDetail, instructionId, settlementDetail, settlementId } from "@/test/unitDealing";
 import { disclosureReads, disclosureWorld, firstLineId, noAdviserStatement, nothingGiven } from "@/test/disclosure";
@@ -581,6 +582,70 @@ describe("the pages of the tax year of a fund for a ComplianceOfficer (adviser-p
   });
 });
 
+describe("the pages of the fund updates for a ComplianceOfficer (adviser-portal-fund-update UP37)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const { Q, U } = updates;
+  const released = `/dealing-funds/${fundId}/fund-updates`;
+  /** A quarter end on which a TenantAdmin has every action: it is ready, released and lacks a text, and a later mix is pending. */
+  const reads = fundReads({
+    "/managed-funds": pageOf([updates.updatedFund({ latestFundUpdate: "2028-03-31" })]),
+    [F]: updates.updatedFund(),
+    "/dealing-funds": pageOf([dealingFund({ latestFundUpdate: "2028-03-31" })]),
+    [released]: pageOf([{ quarterEnd: "2028-03-31", releasedAt: "2028-04-03T02:40:00Z" }]),
+    [`${released}/2028-03-31/download`]: updates.pdf,
+    [U]: pageOf([updates.quarterRow({ release: updates.currentRelease() })]),
+    [Q]: updates.quarterFigures({ missing: ["SchemeName"], releases: [updates.releaseOf()] }),
+    [updates.returnsCall]: updates.fundReturn(),
+    [updates.textsCall]: updates.updateTexts(),
+    [updates.mixesCall]: pageOf([updates.firstMix(), updates.pendingMix()]),
+  });
+  const world = (request: Request) => reads(request) ?? handler(request);
+  const ofFund = `Fund updates of ${fundName}`;
+
+  it.each([
+    ["/fund-updates", "Fund updates", "2028-03-31", ["Previous", "Next"]],
+    [`/fund-updates/${fundId}`, /^Fund updates of/, "2028-03-31", ["Download", "Previous", "Next"]],
+    [U, ofFund, "Ready", ["Previous", "Next"]],
+    [Q, ofFund, "Notes the document carries", ["Download the released document"]],
+    [`${U}/returns`, ofFund, "3.3005%", ["Show"]],
+    [`${U}/texts`, ofFund, "Demo Wealth Investment Funds", []],
+    [`${U}/target-mix`, ofFund, "Not yet in effect", []],
+  ])("opens %s with no action of a TenantAdmin, and sends no call of the reports", async (path, title, shown, buttons) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { level: 1, name: title }, { timeout: 3000 })).toBeInTheDocument();
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+    const main = screen.getByRole("main");
+    // The bar of the shell stands in the same landmark.
+    const names = within(main).queryAllByRole("button").filter((button) => !button.closest("header")).map((button) => button.textContent ?? "");
+    expect([...new Set(names)]).toEqual(buttons);
+    expect(within(main).queryAllByRole("link", { name: /^(Edit|Write the texts|New target mix|State the target mix)/ })).toEqual([]);
+    expect(within(main).queryByRole("table", { name: "Documents made" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fund updates", current: "page" })).toBeInTheDocument();
+    expect(requests.filter((request) => request.method !== "GET" || /\/api\/reports/.test(request.url))).toEqual([]);
+  });
+
+  it.each([[`/fund-updates/${fundId}`, "Download"], [Q, "Download the released document"]])("downloads a released fund update on %s", async (path, name) => {
+    const saved = updates.savedFiles();
+    renderPortal(officer(), appRoutes, path, world);
+
+    fireEvent.click(await screen.findByRole("button", { name }, { timeout: 3000 }));
+    await waitFor(() => expect(saved).toEqual(["fund-update-EXBF-2028-03-31.pdf"]));
+  });
+
+  it.each([`${U}/texts/edit`, `${U}/target-mix/new`, `${U}/target-mix/${updates.laterMixId}/edit`])("shows /forbidden on the form %s", async (path) => {
+    renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+});
+
 describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-fund-dealing UD26)", () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -651,7 +716,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     },
   );
 
-  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its 13 items", async (path) => {
+  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its 14 items", async (path) => {
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
@@ -675,6 +740,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/managed-funds",
       "/dealing-instructions",
       "/fund-tax",
+      "/fund-updates",
       "/disclosure-statement",
     ]);
   });

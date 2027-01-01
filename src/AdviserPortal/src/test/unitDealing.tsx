@@ -28,7 +28,8 @@ export const unitHolding = (overrides: Record<string, unknown> = {}) => ({
 export const dealingFund = (overrides: Record<string, unknown> = {}) => ({
   managedFundId: fundId, name: fundName, baseCurrency: "NZD", instrumentId: unit.instrumentId, symbol: "EXBF",
   lastPrice: { date: "2026-12-24", price: 1.0432 }, heldDate: null, nextPricingDay: "2026-12-29", nextCutOffAt: "2026-12-29T02:00:00Z", cutOffTime: "02:00",
-  minimumApplicationAmount: 0, minimumHoldingUnits: 0, priceDecimals: 4, unitDecimals: 4, ...overrides,
+  minimumApplicationAmount: 0, minimumHoldingUnits: 0, priceDecimals: 4, unitDecimals: 4,
+  latestFundUpdate: null as string | null, ...overrides,
 });
 
 export const otherFund = (overrides: Record<string, unknown> = {}) =>

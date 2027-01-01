@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, recordLinkClass, Section, SelectField, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -9,6 +9,7 @@ import type { CustomerAccount } from "@/features/accounts/accountsApi";
 import { isCustodial } from "@/features/accounts/custodyRules";
 import { text } from "@/features/dueDiligence/formFields";
 import { noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
+import { notAvailable, useReleasedDownload } from "@/features/fundUpdates/releasedFundUpdate";
 import { FormPart } from "@/features/managedFunds/formParts";
 import { formatUnitPrice, waitsClass } from "@/features/managedFunds/fundText";
 import {
@@ -26,6 +27,20 @@ type FormWords = { title: string; noFund: (currency: string) => string; action: 
 /** What a form sends of its own, or the messages of the fields it refuses before it sends. */
 export type Asked = { body: Pick<DealingInstructionBody, "kind" | "amount" | "form" | "units"> } | { refused: Record<string, string[]> };
 
+/** adviser-portal-fund-update UP35: the latest released fund update of the fund, as a download, and the page of all of them. */
+function LatestFundUpdate({ fund, quarterEnd }: { fund: DealingFund; quarterEnd: string }) {
+  const { refused, download } = useReleasedDownload();
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <button type="button" className={`${recordLinkClass} text-left`} onClick={() => void download(fund, quarterEnd)}>
+        {`Fund update of the quarter to ${quarterEnd}`}
+      </button>
+      <Link to={`/fund-updates/${fund.managedFundId}`} className={recordLinkClass}>All fund updates</Link>
+      {refused ? <span>{notAvailable}</span> : null}
+    </div>
+  );
+}
+
 /** adviser-portal-fund-dealing UD5, UD9: what an instruction entered now would get of the fund. */
 function AboutTheFund({ fund, words, children }: { fund: DealingFund; words: FormWords; children: ReactNode }) {
   return (
@@ -40,6 +55,7 @@ function AboutTheFund({ fund, words, children }: { fund: DealingFund; words: For
       {fund.heldDate ? (
         <p className={waitsClass}>{`The price of ${fund.heldDate} of this fund is held. ${words.one} waits until it is settled, and ${words.stays}.`}</p>
       ) : null}
+      {fund.latestFundUpdate ? <LatestFundUpdate key={fund.managedFundId} fund={fund} quarterEnd={fund.latestFundUpdate} /> : null}
     </div>
   );
 }

@@ -120,16 +120,46 @@ describe("the units of a managed fund on the tab Holdings (adviser-portal-fund-d
   });
 
   it.each([
-    ["a ComplianceOfficer", dealingAccount(), world.officer()],
-    ["an External account", dealingAccount({ custodyMode: "External" }), feeUser()],
-    ["a Closed account", dealingAccount({ status: "Closed", isActive: false }), feeUser()],
-    ["an account of a fund", fundAccount({ id: accountId }), feeUser()],
-  ])("offers nothing to %s, and reads no fund that deals", async (_case, account, me) => {
-    const { requests } = renderDealing(tab, { [A]: account, "/dealing-funds": page([dealingFund()]) }, me);
+    ["an External account", dealingAccount({ custodyMode: "External" })],
+    ["an account of a fund", fundAccount({ id: accountId })],
+  ])("offers nothing on %s, and reads no fund that deals", async (_case, account) => {
+    const { requests } = renderDealing(tab, { [A]: account, "/dealing-funds": page([dealingFund({ latestFundUpdate: "2026-12-31" })]) });
 
     await held();
-    expect(screen.queryByText("Apply for units")).not.toBeInTheDocument();
-    expect(screen.queryByText("Redeem")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(Apply for units|Redeem|Fund updates)$/)).not.toBeInTheDocument();
     expect(requests.map(pathOf)).not.toContain("/dealing-funds");
+  });
+});
+
+describe("the fund updates of a holding of units (adviser-portal-fund-update UP36)", () => {
+  const tab = `${A}/holdings`;
+  const released = page([dealingFund({ latestFundUpdate: "2026-12-31" }), otherFund()]);
+  const ofTwoFunds = { items: [unitHolding(), unitHolding({ id: "h-2", instrumentId: "i-2", symbol: "EXGF", name: "Example Growth Fund" })] };
+  const closed = dealingAccount({ status: "Closed", isActive: false, reservedUnits: [{ managedFundId: fundId, symbol: "EXBF", units: 250.25 }] });
+
+  it.each([
+    ["a TenantAdmin", dealingAccount(), feeUser(), true],
+    ["an Adviser", dealingAccount(), adviser(), true],
+    ["a ComplianceOfficer, with no action", dealingAccount(), world.officer(), false],
+    ["a TenantAdmin of a Closed account, with no action", closed, feeUser(), false],
+  ])("is a link on the row of a fund that has a released one, for %s", async (_who, account, me, deals) => {
+    const { requests } = renderDealing(tab, { [A]: account, [tab]: ofTwoFunds, "/dealing-funds": released }, me);
+
+    const link = await screen.findByRole("link", { name: "Fund updates" }, { timeout: 5000 });
+    expect(link).toHaveAttribute("href", `/fund-updates/${fundId}`);
+    expect(link.closest("tr")).toHaveTextContent("EXBF");
+    expect(requestsTo(requests, "GET", "/dealing-funds")).toHaveLength(1);
+    // Who sees the actions and the reserved units does not change.
+    expect(screen.queryAllByRole("link", { name: "Apply for units" })).toHaveLength(deals ? 1 : 0);
+    expect(screen.queryAllByRole("link", { name: "Redeem" })).toHaveLength(deals ? 2 : 0);
+    expect(screen.queryByText(/reserved for a redemption/)).not.toBeInTheDocument();
+    expect(screen.queryAllByText(/^Units of a managed fund are issued and cancelled/)).toHaveLength(deals ? 1 : 0);
+  });
+
+  it("is not there while no fund update is released", async () => {
+    renderDealing(tab, {}, feeUser());
+
+    await screen.findByRole("link", { name: "Redeem" }, { timeout: 5000 });
+    expect(screen.queryByRole("link", { name: "Fund updates" })).not.toBeInTheDocument();
   });
 });

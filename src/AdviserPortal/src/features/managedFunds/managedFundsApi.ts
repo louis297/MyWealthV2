@@ -19,6 +19,9 @@ export type ManagedFundUnit = {
 
 export type ManagedFundAccount = { id: string; currency: string; name: string; status: string };
 
+/** fund-update R7, fund-limits R5: the part of a target investment mix in one asset category, with its range or two nulls. */
+export type TargetMixRow = { category: string; percent: number; min: number | null; max: number | null };
+
 /** managed-funds R8, §8.1: a fund as a list item has it. */
 export type ManagedFund = {
   id: string;
@@ -38,10 +41,16 @@ export type ManagedFund = {
   openFundChargePayments: number;
   /** fund-income R28: the first day of the tax settings, null for a fund with none, and the last day whose income is worked out. */
   multiRatePieFrom: string | null;
+  /** fund-limits R34: the last day on which the fund is one, once the firm states it. */
+  multiRatePieTo: string | null;
   incomeThrough: string | null;
   /** fund-tax R42: the last day whose income is attributed to the unit holders, and how many quarters are open (R30). */
   attributedThrough: string | null;
   openFundTaxQuarters: number;
+  /** fund-update R46: the rows of the target investment mix of today, null for a fund with none. */
+  targetInvestmentMix: TargetMixRow[] | null;
+  /** fund-update R42: the latest quarter end whose fund update is released. */
+  latestFundUpdate: string | null;
   accounts: ManagedFundAccount[];
   rowVersion: string;
 };

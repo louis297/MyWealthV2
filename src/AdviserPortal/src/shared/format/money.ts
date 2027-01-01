@@ -5,10 +5,10 @@ export function formatMoney(value: number, currency: string, decimalPlaces?: num
 
 /** "1,250.00": the number part of `formatMoney`. Unknown places → the value as sent, grouped. */
 export function formatAmount(value: number, decimalPlaces?: number): string {
-  // 10 fraction digits cover a 4-decimal amount times a 4-decimal percent, and trim float noise.
+  // 10 fraction digits cover a 4-decimal amount times a 4-decimal percent, and trim float noise. More are shown when they are asked for.
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimalPlaces ?? 0,
-    maximumFractionDigits: 10,
+    maximumFractionDigits: Math.max(10, decimalPlaces ?? 0),
   }).format(value);
 }
 

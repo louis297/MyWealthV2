@@ -482,8 +482,10 @@ function HoldingsSection() {
   // D55: a closing account accepts no new activity, so every action is hidden.
   const open = data.status === "Open" && !closing && !officer;
   // adviser-portal-fund-dealing UD1, UD3: units are applied for and redeemed on a Custodial account of a Customer.
-  const deals = open && isCustodial(data) && data.customerId !== null;
-  const dealingFunds = useGetDealingFundsQuery(undefined, { skip: !deals });
+  const ofCustomer = isCustodial(data) && data.customerId !== null;
+  const deals = open && ofCustomer;
+  // adviser-portal-fund-update UP36: every reader of such an account, also of a Closed one, reads which funds have a fund update.
+  const dealingFunds = useGetDealingFundsQuery(undefined, { skip: !ofCustomer });
 
   if (!holdings.data) {
     return <Muted>Loading…</Muted>;
@@ -493,6 +495,8 @@ function HoldingsSection() {
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
   const funds = deals ? (dealingFunds.data?.items ?? []) : [];
   const fundOfUnits = new Map(funds.map((fund) => [fund.instrumentId, fund]));
+  const updatesOf = (instrumentId: string) =>
+    dealingFunds.data?.items.find((fund) => fund.instrumentId === instrumentId && fund.latestFundUpdate !== null)?.managedFundId;
   const unitsReserved = (fundId: string) => data.reservedUnits?.find((entry) => entry.managedFundId === fundId)?.units ?? 0;
   const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
   const actions = !open ? null : isCustodial(data) ? (
@@ -554,6 +558,7 @@ function HoldingsSection() {
     ...items.map((item) => ({
       key: item.id,
       fund: fundOfUnits.get(item.instrumentId),
+      updates: updatesOf(item.instrumentId),
       symbol: item.symbol,
       name: item.name,
       quantity: String(item.quantity),
@@ -569,6 +574,7 @@ function HoldingsSection() {
       .map((line) => ({
         key: line.instrumentId,
         fund: undefined,
+        updates: undefined,
         symbol: line.symbol,
         name: line.name,
         quantity: "—",
@@ -610,6 +616,7 @@ function HoldingsSection() {
               {(locked ? holdingRows : items.map((item) => ({
                 key: item.id,
                 fund: fundOfUnits.get(item.instrumentId),
+                updates: updatesOf(item.instrumentId),
                 symbol: item.symbol,
                 name: item.name,
                 quantity: String(item.quantity),
@@ -621,7 +628,12 @@ function HoldingsSection() {
               }))).map((item) => (
                 <TableRow key={item.key}>
                   <TableCell>{item.symbol}</TableCell>
-                  <TableCell>{item.name}</TableCell>
+                  <TableCell>
+                    {item.name}
+                    {item.updates ? (
+                      <Link to={`/fund-updates/${item.updates}`} className={`${recordLinkClass} block text-xs`}>Fund updates</Link>
+                    ) : null}
+                  </TableCell>
                   <TableCell numeric>
                     {item.quantity}
                     {/* D69: the part live sell orders reserve. */}

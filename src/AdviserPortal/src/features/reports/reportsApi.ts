@@ -106,13 +106,13 @@ export const reportsApi = api.injectEndpoints({
     }),
     getReportExecutions: builder.query<
       PagedList<ReportExecution>,
-      { scope: ReportScope; page: number; reportId?: string; customerId?: string }
+      { scope: ReportScope; page: number; pageSize?: number; reportId?: string; customerId?: string }
     >({
-      query: ({ scope, page, reportId, customerId }) => {
+      query: ({ scope, page, pageSize = 20, reportId, customerId }) => {
         const params = new URLSearchParams();
         params.set("scope", scope);
         params.set("page", String(page));
-        params.set("pageSize", "20");
+        params.set("pageSize", String(pageSize));
         if (reportId) {
           params.set("reportId", reportId);
         }

@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -261,7 +261,10 @@ describe("app routes", () => {
     // adviser-portal-fund-income FI3.
     "/f0f0/tax", "/f0f0/tax/settings/new", "/f0f0/tax/settings/edit", "/f0f0/tax/income", "/f0f0/tax/income/2027-10-01",
     "/f0f0/tax/attributions", "/f0f0/tax/attributions/2027-12-31", "/f0f0/tax/quarters", "/f0f0/tax/quarters/q-1", "/f0f0/tax/quarters/q-1/record-payment",
-    "/f0f0/tax/unit-holders", "/f0f0/tax/years", "/f0f0/tax/years/2028"])(
+    "/f0f0/tax/unit-holders", "/f0f0/tax/years", "/f0f0/tax/years/2028",
+    // adviser-portal-fund-update UP3.
+    "/f0f0/fund-updates", "/f0f0/fund-updates/2028-03-31", "/f0f0/fund-updates/returns", "/f0f0/fund-updates/texts", "/f0f0/fund-updates/texts/edit",
+    "/f0f0/fund-updates/target-mix", "/f0f0/fund-updates/target-mix/new", "/f0f0/fund-updates/target-mix/m-1/edit"])(
     "sends an Adviser on /managed-funds%s to /forbidden, with none of its calls (adviser-portal-managed-funds FU1)",
     async (path) => {
       renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), `/managed-funds${path}`);
@@ -278,6 +281,15 @@ describe("app routes", () => {
     expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
     const sent = vi.mocked(fetch).mock.calls.map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)));
     expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
+  });
+
+  it("lets an Adviser open /fund-updates, with no call of the funds and none of the reports (adviser-portal-fund-update UP3)", async () => {
+    renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/fund-updates");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Fund updates" }, { timeout: 3000 })).toBeInTheDocument();
+    const sent = () => vi.mocked(fetch).mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    await waitFor(() => expect(sent().filter((url) => url.includes("/dealing-funds"))).toHaveLength(1));
+    expect(sent().filter((url) => url.includes("/managed-funds") || url.includes("/reports"))).toEqual([]);
   });
 
   it("lets a TenantAdmin open /fund-tax (adviser-portal-fund-income FI3)", async () => {
