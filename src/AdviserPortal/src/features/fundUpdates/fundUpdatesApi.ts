@@ -52,6 +52,30 @@ export type FundReturn = {
 /** The same of a fund with no return yet: every other field is null. */
 type NoFundReturn = { status: "NoPrice"; firstPriceDay: string | null; dealtThrough: string | null };
 
+/** fund-update R6: a person of the firm. `otherPosition` is a previous one, or with `current` another one held now. */
+export type KeyPerson = {
+  name: string;
+  position: string;
+  positionSince: string;
+  otherPosition: { title: string; organisation: string; months: number; current: boolean } | null;
+};
+
+/** fund-update R4 to R6, R27, R46: the fund update settings. A fund with no record has every text null and no `rowVersion`. */
+export type FundUpdateTexts = {
+  schemeName: string | null;
+  description: string | null;
+  riskProfileUrl: string | null;
+  offerRegisterUrl: string | null;
+  currencyHedging: string | null;
+  notes: string | null;
+  keyPersonnel: KeyPerson[];
+  statedRiskCategory: { category: number; basis: string } | null;
+  preparedUnderActStated: boolean;
+  updatedBy: Person | null;
+  updatedAt: string | null;
+  rowVersion: string | null;
+};
+
 type OfFund<T = object> = { fundId: string } & T;
 
 const base = (fundId: string) => `/managed-funds/${fundId}`;
@@ -72,7 +96,16 @@ export const fundUpdatesApi = api.injectEndpoints({
       query: ({ fundId, from, to }) => `${base(fundId)}/returns${query({ from, to })}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundUpdateTexts: builder.query<FundUpdateTexts, string>({
+      query: (fundId) => `${base(fundId)}/fund-update-settings`,
+      providesTags: ["ManagedFund"],
+    }),
   }),
 });
 
-export const { useGetReleasedFundUpdatesQuery, useGetFundUpdateQuartersQuery, useGetFundReturnQuery } = fundUpdatesApi;
+export const {
+  useGetReleasedFundUpdatesQuery,
+  useGetFundUpdateQuartersQuery,
+  useGetFundReturnQuery,
+  useGetFundUpdateTextsQuery,
+} = fundUpdatesApi;

@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { FundReturnsTab } from "@/features/fundUpdates/FundReturnsTab";
 import { FundUpdatesLandingPage } from "@/features/fundUpdates/FundUpdatesLandingPage";
 import { FundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
+import { FundUpdateTextsTab } from "@/features/fundUpdates/FundUpdateTextsTab";
 import { QuarterEndsTab } from "@/features/fundUpdates/QuarterEndsTab";
 import { ReleasedFundUpdatesPage } from "@/features/fundUpdates/ReleasedFundUpdatesPage";
 import { RoleGate } from "@/features/session/RoleGate";
@@ -28,7 +29,7 @@ export const updatesOfFundRoute: RouteObject = {
     { index: true, element: <QuarterEndsTab /> },
     { path: ":quarterEnd" },
     { path: "returns", element: <FundReturnsTab /> },
-    { path: "texts" },
+    { path: "texts", element: <FundUpdateTextsTab /> },
     { path: "target-mix" },
     {
       element: <RoleGate allow={[roles.tenantAdmin]} />,

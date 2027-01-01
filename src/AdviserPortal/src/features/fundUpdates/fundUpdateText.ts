@@ -10,6 +10,9 @@ export const fundAndSymbol = ({ name, symbol }: { name: string; symbol: string }
 
 export const noneReleased = "None released";
 
+/** What a document prints where a text or the target mix is missing. */
+export const notStated = "Not stated";
+
 export const readyWords = (ready: boolean) => (ready ? "Ready" : "Not ready");
 
 /** What a quarter end that is not ready waits for. */
