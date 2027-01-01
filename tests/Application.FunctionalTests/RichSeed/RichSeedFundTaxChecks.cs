@@ -81,9 +81,11 @@ internal static class RichSeedFundTaxChecks
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var fund = await FundAsync(db);
-        var held = await db.UnitRegisterLines.AsNoTracking().Where(row => row.ManagedFundId == fund.Id)
-            .Join(db.Accounts, line => line.AccountId, account => account.Id, (line, account) => new { account.CustomerId, line.AccountId, line.Units })
-            .ToListAsync();
+        var held = (await db.UnitRegisterLines.AsNoTracking().Where(row => row.ManagedFundId == fund.Id)
+                .Join(db.Accounts, line => line.AccountId, account => account.Id, (line, account) => new { account.CustomerId, Line = line })
+                .ToListAsync())
+            .Select(row => new { row.CustomerId, row.Line.AccountId, Units = row.Line.SignedUnits })
+            .ToList();
 
         held.Select(row => row.AccountId).Distinct().Count().ShouldBe(25);
         var investors = held.GroupBy(row => row.CustomerId, row => row.Units).Select(units => units.Sum()).ToList();

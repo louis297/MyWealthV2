@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Interest.TaxProfiles;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Application.ManagedFunds.Updates;
 using MyWealthV2.Application.Users.Commands.CreateCustomer;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Identity;
 
@@ -47,6 +49,56 @@ public static class RichSeedFundTax
                 Rows = [.. RichSeedFundTaxPlan.TargetMix.Select(row => new TargetInvestmentMixRowBody(row.Category.ToString(), row.Percent, row.Min, row.Max))]
             },
             cancellationToken);
+
+    /// <summary>R14: releases a quarter that a run held, as the demo TenantAdmin. No run of the seed is expected to hold one.</summary>
+    public static async Task ReleaseHeldQuarterAsync(
+        IServiceProvider services, RichSeedPeopleDirectory directory, CancellationToken cancellationToken)
+    {
+        FundTaxQuarter? held;
+        Guid fundId;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            held = await db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.Status == FundTaxQuarterStatus.Held
+                              && db.Tenants.Any(tenant => tenant.Id == row.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
+                .OrderBy(row => row.To).FirstOrDefaultAsync(cancellationToken);
+            if (held is null)
+            {
+                return;
+            }
+
+            fundId = await db.ManagedFunds.IgnoreQueryFilters().Where(row => row.Id == held.ManagedFundId).Select(row => row.PublicId)
+                .SingleAsync(cancellationToken);
+        }
+
+        await services.GetRequiredService<IRichSeedActor>().SendAsync(
+            directory[DevelopmentIdentitySeeder.TenantAdminEmail],
+            new ReleaseFundTaxQuarterCommand
+            {
+                FundId = fundId, QuarterId = held.PublicId, Reason = RichSeedClose.Note, RowVersion = Convert.ToBase64String(held.RowVersion)
+            },
+            cancellationToken);
+    }
+
+    /// <summary>R14: the income of every day that was valued is attributed. When it is not, the income of the day after waits for something
+    /// the seed did not foresee, and the steps after the runs would fail without saying why.</summary>
+    public static async Task EnsureAttributedAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.Name == RichSeedManagedFund.Name
+                          && db.Tenants.Any(tenant => tenant.Id == row.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
+            .Select(row => new { row.StartDate, row.ValuedThrough, row.AttributedThrough })
+            .SingleAsync(cancellationToken);
+        if (fund.AttributedThrough is null || fund.AttributedThrough != fund.ValuedThrough)
+        {
+            var waiting = fund.AttributedThrough?.AddDays(1) ?? fund.StartDate;
+            throw new InvalidOperationException(
+                FormattableString.Invariant($"The income of the managed fund waits at {waiting:yyyy-MM-dd}, and the fund is valued through {fund.ValuedThrough:yyyy-MM-dd}."));
+        }
+    }
 
     /// <summary>R8 to R10: the IRD number of the fund, by the demo TenantAdmin, and the tax details of its unit holders, each by the
     /// Customer's Adviser. Before the runs: a fund tax quarter reads the profiles and the notices once, when it is worked out.</summary>
