@@ -330,6 +330,20 @@ internal static class RichSeedFundTaxChecks
         (run.FundLimitChecks, run.FundLimitBreachesOpened, run.FundLimitBreachesEnded, run.PricingErrorsApplied, run.FundsFailed).ShouldBe((0, 0, 0, 0, 0));
     }
 
+    /// <summary>R25: what a second run must not add to.</summary>
+    internal static async Task<int[]> CountsAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return
+        [
+            await db.FundTaxSettings.CountAsync(), await db.CustomerTaxProfiles.CountAsync(), await db.InvestorRateNotices.CountAsync(),
+            await db.FundTargetInvestmentMixes.CountAsync(), await db.FundTaxQuarters.CountAsync(), await db.FundUpdateSettings.CountAsync(),
+            await db.InlandRevenueFiles.CountAsync(), await db.FundLimitBreaches.CountAsync(), await db.FundLimitBreachAssessments.CountAsync(),
+            await db.PricingErrors.CountAsync(), await db.ReportExecutions.CountAsync()
+        ];
+    }
+
     /// <summary>R9: the rate of an investor in a quarter that ends on <paramref name="to"/>: that of the latest notice on or before it.</summary>
     private static (decimal, InvestorRateBasis) RateOf(PlannedFundInvestor investor, DateOnly start, DateOnly to) =>
         RichSeedFundTaxPlan.NoticesOf(investor, start, RunDay).Where(row => row.NotifiedOn <= to).Select(row => (decimal?)row.RatePercent).LastOrDefault() is { } rate

@@ -146,12 +146,14 @@ public class RichSeedWholeRunTests : TestBase
         var adviceRecords = await RichSeedAdviceRecordChecks.CountsAsync();
         var disclosure = await RichSeedDisclosureChecks.CountsAsync();
         var managedFund = await RichSeedManagedFundChecks.CountsAsync();
+        var fundTax = await RichSeedFundTaxChecks.CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
         (await RichSeedAdviceChecks.CountsAsync()).ShouldBe(advice);
         (await RichSeedAdviceRecordChecks.CountsAsync()).ShouldBe(adviceRecords);
         (await RichSeedDisclosureChecks.CountsAsync()).ShouldBe(disclosure);
         (await RichSeedManagedFundChecks.CountsAsync()).ShouldBe(managedFund);
+        (await RichSeedFundTaxChecks.CountsAsync()).ShouldBe(fundTax);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
 
         // Due-diligence-screening §9.1: on a database the seed ran on before screening existed, the top-up run gives each

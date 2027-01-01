@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.FunctionalTests.ManagedFunds;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Data;
@@ -37,6 +38,32 @@ public class RichSeedRunTests : TestBase
 
         result.ShouldBe(RichSeedResult.AlreadySeeded);
         (await PeopleAsync()).ShouldBe(before);
+    }
+
+    // rich-seed-fund-tax R25: a database that was seeded before the fund had a tax keeps its fund as it is.
+    [Test]
+    public async Task MarkerExists_WithAFundWithoutTaxSettings_WritesNothingOfItsTaxAndItsLimits()
+    {
+        var demo = await DemoTenantAsync();
+        await CreatePersonAsync(
+            UserRole.Adviser, "Rich Adviser 1", RichSeedRunner.MarkerEmail, DevelopmentIdentitySeeder.AdviserPassword, demo.Id);
+        await FundUnitDb.InsertAsync(demo.Id);
+        var before = await PeopleAsync();
+
+        var result = await RichSeedRunner.RunAsync(
+            FunctionalTestSetup.WebApiServices, isDevelopment: true, CancellationToken.None);
+
+        result.ShouldBe(RichSeedResult.AlreadySeeded);
+        (await PeopleAsync()).ShouldBe(before);
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.FundTaxSettings.AnyAsync()).ShouldBeFalse();
+        (await db.FundTargetInvestmentMixes.AnyAsync()).ShouldBeFalse();
+        (await db.InvestorRateNotices.AnyAsync()).ShouldBeFalse();
+        (await db.CustomerTaxProfiles.AnyAsync(row => row.IrdNumber != null)).ShouldBeFalse();
+        (await db.FundUpdateSettings.AnyAsync()).ShouldBeFalse();
+        (await db.FundLimitBreaches.AnyAsync()).ShouldBeFalse();
+        (await db.PricingErrors.AnyAsync()).ShouldBeFalse();
     }
 
     // rich-seed-outside-development R20: a run that fails after the checks can leave part of its data, and says how to
