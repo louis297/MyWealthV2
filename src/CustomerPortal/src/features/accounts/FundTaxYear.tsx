@@ -52,7 +52,9 @@ export function FundTaxYear({ summary }: { summary: FundTaxSummary }) {
         ) : null}
         {lines.every(isTaxed) ? null : <NotTaxedPart summary={summary} />}
         <Part title={quarters}>
-          <FundTaxQuarters title={quarters} lines={lines} />
+          <PartTable>
+            <FundTaxQuarters title={quarters} lines={lines} />
+          </PartTable>
           <Muted>
             A quarter is listed once the fund has applied its tax, which is after the quarter ends. Units cancelled for tax count as
             money out in "Value and return" on this page, and units issued for a tax credit as money in.
@@ -74,28 +76,30 @@ function RatesPart({ byRate }: Pick<FundTaxSummary, "byRate">) {
   const title = "At each rate";
   return (
     <Part title={title}>
-      <Table aria-label={title}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Rate</TableHead>
-            <TableHead numeric>Taxable income</TableHead>
-            <TableHead numeric>Tax before credits</TableHead>
-            <TableHead numeric>Credits used</TableHead>
-            <TableHead numeric>Net tax</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {byRate.map((rate) => (
-            <TableRow key={rate.ratePercent}>
-              <TableCell>{`${rate.ratePercent} %`}</TableCell>
-              <TableCell numeric>{inNzd(rate.attributedIncome)}</TableCell>
-              <TableCell numeric>{inNzd(rate.grossTax)}</TableCell>
-              <TableCell numeric>{inNzd(rate.creditsUsed)}</TableCell>
-              <TableCell numeric>{inNzd(rate.netTax)}</TableCell>
+      <PartTable>
+        <Table aria-label={title}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Rate</TableHead>
+              <TableHead numeric>Taxable income</TableHead>
+              <TableHead numeric>Tax before credits</TableHead>
+              <TableHead numeric>Credits used</TableHead>
+              <TableHead numeric>Net tax</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {byRate.map((rate) => (
+              <TableRow key={rate.ratePercent}>
+                <TableCell>{`${rate.ratePercent} %`}</TableCell>
+                <TableCell numeric>{inNzd(rate.attributedIncome)}</TableCell>
+                <TableCell numeric>{inNzd(rate.grossTax)}</TableCell>
+                <TableCell numeric>{inNzd(rate.creditsUsed)}</TableCell>
+                <TableCell numeric>{inNzd(rate.netTax)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </PartTable>
     </Part>
   );
 }
@@ -128,6 +132,11 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+/** A table in a card with text around it: its first words stand under the heading, and its columns are closer than in a card of its own. */
+function PartTable({ children }: { children: ReactNode }) {
+  return <div className="-mx-3 [&_td]:px-3 [&_th]:px-3">{children}</div>;
 }
 
 /** Labels with their values, each on a line of its own in a wide window, and a note under a value. */

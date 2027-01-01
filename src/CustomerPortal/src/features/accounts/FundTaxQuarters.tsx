@@ -6,15 +6,21 @@ import { TradeDocumentLink } from "@/features/accounts/TradeDocumentLink";
 import { formatUnitPrice, formatUnits } from "@/features/accounts/unitFormat";
 
 /** What the outcome of a line did to the units of the account; null when it moved none. */
-function unitsOf({ outcome, units, price, amount }: FundTaxLine) {
+function unitsOf({ outcome, units, price, amount }: FundTaxLine): ReactNode {
   switch (outcome) {
     case "UnitsCancelled":
     case "UnitsIssued":
       return `${formatUnits(units ?? 0)} units at ${formatUnitPrice(price ?? 0)}`;
     case "Exited":
-      return (units ?? 0) > 0
-        ? `Your ${formatUnits(units ?? 0)} units were cancelled. Their value, ${inNzd(amount ?? 0)}, is paid to Inland Revenue as tax for you.`
-        : "This account held no units when the fund applied the tax.";
+      return (units ?? 0) > 0 ? (
+        <>
+          {`Your ${formatUnits(units ?? 0)} units were cancelled. Their value, `}
+          <span className="whitespace-nowrap">{`${inNzd(amount ?? 0)},`}</span>
+          {" is paid to Inland Revenue as tax for you."}
+        </>
+      ) : (
+        "This account held no units when the fund applied the tax."
+      );
     default:
       return null;
   }
@@ -23,6 +29,7 @@ function unitsOf({ outcome, units, price, amount }: FundTaxLine) {
 /** customer-portal-fund-tax C169, C170: the quarters of a tax year whose tax was applied, oldest first as the server sends them. */
 export function FundTaxQuarters({ title, lines }: { title: string; lines: FundTaxLine[] }) {
   return (
+    // With these widths, in a PartTable, the seven columns fit in a window of 1,280 px.
     <Table aria-label={title}>
       <TableHeader>
         <TableRow>
@@ -42,12 +49,15 @@ export function FundTaxQuarters({ title, lines }: { title: string; lines: FundTa
           const done = unitsOf(line);
           return (
             <TableRow key={line.id}>
-              <TableCell>{`${line.from} to ${line.to}`}</TableCell>
+              <TableCell className="whitespace-normal">
+                <span className="whitespace-nowrap">{`${line.from} to`}</span>{" "}
+                <span className="whitespace-nowrap">{line.to}</span>
+              </TableCell>
               <TableCell numeric>
                 {income.text}
                 {income.loss ? <Under>loss</Under> : null}
               </TableCell>
-              <TableCell>
+              <TableCell className="min-w-20">
                 {`${line.ratePercent} %`}
                 <Under>{basisWords[line.rateBasis] ?? line.rateBasis}</Under>
               </TableCell>
@@ -57,7 +67,7 @@ export function FundTaxQuarters({ title, lines }: { title: string; lines: FundTa
                 {taxed ? inNzd(line.netTax) : null}
                 {taxed && line.netTax < 0 ? <Under>credit</Under> : null}
               </TableCell>
-              <TableCell>
+              <TableCell className="min-w-34 whitespace-normal">
                 {outcomeWords[line.outcome] ?? line.outcome}
                 {done ? <Under>{done}</Under> : null}
                 {line.outcome === "Exited" ? <TradeDocumentLink name="Fund exit notice" document={line.documents.exitNotice} /> : null}

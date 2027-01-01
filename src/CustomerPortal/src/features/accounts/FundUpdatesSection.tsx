@@ -37,7 +37,7 @@ export function FundUpdatesSection({ funds }: { funds: DealingFund[] }) {
             <TableBody>
               {rows.map(({ fund, quarterEnd, releasedAt }) => (
                 <TableRow key={`${fund.managedFundId} ${quarterEnd}`}>
-                  <TableCell className="min-w-40 whitespace-normal">{`${fund.name} (${fund.symbol})`}</TableCell>
+                  <TableCell className="min-w-36 whitespace-normal">{`${fund.name} (${fund.symbol})`}</TableCell>
                   <TableCell>{quarterEnd}</TableCell>
                   <TableCell>{formatInstant(releasedAt).slice(0, 10)}</TableCell>
                   <TableCell>
