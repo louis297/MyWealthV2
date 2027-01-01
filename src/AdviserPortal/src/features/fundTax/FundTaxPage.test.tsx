@@ -11,10 +11,12 @@ const tabs = () => within(screen.getByRole("navigation", { name: "Fund tax pages
 const noSettings = { [F]: taxedFund({ multiRatePieFrom: null, incomeThrough: null }) };
 const notice = () => document.querySelector("[data-slot=income-notice]");
 const routes = [T, `${T}/income`, `${T}/income/2027-10-01`];
-/** adviser-portal-fund-tax FT1: the routes of the three tabs of the unit holders, with the tab that is current on each. */
+/** adviser-portal-fund-tax FT1: the routes of the tabs of the unit holders, with the tab that is current on each. */
 const holderRoutes = [
   [`${T}/attributions`, "Attribution"], [`${T}/attributions/2027-12-31`, "Attribution"], [`${T}/quarters`, "Quarters"], [`${T}/quarters/q-1`, "Quarters"],
   [`${T}/quarters/q-1/record-payment`, "Quarters"], [`${T}/unit-holders`, "Unit holders"],
+  // adviser-portal-fund-tax-statements TS1.
+  [`${T}/years`, "Tax years"], [`${T}/years/2028`, "Tax years"],
 ];
 
 describe("The header of the tax of a fund (adviser-portal-fund-income FI6)", () => {
@@ -74,17 +76,18 @@ describe("The read of the tax settings (adviser-portal-fund-income FI7)", () => 
   });
 });
 
-describe("The page tabs of the tax of a fund (adviser-portal-fund-income FI8; adviser-portal-fund-tax FT1)", () => {
+describe("The page tabs of the tax of a fund (adviser-portal-fund-income FI8; adviser-portal-fund-tax FT1; adviser-portal-fund-tax-statements TS1)", () => {
   it.each([
     ["with tax settings", {}],
     ["with no tax settings", noSettings],
     ["with no unit", { [F]: taxedFund({ unit: null }) }],
-  ])("are Overview, at the address of the page, Income, Attribution, Quarters and Unit holders, for a fund %s", async (_case, answers) => {
+  ])("are Overview, at the address of the page, Income, Attribution, Quarters, Unit holders and Tax years, for a fund %s", async (_case, answers) => {
     renderTax(T, answers);
 
     await header();
     expect(tabs().map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([
       ["Overview", T], ["Income", `${T}/income`], ["Attribution", `${T}/attributions`], ["Quarters", `${T}/quarters`], ["Unit holders", `${T}/unit-holders`],
+      ["Tax years", `${T}/years`],
     ]);
   });
 

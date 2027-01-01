@@ -338,3 +338,25 @@ export const taxPaymentTransaction = (overrides: Record<string, unknown> = {}) =
     fundTaxPayment: { managedFundId: fundId, fundTaxQuarterId: quarterId }, ...overrides,
   });
 };
+
+// adviser-portal-fund-tax-statements "Tests": the tax year of a fund and its figures for Inland Revenue, on the worked example of
+// fund-tax-statements §1.1 and §8.1.
+
+/** The calls of fund-tax-statements R39 and R47. */
+export const taxYearsCall = `${F}/tax-years`;
+export const filesCall = `${F}/inland-revenue-files`;
+
+/** fund-tax-statements R47: tax year 2028 as the list has it, once quarter 4 is applied. */
+export const taxYearSummary = (overrides: Record<string, unknown> = {}) => ({
+  taxYear: 2028, from: "2027-12-29", to: "2028-03-31", through: "2028-03-31" as string | null, final: true, complete: true, certificateCount: 5,
+  totalIncome: 12500, taxPaid: 510.43, holdersWithoutIrdNumber: 2, ...overrides,
+});
+
+/** fund-tax-statements R39: the record that the certificates of the year were made. */
+export const sha256 = "9f2c41d07ab35e6688f1c02d9a7be4530c6df1187e25a9b43fd06c81e7b29a5d";
+export const madeFile = (overrides: Record<string, unknown> = {}) => ({
+  id: "ir-1", kind: "InvestorCertificates", taxYear: 2028, quarter: null as number | null, periodEnd: "2028-03-31", lines: 5, investorNumbersMissing: 2, sha256,
+  madeBy: { id: "u-1", name: "Alex Admin" }, madeAt: "2028-05-10T01:15:00Z", ...overrides,
+});
+export const madeReturn = (overrides: Record<string, unknown> = {}) =>
+  madeFile({ id: "ir-0", kind: "PeriodicReturn", quarter: 3, periodEnd: "2027-12-31", lines: 1, investorNumbersMissing: 0, madeAt: "2028-01-20T03:00:00Z", ...overrides });
