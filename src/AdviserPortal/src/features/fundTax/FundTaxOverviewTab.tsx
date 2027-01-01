@@ -109,7 +109,10 @@ export function FundTaxOverviewTab() {
       {removing ? (
         <FundDialog
           title="Remove the tax settings?"
-          sentences={["The fund then has no tax settings, and no income is worked out for it. They can be stated again."]}
+          sentences={[
+            "The fund then has no tax settings, and no income is worked out for it. They can be stated again.",
+            ...(settings?.multiRatePieTo ? ["The last PIE day goes with them."] : []),
+          ]}
           action="Remove"
           send={onRemove}
           onClose={() => setRemoving(false)}

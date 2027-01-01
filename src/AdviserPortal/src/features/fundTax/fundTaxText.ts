@@ -4,17 +4,20 @@ import { formatAmount } from "@/shared/format/money";
 
 // adviser-portal-fund-income "Dates, amounts and words". Every figure is a field of a read: nothing is added or rounded here.
 
-type DaysOfTax = Pick<ManagedFund, "multiRatePieFrom" | "incomeThrough" | "valuedThrough">;
+type DaysOfTax = Pick<ManagedFund, "multiRatePieFrom" | "multiRatePieTo" | "incomeThrough" | "valuedThrough">;
 
 /**
  * Whether the income of a fund is behind: its tax settings have begun by the day it is valued through, and its income is not worked
- * out through that day. A fund that is not valued yet is not behind. The dates are ISO days, which compare as text.
+ * out through that day. No income is worked out after a last PIE day, so that day is the bound when it is the earlier one
+ * (adviser-portal-fund-limits FL31). A fund that is not valued yet is not behind. The dates are ISO days, which compare as text.
  */
-export const isIncomeBehind = ({ multiRatePieFrom, incomeThrough, valuedThrough }: DaysOfTax) =>
-  multiRatePieFrom !== null
-  && valuedThrough !== null
-  && multiRatePieFrom <= valuedThrough
-  && (incomeThrough === null || incomeThrough < valuedThrough);
+export function isIncomeBehind({ multiRatePieFrom, multiRatePieTo, incomeThrough, valuedThrough }: DaysOfTax): boolean {
+  if (multiRatePieFrom === null || valuedThrough === null) {
+    return false;
+  }
+  const bound = multiRatePieTo !== null && multiRatePieTo < valuedThrough ? multiRatePieTo : valuedThrough;
+  return multiRatePieFrom <= bound && (incomeThrough === null || incomeThrough < bound);
+}
 
 export const noTaxSettings = "No tax settings";
 export const notWorkedOutYet = "Not worked out yet";

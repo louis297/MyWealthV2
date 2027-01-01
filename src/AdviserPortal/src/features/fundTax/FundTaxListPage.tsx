@@ -13,6 +13,9 @@ function FundRow({ fund }: { fund: ManagedFund }) {
     <TableRow>
       <TableCell>
         <Link to={`/managed-funds/${fund.id}/tax`} className={recordLinkClass}>{fund.name}</Link>
+        {fund.multiRatePieTo === null ? null : (
+          <span className="block text-xs text-muted-foreground">{`Last PIE day ${fund.multiRatePieTo}.`}</span>
+        )}
         {isIncomeBehind(fund) ? (
           <span className={cn("block text-xs", waitsClass)}>The income of this fund is behind its valuation.</span>
         ) : null}
