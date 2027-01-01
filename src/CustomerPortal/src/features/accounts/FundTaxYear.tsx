@@ -4,7 +4,10 @@ import { Muted, recordLinkClass, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FundTaxSummary } from "@/features/accounts/accountsApi";
+import { FundTaxQuarters } from "@/features/accounts/FundTaxQuarters";
 import { incomeLabel, inNzd, isTaxed, takenByUnits, unsigned } from "@/features/accounts/fundTaxWords";
+
+const quarters = "Each quarter";
 
 /** customer-portal-fund-tax C165 to C170: one tax year of an account in one fund. Every figure is a field of the read. */
 export function FundTaxYear({ summary }: { summary: FundTaxSummary }) {
@@ -48,6 +51,13 @@ export function FundTaxYear({ summary }: { summary: FundTaxSummary }) {
           </p>
         ) : null}
         {lines.every(isTaxed) ? null : <NotTaxedPart summary={summary} />}
+        <Part title={quarters}>
+          <FundTaxQuarters title={quarters} lines={lines} />
+          <Muted>
+            A quarter is listed once the fund has applied its tax, which is after the quarter ends. Units cancelled for tax count as
+            money out in "Value and return" on this page, and units issued for a tax credit as money in.
+          </Muted>
+        </Part>
         {final ? (
           <Muted>
             The Fund Tax Statement of this tax year can be made on the{" "}
