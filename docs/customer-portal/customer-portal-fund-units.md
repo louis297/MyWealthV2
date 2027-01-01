@@ -3,7 +3,7 @@ title: Customer Portal — Units of a managed fund
 status: accepted
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-02
 related:
   - README.md
   - customer-portal.md
@@ -49,7 +49,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - An application or a redemption entered or cancelled by a Customer (roadmap P10).
 - A page of a fund: its accounts, its net asset value, its register and its charges are not a Customer's to read (roadmap Q19). Every route under `/managed-funds` answers a Customer with 403.
 - A list or a chart of the unit prices of every day (point 3). The price of any day is on "Value on a day", which exists.
-- The units cancelled for tax, the statement of a tax year and the fund update: MF9, MF10, MF11.
+- The units cancelled for tax, the statement of a tax year and the fund update (MF9, MF10, MF11), and a compensation for a pricing error (MF7): [customer-portal-fund-tax.md](customer-portal-fund-tax.md) (accepted 2027-01-02, not landed).
 - The Dashboard, the accounts list and "Value on a day": a unit is a holding there already, valued at its price row (fund-units R49).
 - A Unit Confirmation on the Reports page. A report made by an event is in no list of that page (C7).
 
@@ -135,6 +135,8 @@ A section under the holdings, shown when the read has at least one instruction o
 | A `UnitIssue` with `unitDealing` | "Units issued: <units> <symbol> at <unitPrice>", with "Pricing day <pricingDay>" under it | The amount of the row is the cash leg, as for a fill (C34) |
 | A `UnitCancellation` with `unitDealing` | "Units redeemed: <units> <symbol> at <unitPrice>", with "Pricing day <pricingDay>" under it | A cancellation with no cash leg shows no amount |
 
+Both rows are for a Transaction with neither `pricingErrorCompensation` nor `fundTax`. One that has either is drawn by [customer-portal-fund-tax.md](customer-portal-fund-tax.md) (C158 to C163; accepted 2027-01-02, not landed).
+
 Each row has the link "Unit confirmation" when `unitDealing.documents.confirmation.status` is `Succeeded`; it downloads the file. Any other status, and `null`, shows nothing, as a trade confirmation that is not there (C100). The symbol is that of the security leg.
 
 ---
@@ -161,8 +163,8 @@ Tests, in the BFF tests of the Customer Portal (`tests/Application.FunctionalTes
 | C145 | A Customer with a dealt and a waiting instruction | The section | The waiting one shows "Waiting for its price" and no result; the dealt one its units, its price and its amount. No row shows a price before it is dealt. |
 | C146 | A Customer with a dealt redemption whose money has not arrived | The section | The status reads "Done. The money can be withdrawn once the fund has paid it." Until then the unsettled cash reads "From sales and redemptions, not settled yet". |
 | C147 | A Customer with a rejected and a cancelled instruction | The section | "Not carried out" with the words of the reason; "Cancelled". No name of a person. |
-| C148 | A Customer with a dealt application | The activity | The row reads "Units issued: <units> <symbol> at <unitPrice>" with its pricing day, and the amount of its cash leg. |
-| C149 | A Customer with a dealt redemption | The activity | The row reads "Units redeemed: …" with its pricing day. |
+| C148 | A Customer with a dealt application | The activity | The row reads "Units issued: <units> <symbol> at <unitPrice>" with its pricing day, and the amount of its cash leg. Units issued for a pricing error or for a tax credit are C158 and C162 of [customer-portal-fund-tax.md](customer-portal-fund-tax.md). |
+| C149 | A Customer with a dealt redemption | The activity | The row reads "Units redeemed: …" with its pricing day. Units cancelled for tax are C161 of [customer-portal-fund-tax.md](customer-portal-fund-tax.md). |
 | C150 | A Customer whose Unit Confirmation was made | The activity and the section | Each has the link "Unit confirmation", which downloads the file. With any other status there is no link and no word. |
 | C151 | Customer | The page of an account | No form, no button that writes, and no call but `GET`. No call under `/managed-funds` or `/instruments` is sent. A failed read of `/dealing-funds` or `/dealing-instructions` leaves the page of today. |
 | C152 | Customer | Server part S1 | The two prefixes are proxied for `GET`; a `POST` is answered with 404. |
@@ -219,7 +221,6 @@ Confirmed as recommended on 2026-12-27, when this file was accepted.
 ## Still open
 
 - A list and a chart of the unit prices of every day, with the read it needs (point 3).
-- What a Customer reads of the tax of a fund, and the fund update (MF9 to MF11).
 - A Customer who applies or redeems in the portal (custodial-roadmap D6).
 
 ---
@@ -246,3 +247,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | 2026-12-27 | Written, for review. Seven points wait for confirmation |
 | 2026-12-27 | Accepted. The seven points confirmed as recommended, Q19 of the roadmap as this file writes it; "Changes to other docs" made. "Found at acceptance" added: the three fields of the list, and the folder of the tests. Not landed |
 | 2026-12-27 | Landed. "Found while building" added. Three sentences corrected: the newest 20 instructions, the decimals of a unit price, and the money of a redemption that has not arrived |
+| 2027-01-02 | [customer-portal-fund-tax.md](customer-portal-fund-tax.md) accepted: C148 and C149 hold for a row with neither `pricingErrorCompensation` nor `fundTax`. "Still open": the bullet of the tax and the fund update goes. Not landed |

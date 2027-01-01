@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Docs index
@@ -14,6 +14,19 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2027-01-02 | [Customer Portal — Units of a managed fund: the tax, a compensation and the fund update](customer-portal/customer-portal-fund-tax.md) | accepted | customer-portal |
+| 2027-01-02 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | accepted | customer-portal |
+| 2027-01-02 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
+| 2027-01-02 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
+| 2027-01-02 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
+| 2027-01-02 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2027-01-02 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
+| 2027-01-02 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
+| 2027-01-02 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
+| 2027-01-02 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
+| 2027-01-02 | [Function plan](function-plan.md) | draft | . |
+| 2027-01-02 | [Documentation](README.md) | draft | . |
+| 2027-01-02 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2027-01-01 | [Adviser Portal — Closed tax year](adviser-portal/adviser-portal-closed-tax-year.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
@@ -36,34 +49,24 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2027-01-01 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
 | 2027-01-01 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
-| 2027-01-01 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
-| 2027-01-01 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
-| 2027-01-01 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
 | 2027-01-01 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2027-01-01 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2027-01-01 | [Interest run](features/interest-run.md) | accepted | features |
 | 2027-01-01 | [Report batches](features/report-batches.md) | accepted | features |
 | 2027-01-01 | [Reports](features/reports.md) | accepted | features |
 | 2027-01-01 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
-| 2027-01-01 | [Function plan](function-plan.md) | draft | . |
-| 2027-01-01 | [Documentation](README.md) | draft | . |
-| 2027-01-01 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
 | 2026-12-29 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | review | backoffice |
 | 2026-12-29 | [Back Office](backoffice/README.md) | accepted | backoffice |
-| 2026-12-29 | [Customer Portal — Units of a managed fund: the tax, a compensation and the fund update](customer-portal/customer-portal-fund-tax.md) | review | customer-portal |
-| 2026-12-29 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-29 | [Database design](database-design.md) | draft | . |
 | 2026-12-29 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-29 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-29 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
-| 2026-12-29 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-29 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
-| 2026-12-29 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
 | 2026-12-29 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-29 | [Managed funds](features/managed-funds.md) | accepted | features |
@@ -101,8 +104,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Back Office — Ledger check and repair](backoffice/back-office-ledger.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-27 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | accepted | customer-portal |
-| 2026-12-27 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-27 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-27 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-27 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
@@ -187,7 +188,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Known issue — a disclosure version is compared by its UTC day](known-issues/resolved/disclosure-compared-by-utc-day.md) | resolved | known-issues/resolved |
 | 2026-12-24 | [Known issue — advice of a former adviser meets the disclosure of the new one](known-issues/resolved/late-advice-of-former-adviser.md) | resolved | known-issues/resolved |
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
-| 2026-12-23 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-22 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-18 | [Adviser Portal — Account monitoring pages](adviser-portal/adviser-portal-account-monitoring.md) | accepted | adviser-portal |

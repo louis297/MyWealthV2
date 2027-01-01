@@ -1,9 +1,9 @@
 ---
 title: "Customer Portal — Units of a managed fund: the tax, a compensation and the fund update"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-02
 related:
   - README.md
   - customer-portal.md
@@ -36,7 +36,7 @@ It adds, on pages that exist: on "Tax details" of the Profile page, the stored I
 
 It needs **no server change**. Every call is under a prefix that the BFF of this portal proxies today: `/users`, `/accounts`, `/transactions` and `/reports` (without `/reports/schedules`), and `/dealing-funds` for `GET` only ([customer-portal-fund-units.md](customer-portal-fund-units.md) S1; `src/BffCustomerPortal/ApiProxy.cs`). No route, field, permission or problem code.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The twelve points of "Points to confirm" wait for confirmation. It is built after [customer-portal-fund-units.md](customer-portal-fund-units.md), which has landed, and it needs no page of the Adviser Portal.
+**Status is `accepted`** (2027-01-02), not landed. Its twelve points were confirmed as recommended ("Points confirmed"). It is built after [customer-portal-fund-units.md](customer-portal-fund-units.md), which has landed, and it needs no page of the Adviser Portal.
 
 The portal stays read only, apart from the request of a report (roadmap P10; custodial-roadmap D6). A Customer tells no rate and stores no IRD number here. Nothing on a page of this cut says that a fund is a portfolio investment entity, that a rate is the one the law gives a person, that a figure is the tax an Act asks for, or that a document is the one a regulation asks for (roadmap P9). No page gives tax advice or says what a person puts in a tax return. A page says what the fund attributed, which rate was on file, what the fund did, and which document the firm made.
 
@@ -177,7 +177,7 @@ A section under "Applications and redemptions" (C144), or under the holdings whe
 | | The link "Download" |
 
 - Over the table: "Your adviser's firm releases a fund update for a quarter of a fund. It is a document about the fund, not about this account."
-- "Download" fetches `GET /dealing-funds/{managedFundId}/fund-updates/{quarterEnd}/download` and saves the file as `fund-update-<symbol>-<quarterEnd>.pdf`, the symbol without any character that is no letter and no digit, as the server names it (fund-update R43). When the server does not send it: "Download not available.", beside the link, as a trade document (C100).
+- "Download" fetches `GET /dealing-funds/{managedFundId}/fund-updates/{quarterEnd}/download` and saves the file as `fund-update-<symbol>-<quarterEnd>.pdf`, the symbol without any character that is not one of the letters A to Z, in either case, or a digit, as the server names it (fund-update R43). When the server does not send it: "Download not available.", beside the link, as a trade document (C100).
 - The section shows the latest 8 of a fund and no pager. When `totalCount` of a fund is above 8: "The latest 8 are shown."
 - Nothing says that the document is the fund update that a regulation asks for, and no figure of it is on the page.
 
@@ -233,7 +233,7 @@ Then, each only when its condition holds:
 
 ### The activity
 
-A row with `pricingErrorCompensation` or with `fundTax` is drawn by this file. It also carries `unitDealing`, with `dealingInstructionId` `null`, and it is not a row of C148 or C149: it has no instruction and no Unit Confirmation (fund-pricing-errors R30; fund-tax R23).
+A row with `pricingErrorCompensation` or with `fundTax` is drawn by this file. One that moves units also carries `unitDealing`, with `dealingInstructionId` `null`, and it is not a row of C148 or C149: it has no instruction and no Unit Confirmation (fund-pricing-errors R30; fund-tax R23). A `UnitCompensation` moves no units and carries no `unitDealing`.
 
 | Row | Label | Under the label |
 | --- | --- | --- |
@@ -349,7 +349,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+All twelve were confirmed as recommended on 2027-01-02, with the acceptance. Each point states the recommendation, which the sections above are written by, and the alternative.
 
 1. **Everything is on pages of today.** Recommended: the tax reads are per Account, so the tax is on the page of the account, beside the units and the rows it explains; the rate is with the other tax details; the statement and the notices are with the reports. No nav item and no route. Alternative: a nav item "Funds" with a page of the tax over every account.
 2. **One read for the tax of an account, and a choice of tax year.** Recommended: `GET /accounts/{id}/fund-tax-summaries` carries every applied line of the account inside its summaries, so the page needs no second read and shows a tax year at a time. `GET /accounts/{id}/fund-tax-lines` is not called. Alternative: a flat list of quarters from the lines read, and the tax years only in the PDF.
@@ -379,6 +381,14 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 - **`formatMoney` keeps up to four decimals**, so the amount attributed of a quarter needs its own rounding to the cent.
 - No place was found where the code and an accepted doc disagree.
 
+### Found at acceptance
+
+Checked against the code of the server and of the portal on 2027-01-02. No point and no row changed.
+
+- **A `UnitCompensation` has no `unitDealing`.** It posts one cash leg and no units (fund-pricing-errors R28). "The activity" said that every row of this file carries one. Its row shows none of those fields.
+- **The server keeps only the letters A to Z and the digits of a symbol in the name of the file**, so the portal does the same. The BFF passes no `Content-Disposition` on.
+- **A final tax year points to the Reports page also when the firm was not granted the Fund Tax Statement.** The page of an account does not read the list of reports, so it cannot know. Built as written; "Still open" names it.
+
 ---
 
 ## Still open
@@ -388,6 +398,7 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 - A page of a tax year with `managedFundTax` beside the dividends and the interest.
 - The tax of every account of a Customer in one view. The Fund Tax Statement has it.
 - The fund update of a fund the Customer does not hold, and the figures of a fund update on a page (point 11).
+- The sentence that points to the Reports page under a final tax year, for a firm that was not granted the Fund Tax Statement: it names a form that the page does not offer.
 - The reason of a failed run, the name of the report in History, and the tax year on a run of the two other tax year reports.
 - A notice that is sent to the Customer. The platform stores a document and sends nothing (fund-pricing-errors R37; fund-tax-statements R23).
 - The firm's name in the sentences, in place of "your adviser's firm" ([customer-portal.md](customer-portal.md), "Still open").
@@ -396,7 +407,7 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2027-01-02). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -418,3 +429,4 @@ No term is added to [glossary.md](../glossary.md): the pages use the terms it ha
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Twelve points wait for confirmation |
+| 2027-01-02 | Accepted. The twelve points confirmed as recommended, and with them the rest of Q19 of the roadmap; "Changes to other docs" made. "Found at acceptance" added: a `UnitCompensation` with no `unitDealing`, the name of a file, and a firm without the Fund Tax Statement. Not landed |

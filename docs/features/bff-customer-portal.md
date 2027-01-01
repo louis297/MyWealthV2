@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-29
+last_updated: 2027-01-02
 related:
   - ../customer-portal/customer-portal-due-diligence.md
   - ../function-plan.md
@@ -239,7 +239,7 @@ Cross-tenant or wrong-collection resource ids remain **404** from `webapi`, pass
 | `/api/reports/executions` | `/reports/executions` |
 | `/api/reports/executions/{id}` | `/reports/executions/{id}` |
 | `/api/reports/executions/{id}/download` | `/reports/executions/{id}/download` |
-| `GET /api/dealing-funds` | `/dealing-funds` ([fund-dealing.md](fund-dealing.md) R43: the Open funds of the Customer's firm that have a unit; `GET` only; the page of an account of [customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md) calls it; accepted and landed 2026-12-27). `GET /api/dealing-funds/{managedFundId}/fund-updates` and the download of one are under the same prefix ([fund-update.md](fund-update.md) R42, R43; accepted 2026-12-29, landed 2026-12-29); no page calls them yet |
+| `GET /api/dealing-funds` | `/dealing-funds` ([fund-dealing.md](fund-dealing.md) R43: the Open funds of the Customer's firm that have a unit; `GET` only; the page of an account of [customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md) calls it; accepted and landed 2026-12-27). `GET /api/dealing-funds/{managedFundId}/fund-updates` and the download of one are under the same prefix ([fund-update.md](fund-update.md) R42, R43; accepted 2026-12-29, landed 2026-12-29); the page of an account calls them, and the Profile page calls `GET /api/dealing-funds` for its count ([customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md); accepted 2027-01-02, not landed). That file also reads `GET /api/accounts/{id}/fund-tax-summaries` and the new fields of `GET /api/users/me/tax-profile`, `GET /api/transactions` and `GET /api/reports/executions`, all under prefixes that are on the list |
 | `GET /api/dealing-instructions` | `/dealing-instructions` ([fund-dealing.md](fund-dealing.md) R41: the Customer's own applications and redemptions; `GET` only; the same page; accepted and landed 2026-12-27) |
 
 R20. There is no open `/api/{**path}` catch-all. Schedule routes are not in the allow-list for this portal (Customer does not schedule in this slice).
@@ -377,3 +377,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-24 | [customer-portal-disclosure.md](../customer-portal/customer-portal-disclosure.md) | The pages landed. The allow-list did not change |
 | 2026-12-27 | [customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md) | R20, §8.3: the prefixes `/dealing-funds` and `/dealing-instructions`, for `GET` only. Accepted, landed 2026-12-27 |
 | 2026-12-29 | [fund-update.md](fund-update.md) | Route table: a note. The two new reads are under a prefix that is proxied, and R20 does not change. Accepted 2026-12-29, landed 2026-12-29 |
+| 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) | Route table: the pages that call the fund updates and the tax of an account. R20 does not change. Accepted, not landed |

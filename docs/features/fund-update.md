@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-29
-last_updated: 2027-01-01
+last_updated: 2027-01-02
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../roadmaps/performance-roadmap.md
@@ -694,7 +694,7 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 ## 9. UI
 
-The pages of the Adviser Portal are [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) (accepted and landed 2027-01-01). The returns of a fund are a tab of its fund updates page there, and not a part of its own page. What a Customer reads is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (`review`). What follows is what this slice did.
+The pages of the Adviser Portal are [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) (accepted and landed 2027-01-01). The returns of a fund are a tab of its fund updates page there, and not a part of its own page. What a Customer reads is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted 2027-01-02, not landed). What follows is what this slice did.
 
 None in this slice. The pages are a portal spec of this item (roadmap §9): the returns of a fund on its page, the settings and the target mix, the quarter ends with their figures and what is missing, the form of the report with its fund and its quarter, the release with its history, and the released fund updates as an Adviser and a Customer read them beside a holding of units. The routes of this slice are called from Scalar and from tests.
 
@@ -927,3 +927,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless
 | 2026-12-29 | Landed. "Found while building" added to §11; R34 and R39 say what is kept on one page and how the last bar is labelled. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |
 | 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R7, R8, R24, R38, R46 and §6, the range on a row of a target mix. R12, R13, R16, R29, the last PIE day and the note `TaxTo`. R48, answered. Accepted 2026-12-29, landed 2026-12-29 |
 | 2027-01-01 | [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) accepted: R48, §8 and §9, the pages of the Adviser Portal. No rule changed. Landed 2027-01-01 |
+| 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) accepted: §9, what a Customer reads is that file. No rule changed. Not landed |

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-28
-last_updated: 2027-01-01
+last_updated: 2027-01-02
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../adr/0013-roles-authorization-single-user-table.md
@@ -575,7 +575,7 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 ## 9. UI
 
-The pages of the Adviser Portal are [adviser-portal-fund-tax.md](../adviser-portal/adviser-portal-fund-tax.md) (accepted and landed 2027-01-01): the investor rate on the tax details of a Customer, the attribution of a day, the quarters of a fund with their lines, the release and the record of a payment, the list of R38, and the tax lines of an Account. What a Customer reads is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (`review`). What follows is what this slice did.
+The pages of the Adviser Portal are [adviser-portal-fund-tax.md](../adviser-portal/adviser-portal-fund-tax.md) (accepted and landed 2027-01-01): the investor rate on the tax details of a Customer, the attribution of a day, the quarters of a fund with their lines, the release and the record of a payment, the list of R38, and the tax lines of an Account. What a Customer reads is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted 2027-01-02, not landed). What follows is what this slice did.
 
 Pages that exist show what they already show. The "Tax details" of a Customer ignore the three new fields. The transaction page shows a `UnitCancellation` and a `UnitIssue` of R23 with their unit dealing detail and no instruction, as it shows the `UnitIssue` of a compensation. The Bank receipts page shows the line of a payment as `Matched` with a method it has no label for until the portal spec adds one. The page of a managed fund ignores the new fields, and the Back Office page of a valuation run the four new counts.
 
@@ -796,3 +796,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R44, answered and refined: the attributions and the applied quarters, not the tax lines. No tax changes. Accepted 2026-12-29, landed 2026-12-29 |
 | 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R9, R13, R36, the attribution and the quarters stop at the last PIE day. R44, answered. Accepted 2026-12-29, landed 2026-12-29 |
 | 2027-01-01 | [adviser-portal-fund-tax.md](../adviser-portal/adviser-portal-fund-tax.md) accepted: §8 and §9, the pages of the Adviser Portal are that file. R44, answered for that portal. No rule changed. Landed 2027-01-01 |
+| 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) accepted: §9, what a Customer reads is that file. No rule changed. Not landed |

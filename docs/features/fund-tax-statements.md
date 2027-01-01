@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-28
-last_updated: 2027-01-01
+last_updated: 2027-01-02
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../adr/0013-roles-authorization-single-user-table.md
@@ -721,9 +721,9 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 ## 9. UI
 
-The pages of the Adviser Portal are [adviser-portal-fund-tax-statements.md](../adviser-portal/adviser-portal-fund-tax-statements.md) (accepted and landed 2027-01-01): the IRD number on the tax details of a Customer and on the tax settings of a fund, the return figures of a quarter, the tax years of a fund with their unit holders, the making of a file and the list of the files made, the exit notice of a tax line, the tax summaries of an Account, the managed funds of a Customer in a tax year, and the forms of the two reports and of the batch. What a Customer reads is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (`review`). What follows is what this slice did.
+The pages of the Adviser Portal are [adviser-portal-fund-tax-statements.md](../adviser-portal/adviser-portal-fund-tax-statements.md) (accepted and landed 2027-01-01): the IRD number on the tax details of a Customer and on the tax settings of a fund, the return figures of a quarter, the tax years of a fund with their unit holders, the making of a file and the list of the files made, the exit notice of a tax line, the tax summaries of an Account, the managed funds of a Customer in a tax year, and the forms of the two reports and of the batch. What a Customer reads is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted 2027-01-02, not landed): the masked IRD number, the tax summaries of an Account with their lines and the exit notices, and the form of the Fund Tax Statement. What follows is what this slice did.
 
-None in this slice. The Customer Portal still shows what it showed: its "Tax details" ignore `irdNumber` and keep "On file" and "Not on file" from `irdNumberHeld`, and its Reports page lists the Fund Tax Statement with "parameters not available in this version" and no form. In both portals an execution of the Fund Exit Notice is left off the lists of executions, as every document made by an event is ([reports.md](reports.md) R21).
+None in this slice. With this slice alone the Customer Portal still showed what it showed: its "Tax details" ignore `irdNumber` and keep "On file" and "Not on file" from `irdNumberHeld`, and its Reports page lists the Fund Tax Statement with "parameters not available in this version" and no form. In both portals an execution of the Fund Exit Notice is left off the lists of executions, as every document made by an event is ([reports.md](reports.md) R21).
 
 ### 9.1 Seeds and hosting
 
@@ -943,3 +943,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R51, answered. No rule changed. Accepted 2026-12-29, landed 2026-12-29 |
 | 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R3, R16, R30, the last quarter that a fund has in a tax year. R51, answered. Accepted 2026-12-29, landed 2026-12-29 |
 | 2027-01-01 | [adviser-portal-fund-tax-statements.md](../adviser-portal/adviser-portal-fund-tax-statements.md) accepted: R18, R51, §8 and §9, the pages of the Adviser Portal. No rule changed. Landed 2027-01-01 |
+| 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) accepted: §9, what a Customer reads is that file. No rule changed. Not landed |
