@@ -80,6 +80,10 @@ export function fund(overrides: Record<string, unknown> = {}) {
     multiRatePieTo: null as string | null,
     targetInvestmentMix: null as unknown[] | null,
     latestFundUpdate: null as string | null,
+    limitsCheckedThrough: null as string | null,
+    openLimitBreaches: 0,
+    unassessedLimitBreaches: 0,
+    pieRequirements: null as { quarterEnd: string; state: string } | null,
     accounts: [
       { id: fundAccountId, currency: "NZD", name: "Example Balanced Fund NZD", status: "Open" },
       { id: otherFundAccountId, currency: "USD", name: "Example Balanced Fund USD", status: "Open" },
@@ -202,5 +206,12 @@ export function fundsWithHeldPrices(held: number) {
 export function fundsWithOpenQuarters(...open: number[]) {
   const items = open.map((openFundTaxQuarters, index) =>
     fund({ id: `quarters-${index}`, openFundTaxQuarters, unit: index === 0 ? { ...unit, heldDate: "2026-12-23", openPricingErrors: 3 } : null }));
+  return { items, page: 1, pageSize: 100, totalCount: items.length };
+}
+
+/** adviser-portal-fund-limits FL2: the list of the Open funds, one for each number of limit breaches that nobody assessed. Each fund has one
+ * open breach more, which is assessed. */
+export function fundsToAssess(...toAssess: number[]) {
+  const items = toAssess.map((count, index) => fund({ id: `assess-${index}`, unassessedLimitBreaches: count, openLimitBreaches: count + 1 }));
   return { items, page: 1, pageSize: 100, totalCount: items.length };
 }

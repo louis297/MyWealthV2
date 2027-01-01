@@ -283,6 +283,20 @@ describe("app routes", () => {
     expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
   });
 
+  it("sends an Adviser on /fund-limits to /forbidden, with no call of the funds (adviser-portal-fund-limits FL1)", async () => {
+    renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/fund-limits");
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+    const sent = vi.mocked(fetch).mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
+  });
+
+  it("lets a TenantAdmin open /fund-limits (adviser-portal-fund-limits FL1)", async () => {
+    renderApp(user(), "/fund-limits");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Fund limits" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it("lets an Adviser open /fund-updates, with no call of the funds and none of the reports (adviser-portal-fund-update UP3)", async () => {
     renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/fund-updates");
 

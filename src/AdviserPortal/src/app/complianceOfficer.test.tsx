@@ -716,7 +716,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     },
   );
 
-  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its 14 items", async (path) => {
+  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its 15 items", async (path) => {
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
@@ -741,6 +741,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/dealing-instructions",
       "/fund-tax",
       "/fund-updates",
+      "/fund-limits",
       "/disclosure-statement",
     ]);
   });
