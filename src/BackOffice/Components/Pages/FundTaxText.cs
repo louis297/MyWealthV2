@@ -23,6 +23,24 @@ public static class FundTaxText
               + $"{waiting}. The page of a fund, under Managed funds, names the Instruments."
             : null;
 
+    /// <summary>BO-T4: over the section State of the page of a fund.</summary>
+    public const string State =
+        "What the platform has worked out for this fund, and what waits for the firm. A TenantAdmin does this work in the Adviser Portal. Nothing can be changed here.";
+
+    /// <summary>BO-T4, BO-T11: what the firm states, and not what the fund is.</summary>
+    public static string TaxSettings(ManagedFundItem fund) => "";
+
+    /// <summary>BO-T5: the settings of a fund whose last PIE day has passed still answer <c>InEffect</c>.</summary>
+    public static string TaxState(FundTaxSettingsItem settings) => "";
+
+    public static string IncomeThrough(ManagedFundItem fund) => "";
+
+    public static string AttributedThrough(ManagedFundItem fund) => "";
+
+    public static string LimitsCheckedThrough(ManagedFundItem fund) => "";
+
+    public static string LatestFundUpdate(ManagedFundItem fund) => "";
+
     private static IReadOnlyList<string> AboveZero(params (string Label, int Count)[] counts) =>
         [.. counts.Where(line => line.Count > 0).Select(line => $"{line.Label}: {line.Count}")];
 }

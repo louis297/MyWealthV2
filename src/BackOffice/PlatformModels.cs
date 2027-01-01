@@ -346,7 +346,8 @@ public sealed record FirmBankAccountItem(
 public sealed record FirmBankAccountPage(IReadOnlyList<FirmBankAccountItem> Items, int Page, int PageSize, int TotalCount);
 
 /// <summary>A managed fund of a tenant (docs/features/managed-funds.md R8), as the list has it: with the fields the Back Office
-/// shows.</summary>
+/// shows. From <paramref name="MultiRatePieFrom"/> on, how far its tax, its fund updates and its limits have come (fund-income R28,
+/// fund-tax R42, fund-update R42, fund-limits R34).</summary>
 public sealed record ManagedFundItem(
     Guid Id,
     Guid TenantId,
@@ -358,14 +359,34 @@ public sealed record ManagedFundItem(
     string Status,
     DateOnly? ValuedThrough,
     ManagedFundUnitItem? Unit,
-    IReadOnlyList<ManagedFundAccountItem> Accounts)
+    IReadOnlyList<ManagedFundAccountItem> Accounts,
+    DateOnly? MultiRatePieFrom = null,
+    DateOnly? MultiRatePieTo = null,
+    DateOnly? IncomeThrough = null,
+    DateOnly? AttributedThrough = null,
+    int OpenFundTaxQuarters = 0,
+    DateOnly? LatestFundUpdate = null,
+    DateOnly? LimitsCheckedThrough = null,
+    int OpenLimitBreaches = 0,
+    int UnassessedLimitBreaches = 0)
 {
     /// <summary>The status of a fund that takes no new account (managed-funds R7).</summary>
     public const string Closed = "Closed";
 }
 
-/// <summary>The unit of a managed fund (fund-units R41, fund-dealing R45). <c>HeldDate</c> is the day whose price is held.</summary>
-public sealed record ManagedFundUnitItem(string Symbol, DateOnly? PricedThrough, DateOnly? HeldDate, DateOnly? DealtThrough);
+/// <summary>The unit of a managed fund (fund-units R41, fund-dealing R45, fund-pricing-errors R44). <c>HeldDate</c> is the day whose
+/// price is held.</summary>
+public sealed record ManagedFundUnitItem(
+    string Symbol, DateOnly? PricedThrough, DateOnly? HeldDate, DateOnly? DealtThrough, int OpenPricingErrors = 0);
+
+/// <summary>The tax settings of a managed fund (fund-income R28): the members the Back Office shows. The answer also has the IRD
+/// number of the fund, which no page of this host shows (back-office-fund-tax BO-T9).</summary>
+public sealed record FundTaxSettingsItem(string State, bool Ended, FundIncomeWaitItem? WaitingFor);
+
+/// <summary>The day whose income is not worked out, and the Instruments it waits for (fund-income R21).</summary>
+public sealed record FundIncomeWaitItem(DateOnly Date, IReadOnlyList<FundIncomeInstrumentItem> Instruments);
+
+public sealed record FundIncomeInstrumentItem(Guid InstrumentId, string Symbol, string Name);
 
 /// <summary>An account of a managed fund (managed-funds R8).</summary>
 public sealed record ManagedFundAccountItem(Guid Id, string Currency, string Name, string Status);

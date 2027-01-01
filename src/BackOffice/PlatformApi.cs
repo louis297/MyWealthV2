@@ -600,6 +600,9 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
     public Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default) =>
         ReadAsync<ManagedFundItem>(HttpMethod.Get, $"/managed-funds/{id}", json: null, cancellationToken);
 
+    public Task<FundTaxSettingsItem> GetFundTaxSettingsAsync(Guid fundId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new FundTaxSettingsItem("", false, null));
+
     public async Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(
         Guid tenantId,
         Guid fundId,

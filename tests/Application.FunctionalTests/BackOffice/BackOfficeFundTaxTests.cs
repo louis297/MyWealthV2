@@ -16,6 +16,8 @@ public partial class BackOfficePageTests
     private static readonly Guid PlainRunId = Guid.Parse("acacacac-0000-0000-0000-0000000000f4");
     private static readonly Guid GrowthFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c40");
     private static readonly Guid IncomeFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c50");
+    private static readonly Guid PendingFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c60");
+    private static readonly Guid EndedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c70");
 
     private const string IncomeWaitedSentence =
         "Funds whose income waited in the newest run for an Instrument that has no FIF treatment for the tax year of the day: ";
@@ -84,6 +86,152 @@ public partial class BackOfficePageTests
         caughtUp.ShouldNotContain(IncomeWaitedSentence, customMessage: "the newest run did not");
     }
 
+    /// <summary>BO-T4, BO-T5: how far each step of a fund with a unit and tax settings has come.</summary>
+    [Test]
+    public async Task ManagedFund_ShowsItsState_BetweenItsAccountsAndItsBankAccounts_ReadOnly()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{TaxTenantId}/managed-funds/{GrowthFundId}");
+
+        var state = StateSection(body);
+        body.IndexOf(">State<", StringComparison.Ordinal).ShouldBeGreaterThan(body.IndexOf("data-managed-fund-account=", StringComparison.Ordinal));
+        state.ShouldContain(
+            "What the platform has worked out for this fund, and what waits for the firm. A TenantAdmin does this work in the Adviser Portal. Nothing can be changed here.");
+        Fields(state).ShouldBe([
+            ("Open pricing errors", "4"),
+            ("Tax settings", "The firm states a multi-rate PIE from 2027-04-01"),
+            ("State of the tax settings", "In effect"),
+            ("Income through", "2028-03-31"),
+            ("Attributed through", "2028-03-30"),
+            ("Open fund tax quarters", "2"),
+            ("Limits checked through", "2028-04-04"),
+            ("Open limit breaches", "3"),
+            ("Limit breaches not assessed", "1"),
+            ("Latest fund update released", "Quarter end 2027-12-31")
+        ]);
+        state.ShouldNotContain("<button");
+        state.ShouldNotContain("<input");
+    }
+
+    /// <summary>BO-T4, BO-T5: a fund for which no step has been done yet.</summary>
+    [Test]
+    public async Task ManagedFund_WhoseFirstPieDayHasNotCome_SaysWhatIsNotDoneYet()
+    {
+        var state = StateSection(await GetLedgerPageAsync($"/tenants/{TaxTenantId}/managed-funds/{PendingFundId}"));
+
+        Fields(state).ShouldBe([
+            ("Open pricing errors", "0"),
+            ("Tax settings", "The firm states a multi-rate PIE from 2028-07-01"),
+            ("State of the tax settings", "Pending: the first day has not come"),
+            ("Income through", "No income worked out yet"),
+            ("Attributed through", "Not attributed yet"),
+            ("Open fund tax quarters", "0"),
+            ("Limits checked through", "Not checked yet"),
+            ("Open limit breaches", "0"),
+            ("Limit breaches not assessed", "0"),
+            ("Latest fund update released", "None released")
+        ]);
+    }
+
+    /// <summary>BO-T4, BO-T5: the read still answers <c>InEffect</c> after the last PIE day.</summary>
+    [Test]
+    public async Task ManagedFund_WhoseLastPieDayHasPassed_SaysThatItsSettingsEnded()
+    {
+        var fields = Fields(StateSection(await GetLedgerPageAsync($"/tenants/{TaxTenantId}/managed-funds/{EndedFundId}")));
+
+        fields.ShouldContain(("Tax settings", "The firm states a multi-rate PIE from 2027-04-01 through 2028-03-31"));
+        fields.ShouldContain(("State of the tax settings", "Ended: the last PIE day has passed"));
+    }
+
+    /// <summary>BO-T4, BO-T5: a fund with no unit and no tax settings has no row of either, and the settings are not asked for.</summary>
+    [Test]
+    public async Task ManagedFund_WithNoUnitAndNoTaxSettings_HasTheRowsOfEveryFund_AndAsksForNoTaxSettings()
+    {
+        var state = StateSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{CashFundId}"));
+
+        Fields(state).ShouldBe([
+            ("Tax settings", "None"),
+            ("Open limit breaches", "0"),
+            ("Limit breaches not assessed", "0"),
+            ("Latest fund update released", "None released")
+        ]);
+        _api.FundTaxSettingsReads.ShouldNotContain(CashFundId);
+    }
+
+    /// <summary>BO-T5: the page stops at its sentence for a fund of another tenant.</summary>
+    [Test]
+    public async Task ManagedFund_OfAnotherTenant_HasNoState_AndItsTaxSettingsAreNotRead()
+    {
+        _api.FundTaxSettingsReads.Clear();
+
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/managed-funds/{GrowthFundId}");
+
+        body.ShouldContain("This tenant has no such managed fund.");
+        body.ShouldNotContain(">State<");
+        _api.FundTaxSettingsReads.ShouldBeEmpty();
+    }
+
+    /// <summary>BO-T7: the settings were deleted after the fund was read.</summary>
+    [Test]
+    public async Task ManagedFund_WhoseTaxSettingsAreGone_ReadsAsAFundWithNone()
+    {
+        var body = await GetFundWithRefusedTaxSettingsAsync(
+            new PlatformApiException(404, """{"title":"The specified resource was not found.","status":404}"""));
+
+        Fields(StateSection(body)).ShouldBe([
+            ("Open pricing errors", "4"),
+            ("Tax settings", "None"),
+            ("Limits checked through", "2028-04-04"),
+            ("Open limit breaches", "3"),
+            ("Limit breaches not assessed", "1"),
+            ("Latest fund update released", "Quarter end 2027-12-31")
+        ]);
+        body.ShouldNotContain("specified resource");
+        AssertTheRestOfTheFund(body);
+    }
+
+    /// <summary>BO-T7: any other failure takes nothing from the page but the row it is about.</summary>
+    [Test]
+    public async Task ManagedFund_WhoseTaxSettingsCannotBeRead_ShowsWhy_InThePlaceOfTheirState()
+    {
+        var body = await GetFundWithRefusedTaxSettingsAsync(
+            new PlatformApiException(500, """{"title":"An error occurred while processing your request.","status":500}"""));
+
+        var state = StateSection(body);
+        Fields(state).Select(field => field.Label).ShouldBe([
+            "Open pricing errors", "Tax settings", "Income through", "Attributed through", "Open fund tax quarters", "Limits checked through",
+            "Open limit breaches", "Limit breaches not assessed", "Latest fund update released"
+        ]);
+        var sentence = state.IndexOf("An error occurred while processing your request.", StringComparison.Ordinal);
+        sentence.ShouldBeGreaterThan(state.IndexOf(">Tax settings<", StringComparison.Ordinal));
+        sentence.ShouldBeLessThan(state.IndexOf(">Income through<", StringComparison.Ordinal));
+        AssertTheRestOfTheFund(body);
+    }
+
+    private async Task<string> GetFundWithRefusedTaxSettingsAsync(PlatformApiException refusal)
+    {
+        _api.FundTaxSettingsRefusal = refusal;
+        try
+        {
+            return await GetLedgerPageAsync($"/tenants/{TaxTenantId}/managed-funds/{GrowthFundId}");
+        }
+        finally
+        {
+            _api.FundTaxSettingsRefusal = null;
+        }
+    }
+
+    /// <summary>What makes a fund usable: the fund, its accounts, and its bank and safekeeping accounts.</summary>
+    private static void AssertTheRestOfTheFund(string body)
+    {
+        Fields(FundPart(body)).ShouldContain(("Name", "North Growth Fund"));
+        FundPart(body).ShouldContain("North Growth Fund NZD");
+        BankSection(body).ShouldContain($"data-fund-bank-account=\"{FundBankNzdId}\"");
+        SafekeepingSection(body).ShouldContain($"data-fund-safekeeping-account=\"{FundCustodyUsdId}\"");
+    }
+
+    /// <summary>The section State of the page of a fund: to the heading of its bank accounts.</summary>
+    private static string StateSection(string body) => ConfigSection(body, "State", "Fund bank accounts");
+
     private static string RunSection(string body) => ConfigSection(body, "Valuation runs", "Advisory fee runs");
 
     private sealed partial class StubApi
@@ -101,16 +249,42 @@ public partial class BackOfficePageTests
                 : null;
         }
 
+        /// <summary>The id of each fund whose tax settings were asked for.</summary>
+        public List<Guid> FundTaxSettingsReads { get; } = [];
+
+        /// <summary>When set, the read of the tax settings of every fund is refused with it.</summary>
+        public PlatformApiException? FundTaxSettingsRefusal { get; set; }
+
+        public Task<FundTaxSettingsItem> GetFundTaxSettingsAsync(Guid fundId, CancellationToken cancellationToken = default)
+        {
+            FundTaxSettingsReads.Add(fundId);
+            return FundTaxSettingsRefusal is not null
+                ? throw FundTaxSettingsRefusal
+                : Task.FromResult(new FundTaxSettingsItem(fundId == PendingFundId ? "Pending" : "InEffect", fundId == EndedFundId, null));
+        }
+
         private static readonly ManagedFundItem GrowthFund = new(
             GrowthFundId, TaxTenantId, "North Growth Fund", "NZD", new DateOnly(2027, 2, 1), "Harbour Supervisors Limited",
             "Harbour Custody Nominees Limited", "Open", new DateOnly(2028, 4, 5),
-            new ManagedFundUnitItem("NGF", new DateOnly(2028, 4, 4), new DateOnly(2028, 4, 5), new DateOnly(2028, 4, 4)),
-            [new ManagedFundAccountItem(Guid.Parse("f1f1f1f1-0000-0000-0000-000000000003"), "NZD", "North Growth Fund NZD", "Open")]);
+            new ManagedFundUnitItem("NGF", new DateOnly(2028, 4, 4), new DateOnly(2028, 4, 5), new DateOnly(2028, 4, 4), 4),
+            [new ManagedFundAccountItem(Guid.Parse("f1f1f1f1-0000-0000-0000-000000000003"), "NZD", "North Growth Fund NZD", "Open")],
+            MultiRatePieFrom: new DateOnly(2027, 4, 1), IncomeThrough: new DateOnly(2028, 3, 31), AttributedThrough: new DateOnly(2028, 3, 30),
+            OpenFundTaxQuarters: 2, LatestFundUpdate: new DateOnly(2027, 12, 31), LimitsCheckedThrough: new DateOnly(2028, 4, 4),
+            OpenLimitBreaches: 3, UnassessedLimitBreaches: 1);
+
+        private static readonly ManagedFundItem PendingFund = new(
+            PendingFundId, TaxTenantId, "North Pending Fund", "NZD", new DateOnly(2028, 4, 1), null, null, "Open", new DateOnly(2028, 4, 5),
+            new ManagedFundUnitItem("NPF", new DateOnly(2028, 4, 5), null, null), [], MultiRatePieFrom: new DateOnly(2028, 7, 1));
+
+        private static readonly ManagedFundItem EndedFund = new(
+            EndedFundId, TaxTenantId, "North Ended Fund", "NZD", new DateOnly(2027, 2, 1), null, null, "Open", new DateOnly(2028, 4, 5),
+            new ManagedFundUnitItem("NEF", new DateOnly(2028, 4, 5), null, new DateOnly(2028, 4, 5)), [],
+            MultiRatePieFrom: new DateOnly(2027, 4, 1), MultiRatePieTo: new DateOnly(2028, 3, 31), IncomeThrough: new DateOnly(2028, 3, 31));
 
         private static readonly ManagedFundItem IncomeFund = new(
             IncomeFundId, CaughtUpTenantId, "North Income Fund", "NZD", new DateOnly(2027, 2, 1), null, null, "Open", new DateOnly(2028, 4, 6),
             new ManagedFundUnitItem("NIF", new DateOnly(2028, 4, 6), null, new DateOnly(2028, 4, 6)), []);
 
-        private static readonly IReadOnlyList<ManagedFundItem> TaxFunds = [GrowthFund, IncomeFund];
+        private static readonly IReadOnlyList<ManagedFundItem> TaxFunds = [GrowthFund, PendingFund, EndedFund, IncomeFund];
     }
 }

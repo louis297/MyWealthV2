@@ -659,12 +659,14 @@ public partial class BackOfficePageTests
         return end < 0 ? body[start..] : body[start..end];
     }
 
-    /// <summary>The part of the page of a fund that is about the fund itself: to the heading of its bank accounts.</summary>
+    /// <summary>The part of the page of a fund that is about the fund itself and its accounts: to the heading of its state
+    /// (back-office-fund-tax BO-T4).</summary>
     private static string FundPart(string body)
     {
         var start = body.IndexOf(">Managed fund</h4>", StringComparison.Ordinal);
         start.ShouldBeGreaterThanOrEqualTo(0, "no heading of the page of a fund");
-        var end = body.IndexOf(">Fund bank accounts<", start, StringComparison.Ordinal);
+        var state = body.IndexOf(">State<", start, StringComparison.Ordinal);
+        var end = state < 0 ? body.IndexOf(">Fund bank accounts<", start, StringComparison.Ordinal) : state;
         return end < 0 ? body[start..] : body[start..end];
     }
 
@@ -886,7 +888,7 @@ public partial class BackOfficePageTests
 
         public Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(
-                new[] { BalancedFund, CashFund, OldFund }.SingleOrDefault(fund => fund.Id == id)
+                new[] { BalancedFund, CashFund, OldFund }.Concat(TaxFunds).SingleOrDefault(fund => fund.Id == id)
                 ?? throw new PlatformApiException(404, """{"title":"The specified resource was not found.","status":404}"""));
 
         private static readonly ManagedFundItem BalancedFund = new(
