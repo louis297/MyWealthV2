@@ -185,3 +185,49 @@ export const quarterSummary = (overrides: Record<string, unknown> = {}) => ({
 
 /** What the list has of a quarter that is not applied. */
 export const notApplied = { taxPayable: null, appliedDay: null, paymentStatus: "None" };
+
+export const quarterCall = `${quartersCall}/${quarterId}`;
+
+/** fund-tax §8.1: that quarter as its page reads it. */
+export const quarter = (overrides: Record<string, unknown> = {}) => ({
+  ...quarterSummary(), managedFundId: "f", incompleteDays: [] as string[], release: null, currency: "NZD",
+  totals: {
+    zeroRated: 1, exited: 1, unitsCancelledLines: 1, unitsIssuedLines: 2, nothingToAdjust: 0, unitsCancelled: 165.4511, unitsIssued: 49.7792,
+    tax: 965.38, foreignTaxCreditsUsed: 357.65, imputationCreditsUsed: 322,
+  },
+  price: 1.042, appliedAt: "2028-01-05T13:01:17Z",
+  payment: {
+    status: "Recorded", amount: 120.53, direction: "ToInlandRevenue", statementLineId: "s-1", transactionId: "t-1",
+    recordedBy: { id: "u-1", name: "Alex Admin" }, recordedAt: "2028-01-21T02:40:00Z",
+  },
+  workedOutAt: "2028-01-02T13:00:53Z", allowed: [] as string[], rowVersion: "AAAQ", ...overrides,
+});
+
+const noPayment = { status: "None", amount: null, direction: null, statementLineId: null, transactionId: null, recordedBy: null, recordedAt: null };
+
+/** The quarter before it is applied, when nothing waits for it. */
+export const readyQuarter = (overrides: Record<string, unknown> = {}) =>
+  quarter({
+    ...notApplied, status: "Ready", price: null, appliedAt: null, payment: noPayment,
+    totals: {
+      zeroRated: null, exited: null, unitsCancelledLines: null, unitsIssuedLines: null, nothingToAdjust: null, unitsCancelled: null, unitsIssued: null,
+      tax: 965.38, foreignTaxCreditsUsed: 357.65, imputationCreditsUsed: 322,
+    },
+    ...overrides,
+  });
+
+/** The quarter while two days of it are not complete. */
+export const heldQuarter = (overrides: Record<string, unknown> = {}) =>
+  readyQuarter({ status: "Held", complete: false, incompleteDays: ["2027-12-29", "2027-12-30"], allowed: ["Release"], ...overrides });
+
+/** fund-tax R18: who had a held quarter applied as it was worked out. */
+export const release = {
+  reason: "The tax adviser has the income of the holding. Released as worked out.", by: { id: "u-2", name: "Robin Admin" }, at: "2028-01-03T01:15:00Z",
+};
+
+/** The quarter applied, with its payment not recorded: to Inland Revenue, or from it. */
+export const dueQuarter = (overrides: Record<string, unknown> = {}) =>
+  quarter({ paymentStatus: "Due", payment: { ...noPayment, status: "Due", amount: 120.53, direction: "ToInlandRevenue" }, allowed: ["RecordPayment"], ...overrides });
+export const refundQuarter = (overrides: Record<string, unknown> = {}) =>
+  dueQuarter({ taxPayable: -42, payment: { ...noPayment, status: "Due", amount: 42, direction: "FromInlandRevenue" }, ...overrides });
+export const nothingToPay = (overrides: Record<string, unknown> = {}) => quarter({ taxPayable: 0, paymentStatus: "None", payment: noPayment, ...overrides });
