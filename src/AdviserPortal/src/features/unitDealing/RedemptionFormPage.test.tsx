@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatInstant } from "@/shared/time/instant";
 import { optionsOf } from "@/test/chooseOption";
 import { json } from "@/test/fees";
+import { pdf, savedFiles } from "@/test/fundUpdates";
 import { fundId, fundName, page, requestsOf, sentTo } from "@/test/managedFunds";
 import { A, accountId, dealingAccount, dealingFund, instructionId, otherFund, renderDealing } from "@/test/unitDealing";
 
@@ -88,5 +89,37 @@ describe("The form of a redemption (adviser-portal-fund-dealing UD9 to UD11)", (
     await title();
     choose("All the units");
     expect(screen.queryByText(/^About/)).not.toBeInTheDocument();
+  });
+});
+
+describe("The latest fund update on the form (adviser-portal-fund-update UP35)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const call = `/dealing-funds/${fundId}/fund-updates/2026-12-31/download`;
+  const released = { "/dealing-funds": page([dealingFund({ latestFundUpdate: "2026-12-31" })]) };
+
+  it("is a download of it, beside the link to all of them", async () => {
+    const saved = savedFiles();
+    renderDealing(path, { ...released, [call]: pdf });
+
+    await title();
+    expect(screen.getByRole("link", { name: "All fund updates" })).toHaveAttribute("href", `/fund-updates/${fundId}`);
+    fireEvent.click(screen.getByRole("button", { name: "Fund update of the quarter to 2026-12-31" }));
+    await waitFor(() => expect(saved).toEqual(["fund-update-EXBF-2026-12-31.pdf"]));
+  });
+
+  it("says when it is not available", async () => {
+    renderDealing(path, { ...released, [call]: () => new Response("", { status: 404 }) });
+
+    await title();
+    fireEvent.click(screen.getByRole("button", { name: "Fund update of the quarter to 2026-12-31" }));
+    expect(await screen.findByText("Download not available.")).toBeInTheDocument();
+  });
+
+  it("is not there while none is released", async () => {
+    renderDealing(path);
+
+    await title();
+    expect(screen.getByText(/^Last published price/)).toBeInTheDocument();
+    expect(screen.queryByText(/fund update/i)).not.toBeInTheDocument();
   });
 });

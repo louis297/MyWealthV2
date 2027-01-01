@@ -31,6 +31,8 @@ const pageCalls = [
   /^\/in-kind-transfers(\/[^/]+)?$/,
   // dealing-instructions.read (adviser-portal-fund-dealing UD19).
   /^\/dealing-instructions(\/[^/]+)?$/,
+  // adviser-portal-fund-update UP36: the fund of a holding of units and its latest fund update, on the tab Holdings.
+  /^\/dealing-funds$/,
   /^\/nominated-bank-accounts$/,
   // adviser-portal-advice-records AR26: the assignments of a Custodial account, on its tab Holdings (advice.read).
   /^\/accounts\/[^/]+\/portfolio\/assignments$/,
