@@ -47,7 +47,7 @@ It adds three tabs to the page of the tax of a fund: **Attribution**, with the a
 
 It needs **no server change**. Its calls are under `/managed-funds`, `/users`, `/accounts` and `/statement-lines`, which the BFF of this portal proxies today.
 
-**Status is `accepted`** (2027-01-01), not landed. It is a build contract. Its fifteen points were confirmed as recommended ("Points confirmed"). It is built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which has landed and opens the nav item Fund tax, the page Fund tax that lists the funds, and the page of the tax of a fund with the tabs Overview and Income. [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) is built after this file and adds to its pages.
+**Status is `accepted`** (2027-01-01), landed 2027-01-01. Its fifteen points were confirmed as recommended ("Points confirmed"). What building it found is in "Found while building". It is built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which has landed and opens the nav item Fund tax, the page Fund tax that lists the funds, and the page of the tax of a fund with the tabs Overview and Income. [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) is built after this file and adds to its pages.
 
 Nothing on a page of this cut says that a fund is a portfolio investment entity, that a rate is the rate the law gives a person, that a figure is the tax the law asks of the fund, or that a payment is due or late (fund-tax §1, R30; roadmap P9). A page says what the platform worked out, from which figures, and what a person recorded.
 
@@ -446,6 +446,16 @@ All fifteen were confirmed as recommended on 2027-01-01, with the acceptance. Ea
 - **No page links to `/dealing-instructions/null` any more.** The cut of the pricing errors landed first ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE29) and made the link "Instruction" and the Unit confirmation depend on `dealingInstructionId`. What FT33 still adds is the section Fund tax and the sentence of the tax in the section Unit dealing.
 - **The Ledger check names a type and not what it is for.** A step of it has a type and no `fundTax`, so it keeps "Units cancelled" and "Units issued". The two words of the tax stand wherever the read has `fundTax`: the list of Transactions, the tab Activity of an account and the page of a Transaction (FT35).
 
+### Found while building
+
+- **The two directions of a payment are in lower case inside a sentence**: "120.53 NZD, from the fund to Inland Revenue." The table of the words has them as they start one.
+- **"Every amount is in NZD."** stands on the tabs Attribution and Quarters, on the page of a day and of a quarter, and on the tax lines of an account, whose cells name no currency.
+- **"Days that are not complete: …"** is listed on a quarter of every status that has such a day, also after a release and once the quarter is applied. A person who reads the quarter later sees what the figures left out.
+- **A filter that is not set reads "All"**, and the filter of the basis is labelled "Basis of the rate". A quarter that is opened for one account which has no line in it says "This account has no line in this quarter."
+- **The Transaction of a matched bank receipt is linked as "Tax payment"**, in the place of "Deposit", and its quarter as "Tax quarter".
+- **A table with many words wraps them.** The lines of a quarter and the list of the unit holders were wider than a page of 1280 px, so that the last columns, with "Working" and "Tax details", began out of view. Found by looking at the pages in a browser.
+- **The working of a tax line stays in the part of its table that is in view.** On a narrow page the button stands at the far end of a table that scrolls, and the block opened to the left of what the person saw.
+
 ### Found while writing
 
 - **The page of a Transaction links to `/dealing-instructions/null` today** for a Transaction of the tax, and for the `UnitIssue` of a compensation. `UnitDealingBlock` draws the link "Instruction" from `dealingInstructionId` without a check, and its type says the field is never `null`; the server sends `null` (fund-tax R42). fund-tax §9 says the page shows such a Transaction "with their unit dealing detail and no instruction". Read from the code. FT33 is the fix; nothing is changed here. PE29 of [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) asks the same of a compensation: the cut that lands first makes the link depend on the field, and the other adds its sentence.
@@ -475,7 +485,7 @@ All fifteen were confirmed as recommended on 2027-01-01, with the acceptance. Ea
 
 ## Changes to other docs
 
-Made when this file was accepted (2027-01-01). The rows of the landing are made with the code.
+Made when this file was accepted (2027-01-01). When it landed, the notes of those docs that said "not landed" were changed.
 
 | Doc | Change |
 | --- | --- |
@@ -505,3 +515,4 @@ Made when this file was accepted (2027-01-01). The rows of the landing are made 
 | --- | --- |
 | 2026-12-29 | Written, for review. Fifteen points wait for confirmation |
 | 2027-01-01 | Accepted. The fifteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the link "Instruction" that an earlier cut corrected, and the types of the Ledger check. Not landed |
+| 2027-01-01 | Landed. "Found while building" added. No row changed |

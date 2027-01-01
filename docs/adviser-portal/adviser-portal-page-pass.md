@@ -113,7 +113,7 @@ Accepted and landed 2026-12-27 ([adviser-portal-managed-funds.md](adviser-portal
 | | `Published`, `NotPriced` | Published; No price for this day | plain text |
 | A dealing settlement, a fund charge payment | `AwaitingCash`, `PaymentFailed` | as their file has them | `attention` |
 | An expense | `Proposed` | Proposed, waits for a second person | `attention` |
-| A fund tax quarter ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md); accepted 2027-01-01, not landed) | `Held`; a payment that is `Due` | Held; as its file has it | the text of `attention` |
+| A fund tax quarter ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md); accepted and landed 2027-01-01) | `Held`; a payment that is `Due` | Held; as its file has it | the text of `attention` |
 | | `Ready`, `Applied` | Ready to apply; Applied | plain text |
 | The IRD number of a unit holder (the same) | not held after six weeks | Not held | the text of `attention` |
 | Every other status of the three files | | | plain text |
