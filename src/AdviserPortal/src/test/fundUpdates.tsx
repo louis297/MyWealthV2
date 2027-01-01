@@ -191,3 +191,17 @@ export const gridOf = (of: HTMLElement) => [...of.querySelectorAll("dt")].map((l
 
 /** The cells of the one table of a section. */
 export const tableIn = (of: HTMLElement) => tableRows(within(of).getByRole("table"));
+
+/** The report Fund Update as a firm that has it reads it. */
+export const fundUpdateReport = {
+  id: "88c655a2-9dd1-4655-9a86-0b0bd8e8470c", code: "fund-update", name: "Fund Update", function: "ManagedFunds", scope: "Tenant", allowedTriggers: ["Manual"],
+};
+
+/** A document of the quarter end: an execution of the report. */
+export const documentOf = (id: string, overrides: Record<string, unknown> = {}) => ({
+  id, reportId: fundUpdateReport.id, reportName: "Fund Update", status: "Succeeded", triggerKind: "Manual", created: "2028-04-03T02:31:00Z",
+  parameters: { managedFundId: fundId, quarterEnd }, asOf: null, ...overrides,
+});
+
+/** The reads of a firm that has the report, with the documents it made. */
+export const withDocuments = (documents: unknown[] = []) => ({ "/reports": [fundUpdateReport], "/reports/executions": page(documents) });
