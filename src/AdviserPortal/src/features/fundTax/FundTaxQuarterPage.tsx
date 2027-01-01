@@ -1,8 +1,236 @@
+import { Fragment, type ReactNode } from "react";
+import { Link, useParams } from "react-router";
+import { DetailItem, Muted, recordLinkClass, Section } from "@/components/portal";
+import { Card, CardContent } from "@/components/ui/card";
+import { isNotFound } from "@/features/dueDiligence/problems";
+import { type FundTaxQuarter, useGetFundTaxQuarterQuery } from "@/features/fundTax/fundTaxApi";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
+import {
+  amountsIn,
+  centsText,
+  daysOf,
+  directionWords,
+  incomeText,
+  outcomeWords,
+  quarterName,
+  quarterStatusWords,
+  twoDaysSentence,
+} from "@/features/fundTax/fundTaxText";
 import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
+import { formatUnitPrice, waitsClass } from "@/features/managedFunds/fundText";
+import { formatUnits } from "@/features/managedFunds/units";
+import { formatMoney } from "@/shared/format/money";
+import { formatInstant } from "@/shared/time/instant";
+import { cn } from "cn";
 
-/** adviser-portal-fund-tax. Its content comes with the behaviour that draws it. */
+/** The days that are not complete, each a link to its attribution. */
+function IncompleteDays({ days }: { days: string[] }) {
+  const { base } = useFundTaxPage();
+  return (
+    <p className="text-sm">
+      {"Days that are not complete: "}
+      {days.map((day, index) => (
+        <Fragment key={day}>
+          {index > 0 ? ", " : null}
+          <Link to={`${base}/attributions/${day}`} className={recordLinkClass}>{day}</Link>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
+/** What the status of a quarter means now. */
+function StatusSentence({ quarter }: { quarter: FundTaxQuarter }) {
+  switch (quarter.status) {
+    case "Held":
+      return (
+        <p className={cn("text-sm", waitsClass)}>
+          {`This quarter is held. ${quarter.incompleteDays.length} day(s) of it are not complete, so its lines are worked out from figures that leave something out. Nothing is applied until a person releases it.`}
+        </p>
+      );
+    case "Ready":
+      return (
+        <p className="text-sm">
+          This quarter is ready. The valuation run applies it when it next deals a pricing day of the fund; it runs every day at 13:00 UTC.
+        </p>
+      );
+    case "Applied":
+      return (
+        <p className="text-sm">
+          {`Applied on the pricing day ${quarter.appliedDay}, at the unit price ${formatUnitPrice(quarter.price ?? 0)}. ${formatInstant(quarter.appliedAt ?? "")}.`}
+        </p>
+      );
+    default:
+      return null;
+  }
+}
+
+/** FT7: the quarter, its days, its status and who released it. */
+function Head({ quarter, actions }: { quarter: FundTaxQuarter; actions?: ReactNode }) {
+  const { base } = useFundTaxPage();
+  const { release } = quarter;
+  return (
+    <Section title={quarterName(quarter)} actions={actions}>
+      <div className="flex flex-col gap-2">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <span>{daysOf(quarter)}</span>
+          <span className={quarter.status === "Held" ? waitsClass : undefined}>{quarterStatusWords[quarter.status] ?? quarter.status}</span>
+          <Link to={`${base}/quarters`} className={recordLinkClass}>All quarters</Link>
+        </p>
+        <StatusSentence quarter={quarter} />
+        {quarter.incompleteDays.length > 0 ? <IncompleteDays days={quarter.incompleteDays} /> : null}
+        {release ? <p className="text-sm">{`Released by ${release.by.name}, ${formatInstant(release.at)}: ${release.reason}`}</p> : null}
+        <Muted>{amountsIn(quarter.currency)}</Muted>
+      </div>
+    </Section>
+  );
+}
+
+function Figures({ children }: { children: ReactNode }) {
+  return (
+    <Card>
+      <CardContent>
+        <dl className="flex flex-wrap gap-x-10 gap-y-4 tabular-nums">{children}</dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** FT8: the sums over the lines as they were worked out. Every figure is a field of the read. */
+function WorkedOut({ quarter }: { quarter: FundTaxQuarter }) {
+  return (
+    <Section title="Worked out">
+      <Figures>
+        <DetailItem label="Lines">{quarter.lineCount}</DetailItem>
+        <DetailItem label="Income attributed">{incomeText(quarter.attributedAmount)}</DetailItem>
+        <DetailItem label="Tax before credits">{centsText(quarter.totals.tax)}</DetailItem>
+        <DetailItem label="Foreign tax credits used">{centsText(quarter.totals.foreignTaxCreditsUsed)}</DetailItem>
+        <DetailItem label="Imputation credits used">{centsText(quarter.totals.imputationCreditsUsed)}</DetailItem>
+        <DetailItem label="Worked out">{formatInstant(quarter.workedOutAt)}</DetailItem>
+      </Figures>
+      <Muted>
+        These three sums are over every line as it was worked out, also a line of a unit holder who then left. What the fund owes is the sum
+        of the amounts of the lines, below.
+      </Muted>
+    </Section>
+  );
+}
+
+/** FT8: what was done with the lines, for a quarter that is applied. */
+function Applied({ quarter }: { quarter: FundTaxQuarter }) {
+  const { totals } = quarter;
+  const counts: [string, number | null][] = [
+    ["UnitsCancelled", totals.unitsCancelledLines],
+    ["UnitsIssued", totals.unitsIssuedLines],
+    ["NothingToAdjust", totals.nothingToAdjust],
+    ["ZeroRated", totals.zeroRated],
+    ["Exited", totals.exited],
+  ];
+  return (
+    <Section title="Applied">
+      <Figures>
+        {counts.map(([outcome, count]) => <DetailItem key={outcome} label={outcomeWords[outcome]}>{count}</DetailItem>)}
+        <DetailItem label="Units cancelled">{formatUnits(totals.unitsCancelled ?? 0)}</DetailItem>
+        <DetailItem label="Units issued">{formatUnits(totals.unitsIssued ?? 0)}</DetailItem>
+        <DetailItem label="For Inland Revenue">{centsText(quarter.taxPayable ?? 0)}</DetailItem>
+      </Figures>
+    </Section>
+  );
+}
+
+/** FT9: what the fund owes Inland Revenue for the quarter, or is owed, and what a person recorded of it. */
+function PaymentState({ quarter }: { quarter: FundTaxQuarter }) {
+  const { mayWrite } = useFundTaxPage();
+  const { payment } = quarter;
+  if (quarter.status !== "Applied") {
+    return <Muted>What the fund owes is known when the quarter is applied.</Muted>;
+  }
+  const amount = formatMoney(payment.amount ?? 0, quarter.currency, 2);
+  switch (payment.status) {
+    case "None":
+      return <p className="text-sm">Nothing to pay: the amounts of the lines add up to 0.</p>;
+    case "Due":
+      return payment.direction === "FromInlandRevenue" ? (
+        <>
+          <p className={cn("text-sm", waitsClass)}>
+            {`Inland Revenue owes the fund ${amount}. When the refund has arrived on the fund's bank account, record the bank's line here.`}
+          </p>
+          <Muted>Until then the amount is an asset in the fund&apos;s net asset value.</Muted>
+        </>
+      ) : (
+        <>
+          <p className={cn("text-sm", waitsClass)}>
+            {`The fund owes Inland Revenue ${amount}. Your firm pays it from the fund's bank account, outside the platform. When the bank's line has arrived, record it here.`}
+          </p>
+          <Muted>Until then the amount is a liability in the fund&apos;s net asset value, and that much of the fund&apos;s cash is reserved.</Muted>
+        </>
+      );
+    case "Recorded":
+      return (
+        <>
+          <p className="text-sm">
+            {`${amount}, ${directionWords[payment.direction ?? ""] ?? payment.direction}. Recorded by ${payment.recordedBy?.name}, ${formatInstant(payment.recordedAt ?? "")}.`}
+          </p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {mayWrite ? <Link to={`/statement-lines/${payment.statementLineId}`} className={recordLinkClass}>Bank receipt</Link> : null}
+            <Link to={`/transactions/${payment.transactionId}`} className={recordLinkClass}>Transaction</Link>
+          </p>
+        </>
+      );
+    default:
+      return <p className="text-sm">{payment.status}</p>;
+  }
+}
+
+function Payment({ quarter, actions }: { quarter: FundTaxQuarter; actions?: ReactNode }) {
+  return (
+    <Section title="Payment" actions={actions}>
+      <div className="flex flex-col gap-2">
+        <PaymentState quarter={quarter} />
+        {quarter.status === "Applied" && quarter.payment.status !== "None" ? (
+          // FT10: no tone and no mark on a day that has passed.
+          <>
+            <p className="text-sm">
+              {`One month after the quarter: ${quarter.paymentDueOn}. Two months after the quarter: ${quarter.adjustmentDueOn}.`}
+            </p>
+            <Muted>{twoDaysSentence}</Muted>
+          </>
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
+function QuarterOfFund({ quarterId }: { quarterId: string }) {
+  const { fund, base } = useFundTaxPage();
+  const { data, error } = useGetFundTaxQuarterQuery({ fundId: fund.id, quarterId });
+
+  if (isNotFound(error)) {
+    return (
+      <div className="flex flex-col gap-1 text-sm">
+        <Muted>This quarter was not found.</Muted>
+        <p>
+          <Link to={`${base}/quarters`} className={recordLinkClass}>All quarters</Link>
+        </p>
+      </div>
+    );
+  }
+  if (!data) {
+    return <Muted>{error ? "The quarter could not be read." : "Loading…"}</Muted>;
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      <Head quarter={data} />
+      <WorkedOut quarter={data} />
+      {data.status === "Applied" ? <Applied quarter={data} /> : null}
+      <Payment quarter={data} />
+    </div>
+  );
+}
+
+/** adviser-portal-fund-tax "The page of a quarter" (FT7 to FT15). */
 export function FundTaxQuarterPage() {
+  const { quarterId = "" } = useParams();
   const { settings } = useFundTaxPage();
-  return settings ? null : <NoTaxSettings />;
+  return settings ? <QuarterOfFund quarterId={quarterId} /> : <NoTaxSettings />;
 }

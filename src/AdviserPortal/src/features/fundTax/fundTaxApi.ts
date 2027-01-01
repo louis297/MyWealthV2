@@ -122,6 +122,42 @@ export type FundTaxQuarterSummary = {
   adjustmentDueOn: string;
 };
 
+/** fund-tax R40, §8.1: a fund tax quarter as its page reads it. The counts and the units are null until it is applied. */
+export type FundTaxQuarter = FundTaxQuarterSummary & {
+  managedFundId: string;
+  incompleteDays: string[];
+  release: { reason: string; by: { id: string; name: string }; at: string } | null;
+  currency: string;
+  totals: {
+    zeroRated: number | null;
+    exited: number | null;
+    unitsCancelledLines: number | null;
+    unitsIssuedLines: number | null;
+    nothingToAdjust: number | null;
+    unitsCancelled: number | null;
+    unitsIssued: number | null;
+    tax: number;
+    foreignTaxCreditsUsed: number;
+    imputationCreditsUsed: number;
+  };
+  price: number | null;
+  appliedAt: string | null;
+  /** Everything but `status` is null when there is nothing to pay. `amount` has no sign: `direction` says which way it goes. */
+  payment: {
+    status: string;
+    amount: number | null;
+    direction: string | null;
+    statementLineId: string | null;
+    transactionId: string | null;
+    recordedBy: { id: string; name: string } | null;
+    recordedAt: string | null;
+  };
+  workedOutAt: string;
+  /** The steps it takes now, the same for every role. */
+  allowed: string[];
+  rowVersion: string;
+};
+
 /** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
 type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
@@ -168,6 +204,10 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${base(fundId)}/tax-quarters${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundTaxQuarter: builder.query<FundTaxQuarter, { fundId: string; quarterId: string }>({
+      query: ({ fundId, quarterId }) => `${base(fundId)}/tax-quarters/${quarterId}`,
+      providesTags: ["ManagedFund"],
+    }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -191,6 +231,7 @@ export const {
   useGetFundAttributionQuery,
   useGetFundAttributionLinesQuery,
   useGetFundTaxQuartersQuery,
+  useGetFundTaxQuarterQuery,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,

@@ -86,3 +86,18 @@ export function paymentOf(quarter: { status: string; paymentStatus: string; taxP
 /** Point 5: what the two days of a quarter are. The platform claims nothing about them. */
 export const twoDaysSentence =
   "The platform works out the two days from the last day of the quarter: the last day of the month after it, and of the second month after it. It sends no reminder and stops nothing on either day.";
+
+/** What was done with a line when its quarter was applied. */
+export const outcomeWords: Record<string, string> = {
+  UnitsCancelled: "Units cancelled for the tax",
+  UnitsIssued: "Units issued for a tax credit",
+  NothingToAdjust: "Nothing to cancel or to issue",
+  ZeroRated: "Rate of 0 %: no tax worked out",
+  Exited: "Left the fund: no tax for the quarter",
+};
+
+/** Which way the payment of a quarter goes, in a sentence. */
+export const directionWords: Record<string, string> = {
+  ToInlandRevenue: "from the fund to Inland Revenue",
+  FromInlandRevenue: "from Inland Revenue to the fund",
+};
