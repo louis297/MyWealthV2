@@ -161,6 +161,27 @@ describe("The tax of a fund on Overview (adviser-portal-fund-income FI30)", () =
   });
 });
 
+describe("The fund updates of a fund on Overview (adviser-portal-fund-update UP33)", () => {
+  const noMix = "No target investment mix is stated.";
+
+  it.each([
+    ["a TenantAdmin, with a released one and a target mix", feeUser(),
+      { latestFundUpdate: "2026-12-31", targetInvestmentMix: [{ category: "Other", percent: 100, min: null, max: null }] }, "Latest released fund update: 2026-12-31.", false],
+    ["a ComplianceOfficer, with none of them", officer(), {}, "No fund update is released.", true],
+  ])("is a row after Tax for %s, with the link to their page", async (_who, me, overrides, line, lacksMix) => {
+    const { requests } = renderFund(F, { [F]: fund(overrides) }, me);
+
+    const root = await section("Tax, fund update and limits");
+    expect([...root.querySelectorAll("dt")].slice(0, 2).map((label) => label.textContent)).toEqual(["Tax", "Fund updates"]);
+    const row = within(root).getByText("Fund updates").parentElement as HTMLElement;
+    expect(within(row).getByText(line)).toBeInTheDocument();
+    expect(within(row).queryAllByText(noMix)).toHaveLength(lacksMix ? 1 : 0);
+    expect(row.querySelector(".text-status-attention-foreground")).toBeNull();
+    expect(within(row).getByRole("link", { name: "Fund updates of the fund" })).toHaveAttribute("href", `${F}/fund-updates`);
+    expect(requests.filter((request) => /fund-updates|target-investment-mixes/.test(request.url))).toEqual([]);
+  });
+});
+
 describe("The accounts of a fund (adviser-portal-managed-funds FU9)", () => {
   it("lists them, each as a link", async () => {
     renderFund(F);

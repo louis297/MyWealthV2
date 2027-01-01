@@ -52,6 +52,19 @@ describe("The chart of the unit price (adviser-portal-managed-funds FU17)", () =
   });
 });
 
+describe("The returns from the tab Unit prices (adviser-portal-fund-update UP33)", () => {
+  it.each([["with a chart", [published("2026-12-24", 1.0432), published("2026-12-23", 1.04)]], ["with no chart", []]])("are a link over the table, %s", async (_case, chart) => {
+    renderFund(path, { [path]: prices([published("2026-12-24", 1.0432)], chart) });
+
+    const link = await screen.findByRole("link", { name: "Returns of the fund" });
+    expect(link).toHaveAttribute("href", `${F}/fund-updates/returns`);
+    expect(link.compareDocumentPosition(await screen.findByRole("table", { name: "Unit prices" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    if (chart.length > 0) {
+      expect((await screen.findByRole("slider", { name: /Unit price/ })).compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+});
+
 describe("The table of the unit prices (adviser-portal-managed-funds FU18)", () => {
   it("shows a price only on a Published row, and the words of every hold reason", async () => {
     renderFund(path, {
