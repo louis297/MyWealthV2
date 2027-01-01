@@ -116,6 +116,8 @@ Accepted and landed 2026-12-27 ([adviser-portal-managed-funds.md](adviser-portal
 | A fund tax quarter ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md); accepted and landed 2027-01-01) | `Held`; a payment that is `Due` | Held; as its file has it | the text of `attention` |
 | | `Ready`, `Applied` | Ready to apply; Applied | plain text |
 | The IRD number of a unit holder (the same) | not held after six weeks | Not held | the text of `attention` |
+| A limit breach, a line of a fund limit check, a quarter end of a PIE ([adviser-portal-fund-limits.md](adviser-portal-fund-limits.md); accepted 2027-01-01, not landed) | `Open`; `Outside`; not assessed; `FirstQuarter`, `NotRemedied` | as its file has them | `attention` |
+| | `Ended`, `Withdrawn`; `Inside`, `NotChecked`; every outcome; `Met`, `NotChecked`, `Excepted`, `Disregarded` | as its file has them. None has the tone `done`: "Inside" is what a check measured and no good state of the fund | `neutral` |
 | Every other status of the three files | | | plain text |
 
 ### People and accounts

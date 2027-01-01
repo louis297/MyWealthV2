@@ -324,6 +324,7 @@ For a fund with a unit, a table from `GET F/fund-updates`, the latest first: Qua
 
 - Over them: "The target investment mix is what your firm states that the fund aims at, by asset category. A range beside a target is a limit: the platform checks each day what the fund holds against each range, and against nothing else of a mix. A mix with no range is checked against nothing."
 - Each mix is one block: its heading "From <effectiveFrom>", or "From the fund's first day" for the one with `effectiveFrom` `null`; its state; and a table of its rows in the order of the read: Asset category, Target ("<percent>%"), Range ("<min>% to <max>%", or "No range" when both are `null`). The mix in effect with the latest day is marked "The mix of today".
+- The ranges of today, and what the check of each day read against them, are shown on the pages of [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) (FL17 to FL20; accepted 2027-01-01, not landed), which link to this tab.
 - With none: "No target investment mix is stated. A document prints \"Not stated\", and no range is checked."
 - For a TenantAdmin of an Open fund: "New target mix from a day", or "State the target mix" for a fund with none; and on a `Pending` mix "Edit" and "Remove", which asks once and sends `DELETE`. A mix in effect has no action. Under the blocks: "A mix in effect is never changed. A change is made by a new mix from a day to come."
 - A 409 `target_investment_mix_in_effect` on "Remove" shows its `detail`, and the mixes are read again.
@@ -578,3 +579,4 @@ Made when this file was accepted (2027-01-01). When it landed, the notes of thos
 | 2026-12-29 | Written, for review. Twelve points wait for confirmation |
 | 2027-01-01 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the file name of a Closed fund, the words of a run in History, the fields of a person. Not landed |
 | 2027-01-01 | Landed. "Found while building" added, and "Tests" names the files as they are. No row changed |
+| 2027-01-01 | [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) accepted: a pointer at "Target mix" to the pages that show the checks of the ranges. No row changed. Not landed |
