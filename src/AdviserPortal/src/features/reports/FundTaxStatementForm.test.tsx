@@ -67,6 +67,20 @@ describe("The Fund Tax Statement on the customer page (adviser-portal-fund-tax-s
   });
 });
 
+describe("The lists of the customer page (adviser-portal-page-structure PS20, PS25)", () => {
+  it("do not say whom a report is for, which is this customer", async () => {
+    const schedule = {
+      id: "s-1", reportId: transactionsReport.id, reportName: transactionsReport.name, scope: "Customer", cron: "0 6 1 * *", timezone: "Pacific/Auckland", parameters: { period: "LastMonth" },
+      isActive: true, everyCustomer: false, nextFireAt: null, rowVersion: "AAAS",
+    };
+    renderFundTaxReports(path, { "/reports/schedules": [schedule] });
+
+    const headers = (table: HTMLElement) => within(table).getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers(await screen.findByRole("table", { name: "Reports" }))).toEqual(["Report", "What it shows", ""]);
+    expect(headers(await screen.findByRole("table", { name: "Schedules" }))).not.toContain("For");
+  });
+});
+
 describe("The Fund Exit Notice, which an event makes (adviser-portal-fund-tax-statements TS34)", () => {
   it("is in no list of the customer page", async () => {
     const { requests } = renderFundTaxReports(path);
