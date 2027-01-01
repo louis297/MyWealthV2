@@ -26,7 +26,7 @@ export async function openSelect(label: string, scope: LabelScope = screen) {
 }
 
 /** The names of the options of a select, which stays open. */
-export async function optionsOf(label: string) {
-  await openSelect(label);
+export async function optionsOf(label: string, scope: LabelScope = screen) {
+  await openSelect(label, scope);
   return screen.getAllByRole("option").map((option) => option.textContent);
 }
