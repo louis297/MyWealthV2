@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { accountId } from "@/test/advice";
 import { openSelect, pickOption } from "@/test/chooseOption";
-import { renderUnits, southFundId, taxSummary, type UnitWorld } from "@/test/units";
+import { renderUnits, southFundId, taxLine, taxSummary, type UnitWorld } from "@/test/units";
 
 // customer-portal-fund-tax "Fund tax" (C164 to C170), with the unit holder B of fund-tax-statements §1.1.
 
@@ -159,5 +159,96 @@ describe("the totals of a tax year that is not final (C166)", () => {
     expect(headings(4, block())[0]).toBe("Total so far");
     expect(figures("Total so far")[6]).toEqual(["Rate of the latest quarter", "28 %"]);
     expect(block()).not.toHaveTextContent(/Reports page|did not use|Total for the year|Rate at the end/);
+  });
+});
+
+/** A table of a block: its rows, the heads first, and which of its columns are figures. */
+function tableOf(name: string) {
+  const table = within(block()).getByRole("table", { name });
+  const cells = within(table).getAllByRole("row").map((row) => [...row.children] as HTMLElement[]);
+  const numeric = cells.map((row) => row.map((cell) => cell.classList.contains("text-right")));
+  expect(numeric.every((row) => row.join() === numeric[0].join())).toBe(true);
+  return {
+    rows: cells.map((row) => row.map((cell) => cell.textContent)),
+    numeric: cells[0].filter((_, index) => numeric[0][index]).map((cell) => cell.textContent),
+  };
+}
+
+describe("a tax year with more than one rate (C167)", () => {
+  it("lists what was taxed at each rate, the lowest first", async () => {
+    await open([taxSummary()]);
+
+    expect(tableOf("At each rate")).toEqual({
+      rows: [
+        ["Rate", "Taxable income", "Tax before credits", "Credits used", "Net tax"],
+        ["17.5 %", "915.00 NZD", "160.13 NZD", "170.00 NZD", "-9.87 NZD"],
+        ["28 %", "2,000.38 NZD", "560.11 NZD", "400.08 NZD", "160.03 NZD"],
+      ],
+      numeric: ["Taxable income", "Tax before credits", "Credits used", "Net tax"],
+    });
+  });
+
+  it("has no table with one rate", async () => {
+    await open([taxSummary({ byRate: [taxSummary().byRate[1]], rateChanged: false })]);
+    expect(headings(4, block())).not.toContain("At each rate");
+    expect(screen.queryByRole("table", { name: "At each rate" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the foreign tax credits that a fund did not use (C165, C166)", () => {
+  const sentence =
+    "Foreign tax credits the fund did not use: 26.36 NZD. The fund pays none of them out and carries none past the end of the tax year.";
+
+  it("are named in a final tax year", async () => {
+    await open([taxSummary({ foreignTaxCreditsNotUsed: 26.36 })]);
+    expect(within(block()).getByText(sentence)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a final tax year that used them all", taxSummary()],
+    ["a tax year that is not final, which can still use them", soFar],
+  ])("are not named in %s", async (_case, summary) => {
+    await open([summary]);
+    expect(block()).not.toHaveTextContent("the fund did not use");
+  });
+});
+
+describe("what a fund did not tax (C168)", () => {
+  const name = "Not taxed by the fund";
+  const explanation =
+    "The fund paid no tax on this income and used none of these credits. The Fund Tax Statement of the tax year shows them for your own tax return.";
+  const zeroRated = taxLine({ outcome: "ZeroRated", ratePercent: 0, units: null, price: null, amount: 0 });
+  const exited = taxLine({ outcome: "Exited", units: 0, amount: 0 });
+
+  it("shows the income and the two credits of a line that was not taxed", async () => {
+    await open([
+      taxSummary({ zeroRatedIncome: 1166.12, zeroRatedForeignTaxCredits: 140.01, zeroRatedImputationCredits: 88.01, lines: [zeroRated] }),
+    ]);
+
+    expect(figures(name)).toEqual([
+      ["Taxable income", "1,166.12 NZD"],
+      ["Foreign tax credits", "140.01 NZD"],
+      ["Imputation credits", "88.01 NZD"],
+    ]);
+    expect(within(block()).getByText(explanation)).toBeInTheDocument();
+  });
+
+  it("also shows what was paid to Inland Revenue for a Customer who left, and names a loss without its sign", async () => {
+    await open([
+      taxSummary({ zeroRatedIncome: -840, zeroRatedImputationCredits: 70, exitPayment: 12.34, lines: [taxLine(), exited] }),
+    ]);
+
+    expect(figures(name)).toEqual([
+      ["Tax loss", "840.00 NZD"],
+      ["Foreign tax credits", "0.00 NZD"],
+      ["Imputation credits", "70.00 NZD"],
+      ["Paid to Inland Revenue as tax when you left", "12.34 NZD"],
+    ]);
+  });
+
+  it("has no such part when every line was taxed", async () => {
+    await open([taxSummary({ lines: [taxLine(), taxLine({ id: "x-2", outcome: "NothingToAdjust" })] })]);
+    expect(headings(4, block())).not.toContain(name);
+    expect(block()).not.toHaveTextContent(explanation);
   });
 });
