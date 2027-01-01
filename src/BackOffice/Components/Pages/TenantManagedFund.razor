@@ -94,6 +94,27 @@
         </tbody>
     </MudSimpleTable>
 
+    @* back-office-fund-tax BO-T6. *@
+    @if (taxSettings?.WaitingFor is { } waiting)
+    {
+        <MudText Color="Color.Warning" Class="mt-4">@FundTaxText.IncomeWaits(waiting)</MudText>
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2" Style="max-width: 48rem;">
+            <thead>
+                <tr><th>Symbol</th><th>Name</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var instrument in waiting.Instruments)
+            {
+                <tr data-waiting-instrument="@instrument.InstrumentId">
+                    <td><MudLink Href="@($"/instruments/{instrument.InstrumentId}")">@instrument.Symbol</MudLink></td>
+                    <td>@instrument.Name</td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+        <MudText Typo="Typo.body2" Class="mt-2">@FundTaxText.IncomeWaitsForATreatment</MudText>
+    }
+
     @* BO-F3. *@
     <MudText Typo="Typo.h5" Class="mt-8 mb-2">Fund bank accounts</MudText>
     <MudText Typo="Typo.body2" Class="mb-2">@ManagedFundText.FundBankAccounts</MudText>

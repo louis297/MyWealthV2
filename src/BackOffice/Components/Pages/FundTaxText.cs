@@ -45,7 +45,9 @@ public static class FundTaxText
     };
 
     /// <summary>BO-T6: over the Instruments that the income of a fund waits for.</summary>
-    public static string IncomeWaits(FundIncomeWaitItem waiting) => "";
+    public static string IncomeWaits(FundIncomeWaitItem waiting) =>
+        $"The income of this fund waits at {LedgerText.Date(waiting.Date)}. These Instruments have no FIF treatment for the tax year of that day. "
+        + "The platform works out no income of that day or of a later day until each has one. The fund is valued, priced and dealt in as before.";
 
     /// <summary>BO-T6: under them. The firm says which treatment applies (BO-I10).</summary>
     public const string IncomeWaitsForATreatment =
