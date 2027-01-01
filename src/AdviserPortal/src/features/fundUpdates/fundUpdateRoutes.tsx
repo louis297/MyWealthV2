@@ -6,6 +6,7 @@ import { FundUpdateTextsFormPage } from "@/features/fundUpdates/FundUpdateTextsF
 import { FundUpdateTextsTab } from "@/features/fundUpdates/FundUpdateTextsTab";
 import { QuarterEndsTab } from "@/features/fundUpdates/QuarterEndsTab";
 import { ReleasedFundUpdatesPage } from "@/features/fundUpdates/ReleasedFundUpdatesPage";
+import { TargetMixFormPage } from "@/features/fundUpdates/TargetMixFormPage";
 import { TargetMixTab } from "@/features/fundUpdates/TargetMixTab";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
@@ -37,8 +38,8 @@ export const updatesOfFundRoute: RouteObject = {
       element: <RoleGate allow={[roles.tenantAdmin]} />,
       children: [
         { path: "texts/edit", element: <FundUpdateTextsFormPage /> },
-        { path: "target-mix/new" },
-        { path: "target-mix/:mixId/edit" },
+        { path: "target-mix/new", element: <TargetMixFormPage /> },
+        { path: "target-mix/:mixId/edit", element: <TargetMixFormPage /> },
       ],
     },
   ],

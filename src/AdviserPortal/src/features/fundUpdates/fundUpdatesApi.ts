@@ -95,6 +95,9 @@ export type FundUpdateTextsBody = Pick<
 /** fund-update R7, R8, R46: a target investment mix. `effectiveFrom` is null on the first one of a fund. */
 export type TargetMix = { id: string; effectiveFrom: string | null; rows: TargetMixRow[]; state: string; rowVersion: string };
 
+/** fund-update R7: a mix as it is sent. The first one of a fund has no `effectiveFrom`; a later one with none is refused at that field. */
+export type TargetMixBody = { effectiveFrom?: string | null; rows: TargetMixRow[] };
+
 type OfFund<T = object> = { fundId: string } & T;
 
 const base = (fundId: string) => `/managed-funds/${fundId}`;
@@ -127,6 +130,18 @@ export const fundUpdatesApi = api.injectEndpoints({
       query: (fundId) => `${base(fundId)}/target-investment-mixes?pageSize=100`,
       providesTags: ["ManagedFund"],
     }),
+    getTargetMix: builder.query<TargetMix, OfFund<{ mixId: string }>>({
+      query: ({ fundId, mixId }) => `${base(fundId)}/target-investment-mixes/${mixId}`,
+      providesTags: ["ManagedFund"],
+    }),
+    addTargetMix: builder.mutation<{ id: string }, OfFund<{ body: TargetMixBody }>>({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/target-investment-mixes`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
+    changeTargetMix: builder.mutation<void, OfFund<{ mixId: string; body: TargetMixBody & { rowVersion: string } }>>({
+      query: ({ fundId, mixId, body }) => ({ url: `${base(fundId)}/target-investment-mixes/${mixId}`, method: "PUT", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     removeTargetMix: builder.mutation<void, OfFund<{ mixId: string }>>({
       query: ({ fundId, mixId }) => ({ url: `${base(fundId)}/target-investment-mixes/${mixId}`, method: "DELETE" }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -141,5 +156,8 @@ export const {
   useGetFundUpdateTextsQuery,
   useWriteFundUpdateTextsMutation,
   useGetTargetMixesQuery,
+  useGetTargetMixQuery,
+  useAddTargetMixMutation,
+  useChangeTargetMixMutation,
   useRemoveTargetMixMutation,
 } = fundUpdatesApi;
