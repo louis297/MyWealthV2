@@ -81,6 +81,17 @@ export const toAssess = (count: number) => `${count} not assessed.`;
 /** Point 10: no status of these pages has the tone of a good state. */
 export const breachStatusTone = (status: string): StatusTone => (status === "Open" ? "attention" : "neutral");
 
+/** What the check of a day read for a limit. "Inside" is a measure, and no good state of the fund. */
+export const lineStatusWords: Record<string, string> = { Inside: "Inside", Outside: "Outside", NotChecked: "Not checked" };
+export const lineStatusTone = (status: string): StatusTone => (status === "Outside" ? "attention" : "neutral");
+
+/** Why a line is not checked. */
+export const lineReasonWords: Record<string, string> = {
+  ValuationIncomplete: "The fund valuation of this day leaves something out, so a share would be of the wrong whole.",
+  NoAssets: "The assets of the fund came to 0 or less on this day.",
+  NoUnits: "No unit was on issue at the end of this day.",
+};
+
 /** Whether a breach still waits for a person to assess it. A withdrawn one counts nowhere. */
 export const waitsForAssessment = ({ status, assessed }: Pick<LimitBreachSummary, "status" | "assessed">) => status !== "Withdrawn" && !assessed;
 
