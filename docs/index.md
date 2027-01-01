@@ -23,6 +23,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
@@ -31,9 +32,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2027-01-01 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2027-01-01 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2027-01-01 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
+| 2027-01-01 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
 | 2027-01-01 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2027-01-01 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
+| 2027-01-01 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
 | 2027-01-01 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2027-01-01 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2027-01-01 | [Interest run](features/interest-run.md) | accepted | features |
@@ -47,7 +51,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | review | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | review | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
 | 2026-12-29 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | review | backoffice |
 | 2026-12-29 | [Back Office](backoffice/README.md) | accepted | backoffice |
@@ -60,11 +63,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-29 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
-| 2026-12-29 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
-| 2026-12-29 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
 | 2026-12-29 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
 | 2026-12-29 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
-| 2026-12-29 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
 | 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-29 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2026-12-29 | [Orders and settlement](features/orders.md) | accepted | features |

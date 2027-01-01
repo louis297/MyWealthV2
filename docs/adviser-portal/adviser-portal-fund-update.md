@@ -1,9 +1,9 @@
 ---
 title: "Adviser Portal — Managed funds: the returns of a fund and the fund update"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -42,7 +42,7 @@ It adds the nav item **Fund updates** with its page; the page **the fund updates
 
 It needs **no server change**. Its routes are under `/managed-funds`, `/reports` and `/dealing-funds`, which the allow-list of this portal's BFF has today (`src/BffAdviserPortal/ApiProxy.cs`; fund-update §8).
 
-**Status is `review`** (2026-12-29). It is not a build contract. The twelve points of "Points to confirm" wait for confirmation. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) and [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md), which have landed. It may be built before or after [adviser-portal-fund-income.md](adviser-portal-fund-income.md): the cut that lands first adds the section "Tax, fund update and limits" to the tab Overview of a fund and the rule of the current nav item, and the other adds its row. The numbers of nav items in this file take that file as landed. [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) is built after this file.
+**Status is `accepted`** (2027-01-01), not landed. It is a build contract. Its twelve points were confirmed as recommended ("Points confirmed"). It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) and [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which have landed: the last added the section "Tax, fund update and limits" to the tab Overview of a fund and the rule of the current nav item, and this file adds its row to each. [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) is built after this file.
 
 Nothing on a page of this cut says that a fund is a registered scheme, that a document the platform makes is the fund update that the Financial Markets Conduct Regulations 2014 ask of a manager, that a figure is worked out as an applicable framework asks, that a risk category is right, or that the firm made anything publicly available (fund-update, intro; roadmap P9). A page says what the platform worked out, what a person wrote or stated, and what a person released. A page works out no figure: every figure shown is a field of a read.
 
@@ -485,9 +485,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+All twelve were confirmed as recommended on 2027-01-01, with the acceptance. Each point states the recommendation, which the sections above are written by, and the alternative.
 
 1. **An Adviser sees the nav item Fund updates, with the released documents only.** Recommended: an Adviser reads the fund update of a fund before a Customer holds it, and the server gives the role the released documents of every fund of the firm (fund-update R2, R42). The page of an Adviser reads `GET /dealing-funds`; that of a TenantAdmin and a ComplianceOfficer reads `GET /managed-funds`. This goes beyond the shared rule that the new items are for those two roles. Alternative: no item for an Adviser, who then meets a fund update only through an account (point 2).
 2. **The latest fund update is also in the forms of an application and a redemption, and beside a holding of units.** Recommended: these are the two moments at which a person asks what the fund is; fund-update §9 names "beside a holding of units". The tab Holdings then reads `GET /dealing-funds` for a ComplianceOfficer too. Alternative: under the nav item only.
@@ -515,6 +515,13 @@ Each point states the recommendation, which the sections above are written by, a
 - **fund-update R8 names `rowVersion` for a change of a pending mix; the delete takes none** (read from `src/Web/Endpoints/ManagedFunds.cs`). The page sends none.
 - **A pricing error beside a return has no id**, only its day. The page links the day to its unit price, where [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) shows an error that is approved or applied. An error that is not material is not on that page (`pricingError` of a unit price is of an error that is not `NotMaterial`), so the sentence also links to the list of the fund's pricing errors once that file has landed. The words of its status are that file's.
 
+### Found at acceptance
+
+- **A Closed fund has no symbol on `/fund-updates/:managedFundId`.** The page reads the symbol from `GET /dealing-funds`, which leaves a Closed fund out. Its files are then named `fund-update-<quarterEnd>.pdf`.
+- **History knows a run of the Fund Update by the code of its report, not by its parameters.** The Limit Breach Report has the same two parameters (fund-limits R27), and [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) gives it other words.
+- **The server names the field of a person, not only the list.** A 400 of the settings has the keys `KeyPersonnel[0].Name`, `KeyPersonnel[0].OtherPosition.Months` and so on, and `StatedRiskCategory.Category` and `StatedRiskCategory.Basis`. Each is shown at its own field; `KeyPersonnel` alone, more than five people, over the people.
+- **The sentence under the table of holdings does not change.** "Units of a managed fund are issued and cancelled by the fund." stands for who may deal, as today (UD3), also now that the tab reads the funds for more readers.
+
 ---
 
 ## Still open
@@ -530,7 +537,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made when this file is accepted. The rows of the landing are made with the code.
+Made when this file was accepted (2027-01-01). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -557,3 +564,4 @@ Made when this file is accepted. The rows of the landing are made with the code.
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Twelve points wait for confirmation |
+| 2027-01-01 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the file name of a Closed fund, the words of a run in History, the fields of a person. Not landed |

@@ -109,7 +109,7 @@ Routes in **bold** are new.
 | `/dashboard` | as today | The line "Unit prices held" |
 
 - The page of a fund follows page structure PS1 to PS8: one header, page tabs, each tab a route, the first tab at the address of the fund. With the two tabs of the other cuts it has seven, in this order: Overview, Valuation, Unit prices, Register, Dealing, Charges, Settings. That is the most a page may have (PS7).
-- On every route under `/managed-funds` the nav item Funds is current, but for the tax of a fund, `/managed-funds/:id/tax` and the paths under it, which mark Fund tax ([adviser-portal-fund-income.md](adviser-portal-fund-income.md) FI2; accepted and landed 2027-01-01).
+- On every route under `/managed-funds` the nav item Funds is current, but for the tax of a fund, `/managed-funds/:id/tax` and the paths under it, which mark Fund tax ([adviser-portal-fund-income.md](adviser-portal-fund-income.md) FI2; accepted and landed 2027-01-01), and for its fund updates, `/managed-funds/:id/fund-updates` and the paths under it, which mark Fund updates ([adviser-portal-fund-update.md](adviser-portal-fund-update.md) UP2; accepted 2027-01-01, not landed).
 - An Adviser who opens a route of this cut sees `/forbidden`, as for any route the role is not named for. Every new path is added to the paths a sign-in may return to.
 - "May write" in this file means a TenantAdmin. A ComplianceOfficer reads.
 
@@ -206,7 +206,7 @@ Four sections.
 - A bank account and no account: "Open an account of the fund in each currency it holds."
 - No unit: "Set up the units of the fund, so that it has a price." with the link to the form.
 
-**Tax, fund update and limits.** For both roles, a row for each subject of the fund that has a page of its own: its state in one line and the link to that page. The row Tax has the day of the tax settings and the day the income is worked out through ([adviser-portal-fund-income.md](adviser-portal-fund-income.md) FI30; accepted and landed 2027-01-01). The cuts of the fund update and of the limits add their rows.
+**Tax, fund update and limits.** For both roles, a row for each subject of the fund that has a page of its own: its state in one line and the link to that page. The row Tax has the day of the tax settings and the day the income is worked out through ([adviser-portal-fund-income.md](adviser-portal-fund-income.md) FI30; accepted and landed 2027-01-01). The row Fund updates has the latest released quarter end, and says when no target investment mix is stated ([adviser-portal-fund-update.md](adviser-portal-fund-update.md) UP33; accepted 2027-01-01, not landed). The cut of the limits adds its row.
 
 **Accounts.** A table from `accounts`: Currency, Name (a link to `/accounts/:id`), Status. For a TenantAdmin of an Open fund: "Open an account", a small form in the section with a select of the currencies that have an active bank account of the fund (`bankAccounts`, `isActive`) and no account yet, and an optional name. With no such currency the form is not shown. A 400 is shown in the form.
 
@@ -239,6 +239,7 @@ For a fund with a unit:
 - **The chart** "Unit price": the `Published` prices of the one chart call, oldest to newest, as a line, by [adviser-portal-chart-look.md](adviser-portal-chart-look.md). With fewer than two prices the chart is not drawn. Under it: "The newest 100 published prices."
 - **The table** from `GET F/unit-prices`, newest day first: Pricing day (a link), Status, Price (empty unless `Published`), Worked out (`workedOutPrice`, shown when the record is not `Published` or the two differ), Move (`movePercent` with a sign and "%"), Net asset value, Units on issue, and the words of the hold reasons. Filters: Status, From, To. A pager. With no row: "No pricing day of this fund is priced yet."
 - **The pricing errors.** Over the chart the links "Pricing errors" and "Check past prices", and in the table the column "Pricing error" ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE2, PE25; accepted and landed 2026-12-29).
+- **The returns.** Under the chart the link "Returns of the fund" to the tab Returns of its fund updates ([adviser-portal-fund-update.md](adviser-portal-fund-update.md) UP33; accepted 2027-01-01, not landed).
 
 ### Set up the units
 
@@ -532,7 +533,7 @@ Read from the code on 2026-12-27, before the build. Each changed a sentence abov
 
 ## Still open
 
-- The pages of the statements of a tax year, the fund update and the limits (MF10 to MF12). The tax of the unit holders is [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) (accepted and landed 2027-01-01). Each is a portal spec of its own. The pricing errors are [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29) and the income of the fund is [adviser-portal-fund-income.md](adviser-portal-fund-income.md) (accepted and landed 2027-01-01), which meets point 3 with a page of its own.
+- The pages of the limits (MF12), [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) (`review`). The tax of the unit holders is [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), the statements of a tax year are [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) (both accepted and landed 2027-01-01), and the returns and the fund update are [adviser-portal-fund-update.md](adviser-portal-fund-update.md) (accepted 2027-01-01, not landed). Each is a portal spec of its own. The pricing errors are [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29) and the income of the fund is [adviser-portal-fund-income.md](adviser-portal-fund-income.md) (accepted and landed 2027-01-01), which meets point 3 with a page of its own.
 - An email or another message outside the portal about a held price (point 9).
 - A filter on the list of funds for a held price (point 10).
 - A way for a firm to start its own valuation run (point 11).
@@ -579,3 +580,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-29 | [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) accepted: the links and the column of the tab Unit prices, the section Pricing error of a unit price, the sentence on Overview and on the list, the nine fields of a row of pricing settings, two kinds of line, the register line of a compensation, and the Dashboard line "Pricing errors". Landed 2026-12-29 |
 | 2027-01-01 | [adviser-portal-fund-income.md](adviser-portal-fund-income.md) accepted: the section "Tax, fund update and limits" on Overview with its row Tax, the link to the income of the day on a fund valuation, the current nav item on the tax of a fund, and "Still open". Landed 2027-01-01 |
 | 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: two kinds of line on a fund valuation (FU13), two reasons of a register line (FU27), and "Still open". Landed 2027-01-01 |
+| 2027-01-01 | [adviser-portal-fund-update.md](adviser-portal-fund-update.md) accepted: the row Fund updates on Overview, the link to the returns on the tab Unit prices, the current nav item on the fund updates of a fund, and "Still open". Not landed |
