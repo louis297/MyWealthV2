@@ -14,6 +14,7 @@ import {
   ClipboardListIcon,
   CoinsIcon,
   FileChartColumnIcon,
+  GaugeIcon,
   HandCoinsIcon,
   ImportIcon,
   LandmarkIcon,
@@ -69,9 +70,9 @@ import {
 } from "@/features/session/roles";
 
 /**
- * The ten counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24; adviser-portal-managed-funds FU2;
+ * The eleven counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24; adviser-portal-managed-funds FU2;
  * adviser-portal-due-diligence-screening and adviser-portal-due-diligence-review "The nav and Waiting for someone"; adviser-portal-advice-records
- * "The review of advice; adviser-portal-fund-tax FT24").
+ * "The review of advice; adviser-portal-fund-tax FT24; adviser-portal-fund-limits FL2").
  */
 export type NavCount =
   | "dueDiligence"
@@ -83,6 +84,7 @@ export type NavCount =
   | "custodyMovements"
   | "unitPricesHeld"
   | "fundTaxQuarters"
+  | "limitBreaches"
   | "adjustments";
 
 export type NavItem = {
@@ -233,6 +235,8 @@ export const navGroups: NavGroup[] = [
       { to: "/fund-tax", label: "Fund tax", icon: CalculatorIcon, visible: canReadManagedFunds, count: "fundTaxQuarters", fundSubject: "tax" },
       // adviser-portal-fund-update UP1, UP2: no count, since nothing of a fund update waits for a person. An Adviser reads the released ones.
       { to: "/fund-updates", label: "Fund updates", icon: NewspaperIcon, visible: canReadDealingInstructions, fundSubject: "fund-updates" },
+      // adviser-portal-fund-limits FL1, FL2: the count is of the limit breaches that nobody assessed, for a TenantAdmin.
+      { to: "/fund-limits", label: "Fund limits", icon: GaugeIcon, visible: canReadManagedFunds, count: "limitBreaches", fundSubject: "limits" },
     ],
   },
   {

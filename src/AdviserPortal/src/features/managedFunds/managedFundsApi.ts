@@ -82,7 +82,7 @@ export type ManagedFundSafekeepingAccount = {
 
 /** The fund read by itself. */
 export type ManagedFundDetail = ManagedFund & {
-  /** fund-limits R34: the state of the latest quarter end of a fund that is stated as a multi-rate PIE, null for one with none. */
+  /** fund-limits R34: the state of the latest quarter end of a fund with tax settings, null for one with none. */
   pieRequirements: { quarterEnd: string; state: string } | null;
   bankAccounts: ManagedFundBankAccount[];
   safekeepingAccounts: ManagedFundSafekeepingAccount[];

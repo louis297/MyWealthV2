@@ -36,19 +36,21 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
   unitPricesHeld: canManageManagedFunds,
   // adviser-portal-fund-tax FT24: a ComplianceOfficer releases no quarter and records no payment.
   fundTaxQuarters: canManageManagedFunds,
+  // adviser-portal-fund-limits FL2: a ComplianceOfficer assesses no breach.
+  limitBreaches: canManageManagedFunds,
   adjustments: canManageAdjustments,
 };
 
-/** The Open funds of the firm: the one call that gives the held unit prices and the open fund tax quarters of the nav, and the open
- * pricing errors of the Dashboard. */
+/** The Open funds of the firm: the one call that gives the held unit prices, the open fund tax quarters and the limit breaches to assess of
+ * the nav, and the open pricing errors of the Dashboard. */
 const openFunds = { enabledOnly: true, pageSize: 100 };
 
 /** One count: its number once the call has answered, or that the call failed. */
 export type NavCountState = { count: number | undefined; failed: boolean };
 
 /**
- * The ten counts of the nav, from nine list calls, each skipped for a role that sees no count of it: `pageSize=1`, and the Open funds
- * themselves for the held unit prices and the open fund tax quarters. The shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
+ * The eleven counts of the nav, from nine list calls, each skipped for a role that sees no count of it: `pageSize=1`, and the Open funds
+ * themselves for the held unit prices, the open fund tax quarters and the limit breaches to assess. The shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
  * answers both from one request (adviser-portal-dashboard-work-first WF7).
  */
 export function useNavCounts(role: string | null | undefined, compliancePermissions?: boolean): Record<NavCount, NavCountState> {
@@ -88,7 +90,7 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
     { skip: !navCountVisible.custodyMovements(role) },
   );
   // adviser-portal-managed-funds FU2: the Open funds, of which those with a held price are counted. adviser-portal-fund-tax FT24: and
-  // the open fund tax quarters of each, for the same person.
+  // the open fund tax quarters of each, for the same person. adviser-portal-fund-limits FL2: and the breaches that nobody assessed.
   const funds = useGetManagedFundsQuery(
     openFunds,
     { skip: !navCountVisible.unitPricesHeld(role) },
@@ -109,6 +111,7 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
     custodyMovements: { count: custodyMovements.data?.totalCount, failed: custodyMovements.isError },
     unitPricesHeld: { count: funds.data?.items.filter((fund) => fund.unit?.heldDate).length, failed: funds.isError },
     fundTaxQuarters: { count: funds.data?.items.reduce((sum, fund) => sum + fund.openFundTaxQuarters, 0), failed: funds.isError },
+    limitBreaches: { count: funds.data?.items.reduce((sum, fund) => sum + fund.unassessedLimitBreaches, 0), failed: funds.isError },
     adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },
   };
 }

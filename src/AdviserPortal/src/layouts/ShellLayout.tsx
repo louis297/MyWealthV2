@@ -48,7 +48,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
   const firmName = tenant?.name;
   const { pathname } = useLocation();
   const role = me?.role;
-  // D88, D90, D103, DD24, the screening hits, the review reasons, the alerts, the advice reviews, the held unit prices and the open fund tax quarters: the ten counts of the nav. The Dashboard reads the same requests.
+  // D88, D90, D103, DD24, the screening hits, the review reasons, the alerts, the advice reviews, the held unit prices, the open fund tax quarters and the limit breaches to assess: the eleven counts of the nav. The Dashboard reads the same requests.
   const states = useNavCounts(role, me?.compliancePermissions);
   const counts: Record<NavCount, number | undefined> = {
     dueDiligence: states.dueDiligence.count,
@@ -60,6 +60,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
     custodyMovements: states.custodyMovements.count,
     unitPricesHeld: states.unitPricesHeld.count,
     fundTaxQuarters: states.fundTaxQuarters.count,
+    limitBreaches: states.limitBreaches.count,
     adjustments: states.adjustments.count,
   };
 
