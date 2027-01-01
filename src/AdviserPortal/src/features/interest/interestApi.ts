@@ -6,6 +6,8 @@ import type { PagedList } from "@/shared/types/page";
 export type TaxProfile = {
   taxResidency: "NewZealand" | "Overseas";
   irdNumberHeld: boolean;
+  /** fund-tax-statements R6, R48: the number the firm stored, with its last four digits only, or null. No read gives it in full. */
+  irdNumber: { masked: string; storedBy: { id: string; name: string } | null; storedAt: string } | null;
   rwtRatePercent: number | null;
   /** due-diligence-entities R38: the rates this Customer may choose, lowest first. */
   rwtRates: number[];

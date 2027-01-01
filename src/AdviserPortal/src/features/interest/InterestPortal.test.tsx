@@ -33,6 +33,7 @@ function profile(overrides: Partial<TaxProfile> = {}): TaxProfile {
   return {
     taxResidency: "NewZealand",
     irdNumberHeld: true,
+    irdNumber: null,
     rwtRatePercent: 17.5,
     rwtRates: [10.5, 17.5, 30, 33, 39],
     withholding: { kind: "Rwt", ratePercent: 17.5, basis: "Elected" },
@@ -177,7 +178,8 @@ describe("Interest (interest-run D58–D63)", () => {
 
       expect(await screen.findByText("Tax details")).toBeInTheDocument();
       expect(screen.getByText("New Zealand")).toBeInTheDocument();
-      expect(screen.getByText("Held")).toBeInTheDocument();
+      // adviser-portal-fund-tax-statements TS25.
+      expect(screen.getByText("Held by the firm, not stored here")).toBeInTheDocument();
       expect(screen.getByText("17.5 %")).toBeInTheDocument();
       expect(screen.getByText("Tax withheld from interest: RWT 17.5 % (chosen rate)")).toBeInTheDocument();
       expect(screen.queryByText("Not provided")).not.toBeInTheDocument();
@@ -240,7 +242,8 @@ describe("Interest (interest-run D58–D63)", () => {
       });
 
       fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-      expect(screen.getByText("We do not store the IRD number here.")).toBeInTheDocument();
+      // adviser-portal-fund-tax-statements TS29.
+      expect(screen.getByText("The IRD number itself is stored and removed with the actions beside it, not with this form.")).toBeInTheDocument();
       expect(screen.getByLabelText("RWT rate")).toBeDisabled();
       fireEvent.click(screen.getByLabelText("The firm holds the IRD number"));
       await waitFor(() => expect(screen.getByLabelText("RWT rate")).not.toBeDisabled());
