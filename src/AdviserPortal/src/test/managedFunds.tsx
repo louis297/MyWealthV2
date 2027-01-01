@@ -75,6 +75,8 @@ export function fund(overrides: Record<string, unknown> = {}) {
     openFundChargePayments: 0,
     multiRatePieFrom: null as string | null,
     incomeThrough: null as string | null,
+    attributedThrough: null as string | null,
+    openFundTaxQuarters: 0,
     accounts: [
       { id: fundAccountId, currency: "NZD", name: "Example Balanced Fund NZD", status: "Open" },
       { id: otherFundAccountId, currency: "USD", name: "Example Balanced Fund USD", status: "Open" },

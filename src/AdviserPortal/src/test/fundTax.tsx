@@ -135,3 +135,42 @@ export function renderTax(path: string, answers: Parameters<typeof fundReads>[0]
     [F]: taxedFund(), [settingsCall]: taxSettings(), [incomeCall]: page([]), ...answers,
   }));
 }
+
+// adviser-portal-fund-tax "Tests": the tax of each unit holder, on the worked example of fund-tax §1.1 and §8.1.
+
+/** The calls of fund-tax R38 to R40. */
+export const attributionsCall = `${F}/attributions`;
+export const quartersCall = `${F}/tax-quarters`;
+export const holdersCall = `${F}/unit-holder-tax-details`;
+
+/** The fund of the worked example: a multi-rate PIE for the last three days of 2027, each of them attributed. */
+export const attributedFund = (overrides: Record<string, unknown> = {}) =>
+  taxedFund({
+    multiRatePieFrom: "2027-12-29", incomeThrough: "2027-12-31", valuedThrough: "2027-12-31", attributedThrough: "2027-12-31", ...overrides,
+  });
+
+/** What every page of the tax of that fund reads first. */
+export const attributedReads = {
+  [F]: attributedFund(),
+  [settingsCall]: taxSettings({ multiRatePieFrom: "2027-12-29", incomeThrough: "2027-12-31", attributedThrough: "2027-12-31" }),
+};
+
+/** fund-tax R39: the attribution of 2027-12-31 as the list has it. */
+export const attributionSummary = (overrides: Record<string, unknown> = {}) => ({
+  date: "2027-12-31", taxYear: 2028, unitsOnIssue: 800000, taxableAmount: 300, attributedAmount: 300, unattributedAmount: 0, imputationCredits: 0,
+  foreignTaxCredits: 400, lineCount: 4, complete: true, ...overrides,
+});
+
+/** fund-tax §8.1: the attribution of that day. */
+export const attribution = (overrides: Record<string, unknown> = {}) => ({
+  ...attributionSummary(), managedFundId: "f", fundIncomeDate: "2027-12-31", runId: "r-1", attributedAt: "2028-01-02T13:00:52Z", ...overrides,
+});
+
+/** The accounts of two unit holders, C and E of the example. */
+export const holderC = { accountId: "c0c0c0c0-0000-4000-8000-000000000001", accountName: "C NZD", customerId: "c1c1c1c1-0000-4000-8000-000000000001", customerName: "Customer C" };
+export const holderE = { accountId: "e0e0e0e0-0000-4000-8000-000000000001", accountName: "E NZD", customerId: "e1e1e1e1-0000-4000-8000-000000000001", customerName: "Customer E" };
+
+/** fund-tax R39: the part of C in the attribution of a day. */
+export const attributionLine = (overrides: Record<string, unknown> = {}) => ({
+  ...holderC, units: 120000, amount: 45, imputationCredit: 0, foreignTaxCredit: 60, ...overrides,
+});

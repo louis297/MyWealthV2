@@ -11,9 +11,14 @@ const tabs = () => within(screen.getByRole("navigation", { name: "Fund tax pages
 const noSettings = { [F]: taxedFund({ multiRatePieFrom: null, incomeThrough: null }) };
 const notice = () => document.querySelector("[data-slot=income-notice]");
 const routes = [T, `${T}/income`, `${T}/income/2027-10-01`];
+/** adviser-portal-fund-tax FT1: the routes of the three tabs of the unit holders, with the tab that is current on each. */
+const holderRoutes = [
+  [`${T}/attributions`, "Attribution"], [`${T}/attributions/2027-12-31`, "Attribution"], [`${T}/quarters`, "Quarters"], [`${T}/quarters/q-1`, "Quarters"],
+  [`${T}/quarters/q-1/record-payment`, "Quarters"], [`${T}/unit-holders`, "Unit holders"],
+];
 
 describe("The header of the tax of a fund (adviser-portal-fund-income FI6)", () => {
-  it.each(routes)("shows the fund, the link to it and the sentence of the UTC date on %s, with no action", async (path) => {
+  it.each([...routes, ...holderRoutes.map(([path]) => path)])("shows the fund, the link to it and the sentence of the UTC date on %s, with no action", async (path) => {
     renderTax(path);
 
     const block = await header();
@@ -43,7 +48,7 @@ describe("The header of the tax of a fund (adviser-portal-fund-income FI6)", () 
 });
 
 describe("The read of the tax settings (adviser-portal-fund-income FI7)", () => {
-  it.each(routes)("is sent once on %s, by the header", async (path) => {
+  it.each([...routes, ...holderRoutes.map(([path]) => path)])("is sent once on %s, by the header", async (path) => {
     const { requests } = renderTax(path);
 
     await header();
@@ -69,19 +74,21 @@ describe("The read of the tax settings (adviser-portal-fund-income FI7)", () => 
   });
 });
 
-describe("The page tabs of the tax of a fund (adviser-portal-fund-income FI8)", () => {
+describe("The page tabs of the tax of a fund (adviser-portal-fund-income FI8; adviser-portal-fund-tax FT1)", () => {
   it.each([
     ["with tax settings", {}],
     ["with no tax settings", noSettings],
     ["with no unit", { [F]: taxedFund({ unit: null }) }],
-  ])("are Overview, at the address of the page, and Income, for a fund %s", async (_case, answers) => {
+  ])("are Overview, at the address of the page, Income, Attribution, Quarters and Unit holders, for a fund %s", async (_case, answers) => {
     renderTax(T, answers);
 
     await header();
-    expect(tabs().map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([["Overview", T], ["Income", `${T}/income`]]);
+    expect(tabs().map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([
+      ["Overview", T], ["Income", `${T}/income`], ["Attribution", `${T}/attributions`], ["Quarters", `${T}/quarters`], ["Unit holders", `${T}/unit-holders`],
+    ]);
   });
 
-  it.each([[T, "Overview"], [`${T}/income`, "Income"], [`${T}/income/2027-10-01`, "Income"]])("have on %s the current tab %s", async (path, current) => {
+  it.each([[T, "Overview"], [`${T}/income`, "Income"], [`${T}/income/2027-10-01`, "Income"], ...holderRoutes])("have on %s the current tab %s", async (path, current) => {
     renderTax(path);
 
     await header();

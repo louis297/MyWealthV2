@@ -39,6 +39,9 @@ export type ManagedFund = {
   /** fund-income R28: the first day of the tax settings, null for a fund with none, and the last day whose income is worked out. */
   multiRatePieFrom: string | null;
   incomeThrough: string | null;
+  /** fund-tax R42: the last day whose income is attributed to the unit holders, and how many quarters are open (R30). */
+  attributedThrough: string | null;
+  openFundTaxQuarters: number;
   accounts: ManagedFundAccount[];
   rowVersion: string;
 };

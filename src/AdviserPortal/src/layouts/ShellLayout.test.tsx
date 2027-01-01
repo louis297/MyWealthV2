@@ -482,6 +482,10 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     ["/managed-funds/f0f0/tax", "Fund tax"],
     ["/managed-funds/f0f0/tax/settings/new", "Fund tax"],
     ["/managed-funds/f0f0/tax/income/2027-10-01", "Fund tax"],
+    // adviser-portal-fund-tax FT1.
+    ["/managed-funds/f0f0/tax/attributions/2027-12-31", "Fund tax"],
+    ["/managed-funds/f0f0/tax/quarters/q1q1/record-payment", "Fund tax"],
+    ["/managed-funds/f0f0/tax/unit-holders", "Fund tax"],
     ["/managed-funds", "Funds"],
     ["/managed-funds/new", "Funds"],
     ["/managed-funds/f0f0", "Funds"],
