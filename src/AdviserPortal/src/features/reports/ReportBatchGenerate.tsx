@@ -103,7 +103,7 @@ export function ReportBatchGenerate({ reportId, reportName }: { reportId: string
  * read at once and again every 5 seconds while it waits or runs, and not after the form is gone. When it ends, the
  * lists of batches are read again.
  */
-function BatchUnderForm({ batchId, reportName }: { batchId: string; reportName: string }) {
+export function BatchUnderForm({ batchId, reportName }: { batchId: string; reportName: string }) {
   const dispatch = useAppDispatch();
   const [batch, setBatch] = useState<ReportBatch | null>(null);
 

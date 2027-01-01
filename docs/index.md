@@ -14,24 +14,32 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2027-01-01 | [Adviser Portal — Closed tax year](adviser-portal/adviser-portal-closed-tax-year.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2027-01-01 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2027-01-01 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
+| 2027-01-01 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2027-01-01 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
+| 2027-01-01 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2027-01-01 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2027-01-01 | [Interest run](features/interest-run.md) | accepted | features |
+| 2027-01-01 | [Report batches](features/report-batches.md) | accepted | features |
+| 2027-01-01 | [Reports](features/reports.md) | accepted | features |
+| 2027-01-01 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2027-01-01 | [Function plan](function-plan.md) | draft | . |
 | 2027-01-01 | [Documentation](README.md) | draft | . |
 | 2027-01-01 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
@@ -39,9 +47,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | review | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | review | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | review | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
 | 2026-12-29 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | review | backoffice |
 | 2026-12-29 | [Back Office](backoffice/README.md) | accepted | backoffice |
@@ -57,7 +63,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2026-12-29 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
 | 2026-12-29 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
-| 2026-12-29 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2026-12-29 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-29 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
 | 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
@@ -67,7 +72,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-29 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-29 | [Rebalance through orders](features/rebalances.md) | accepted | features |
-| 2026-12-29 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-29 | [Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund](features/rich-seed-fund-tax.md) | review | features |
 | 2026-12-29 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-29 | [Future plans](future-plans.md) | note | . |
@@ -87,10 +91,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
 | 2026-12-28 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-28 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
-| 2026-12-28 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-28 | [Outbox](features/outbox.md) | accepted | features |
-| 2026-12-28 | [Report batches](features/report-batches.md) | accepted | features |
-| 2026-12-28 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-28 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Fees](adviser-portal/adviser-portal-fees.md) | accepted | adviser-portal |
@@ -251,7 +252,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-02 | [Back Office — Advisory fee runs](backoffice/back-office-advisory-fees.md) | accepted | backoffice |
 | 2026-12-02 | [Customer Portal — Advisory fees](customer-portal/customer-portal-advisory-fees.md) | accepted | customer-portal |
 | 2026-12-02 | [Advisory fee at account closure](features/advisory-fee-at-closure.md) | accepted | features |
-| 2026-12-01 | [Adviser Portal — Closed tax year](adviser-portal/adviser-portal-closed-tax-year.md) | accepted | adviser-portal |
 | 2026-12-01 | [Stored valuations of closed days](features/closed-day-valuations.md) | accepted | features |
 | 2026-12-01 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2026-12-01 | [Ledger replay roadmap](roadmaps/ledger-replay-roadmap.md) | note | roadmaps |

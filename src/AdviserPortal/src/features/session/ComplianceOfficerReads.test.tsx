@@ -24,6 +24,8 @@ const pageCalls = [
   /^\/accounts\/[^/]+(\/holdings|\/valuation|\/valuations(\/[^/]+)?|\/performance|\/interest-accruals)?$/,
   // adviser-portal-fund-tax FT30, FT32: the tax lines of a Custodial account of a Customer, on its tab Holdings (accounts.read).
   /^\/accounts\/[^/]+\/fund-tax-lines$/,
+  // adviser-portal-fund-tax-statements TS31: the tax summaries over those lines, on their page (accounts.read).
+  /^\/accounts\/[^/]+\/fund-tax-summaries$/,
   /^\/transactions(\/[^/]+)?$/,
   /^\/withdrawals(\/[^/]+)?$/,
   /^\/in-kind-transfers(\/[^/]+)?$/,

@@ -3,7 +3,7 @@ title: Adviser Portal — Closed tax year
 status: accepted
 language: en
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -123,7 +123,7 @@ The close date is shown as it is, with "UTC" (`2026-03-31 UTC`), as on the Perio
 
 ### The tax year form of the Customer page
 
-The form of D114 and D115: one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected. The list, the selected year, the body of Generate and the schedule rule do not change.
+The form of D114 and D115: one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected. The list, the selected year, the body of Generate and the schedule rule do not change. The form of the Fund Tax Statement has the same select with no mark and no line: the ledger's close date does not speak for the tax year of a fund ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) TS33; accepted and landed 2027-01-01).
 
 | Item | Binding |
 | --- | --- |

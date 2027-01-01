@@ -261,7 +261,7 @@ describe("app routes", () => {
     // adviser-portal-fund-income FI3.
     "/f0f0/tax", "/f0f0/tax/settings/new", "/f0f0/tax/settings/edit", "/f0f0/tax/income", "/f0f0/tax/income/2027-10-01",
     "/f0f0/tax/attributions", "/f0f0/tax/attributions/2027-12-31", "/f0f0/tax/quarters", "/f0f0/tax/quarters/q-1", "/f0f0/tax/quarters/q-1/record-payment",
-    "/f0f0/tax/unit-holders"])(
+    "/f0f0/tax/unit-holders", "/f0f0/tax/years", "/f0f0/tax/years/2028"])(
     "sends an Adviser on /managed-funds%s to /forbidden, with none of its calls (adviser-portal-managed-funds FU1)",
     async (path) => {
       renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), `/managed-funds${path}`);

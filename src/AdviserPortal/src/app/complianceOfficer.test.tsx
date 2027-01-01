@@ -521,6 +521,66 @@ describe("the pages of the tax of the unit holders for a ComplianceOfficer (advi
   });
 });
 
+describe("the pages of the tax year of a fund for a ComplianceOfficer (adviser-portal-fund-tax-statements TS39)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  const { T, accountTaxLine, exitedLine, quarterCall, withNotice } = fundTax;
+  const quarterPath = `${T}/quarters/${fundTax.quarterId}`;
+  const accountPath = `/accounts/${officerWorld.custodialId}/fund-tax`;
+  const left = [exitedLine({ id: "l-1", ...withNotice("Succeeded") }), exitedLine({ id: "l-2", ...withNotice("Failed") })];
+  const reads = fundReads({
+    ...fundTax.attributedReads,
+    [fundTax.settingsCall]: fundTax.taxSettings({ irdNumber: "049091850" }),
+    [fundTax.taxYearsCall]: pageOf([fundTax.taxYearSummary()]),
+    [fundTax.taxYearCall]: fundTax.fundTaxYear(),
+    [fundTax.taxYearHoldersCall]: pageOf([fundTax.yearHolder(), fundTax.untaxedHolder()]),
+    [fundTax.filesCall]: pageOf([fundTax.madeFile()]),
+    [quarterCall]: fundTax.quarter({ allowed: ["MakeExitNotices"] }),
+    [`${quarterCall}/lines`]: pageOf(left),
+    [fundTax.returnCall]: fundTax.returnFigures(),
+    [`/accounts/${officerWorld.custodialId}/fund-tax-lines`]: pageOf(left.map((line) => ({ ...accountTaxLine(), ...line }))),
+    [`/accounts/${officerWorld.custodialId}/fund-tax-summaries`]: pageOf([fundTax.accountTaxSummary()]),
+  });
+  const signedIn = officerWorld.signedIn(officer());
+  const world = (request: Request) => reads(request) ?? signedIn(request);
+  const writes = /^(Make|Set|Change|Remove|Store|Exit notice$|Tax details$|Reports)/;
+
+  it.each<[string, string, string, string[]]>([
+    ["the tab Tax years with the files made", `${T}/years`, "table:Inland Revenue files", ["Certificates file (layout IR854)"]],
+    ["a tax year", `${T}/years/2028`, "table:Unit holders", ["049091850", "Certificates file (layout IR854)", "2,025.62"]],
+    ["the return figures of a quarter with its exit notices", quarterPath, "table:Return figures",
+      ["833,741.18", "Exit notice made", "The exit notice could not be made.", "Files made"]],
+    ["the IRD number of the fund", T, "text:IRD number of the fund", ["049091850"]],
+    ["the tax years of an account", accountPath, "text:By tax year", ["J8N3R5TWD-2028", "Exit notice made", "The exit notice could not be made."]],
+  ])("open %s with no action, and send no call outside their reads", async (_page, path, shown, words) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world);
+
+    const [kind, name] = shown.split(":");
+    const main = within(await screen.findByRole("main"));
+    await (kind === "table" ? main.findByRole("table", { name }) : main.findByText(name));
+    for (const text of words) {
+      expect((await main.findAllByText(text, { exact: false })).length).toBeGreaterThan(0);
+    }
+    const names = [...main.queryAllByRole("button"), ...main.queryAllByRole("link")].map((item) => item.textContent ?? "");
+    expect(names.filter((item) => writes.test(item))).toEqual([]);
+    expect(requests.filter((request) => request.method !== "GET" || /tax-profile|download|\/reports/.test(request.url))).toEqual([]);
+  });
+
+  it("open the dialog of a certificate, with nothing to do in it", async () => {
+    const { requests } = renderPortal(officer(), appRoutes, `${T}/years/2028`, world);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Bo Example" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("****8576")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button").map((button) => button.textContent)).toEqual(["Close"]);
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+});
+
 describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-fund-dealing UD26)", () => {
   beforeEach(() => {
     sessionStorage.clear();

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-28
+last_updated: 2027-01-01
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -509,7 +509,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-**Adviser Portal.** The Customer page (`/customers/:id`) offers the tax year form for the report in its Reports section (R34). The form, the History summary and the 400 at the form are those the page has for the FIF Report; the page chooses the form by the report's code, and two codes now share it. The Reports tab (`/reports`) does not list the report: it is not Book-scoped.
+**Adviser Portal.** The Customer page (`/customers/:id`) offers the tax year form for the report in its Reports section (R34). The form, the History summary and the 400 at the form are those the page has for the FIF Report; the page chooses the form by the report's code, and two codes now share it. The Reports tab (`/reports`) does not list the report: it is not Book-scoped. The tab Tax details of the Customer page shows the part `managedFundTax` of the tax year read, when a person asks for a tax year ([adviser-portal-fund-tax-statements.md](../adviser-portal/adviser-portal-fund-tax-statements.md) TS30; accepted and landed 2027-01-01).
 
 **Customer Portal.** The Reports page offers the same form for the report (R35).
 
@@ -698,6 +698,7 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) | R1, R13: `managedFundTax`. R25, R31, R32: a sentence, a notice, and a year with nothing paid. R33: why no IRD number is printed. R37: section 8. No figure of sections 1 to 7 changes. Accepted 2026-12-28, landed 2026-12-28 |
+| 2027-01-01 | [adviser-portal-fund-tax-statements.md](../adviser-portal/adviser-portal-fund-tax-statements.md) | §9: a page of the Adviser Portal that reads `managedFundTax`. No rule changed. Accepted, landed 2027-01-01 |
 | 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | R19: the report is made for every kind of holder, and its sentences stay those for one person (note). No rule changed. Accepted, not landed |
 | 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R21: a later request can differ, by its R7 for a closed tax year. R24: the header line. R25: the two forms of statement 8 and their source. "Still open" |

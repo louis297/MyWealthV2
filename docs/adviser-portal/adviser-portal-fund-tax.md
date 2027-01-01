@@ -270,6 +270,8 @@ Under the state, for an `Applied` quarter with a payment that is not `None`: "On
 
 `allowed` may also name `MakeExitNotices`; this cut draws nothing for it. After a 204 of the release the page reads the quarter and the fund again and shows the sentence of a `Ready` quarter. A 400 is shown in the dialog (`This quarter is not held.`). After a 409 the page reads the quarter again and says that another person changed it. A quarter that is unknown (404) shows "This quarter was not found." and the link to the tab.
 
+An applied quarter also has its return figures with the periodic return file, and a line of a unit holder who left its exit notice ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) TS15 to TS21; accepted and landed 2027-01-01).
+
 ### Record the payment
 
 `/managed-funds/:id/tax/quarters/:quarterId/record-payment`. A quarter whose `allowed` does not name `RecordPayment` goes back to its page.
@@ -293,6 +295,8 @@ Under the state, for an `Applied` quarter with a payment that is not `None`: "On
 - For a TenantAdmin, each row has the link "Tax details", to `/customers/:customerId/tax`, where a notice is recorded. A ComplianceOfficer has no such link: the role has no tab Tax details.
 - With no row: "Nobody holds a unit of this fund."; for a fund with no unit, in its place: "This fund has no unit, so nobody holds one."; with a filter that finds nothing: "No unit holder matches these filters."
 - Under the table: "An account is a unit holder by itself: a customer with two accounts in the fund has two rows. The platform marks a unit holder in New Zealand whose IRD number is not held 42 days after the day they last became one. It closes no holding and refuses no application."
+
+[adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) adds two columns, Rate notified this tax year and IRD number stored, and three filters (TS24; accepted and landed 2027-01-01).
 
 ---
 
@@ -318,6 +322,8 @@ The tab Tax details of the customer page (`/customers/:id/tax`; [adviser-portal-
 - **Notices.** A table from the list call, in the order of the read: Notified on, Rate, Recorded by (`recordedBy.name`), Recorded (`recordedAt`). A pager. Over it: "The first row is the one that counts today." With none: "No rate has been notified."
 - A ComplianceOfficer has no tab Tax details and reads no notice here: the routes of the tax profile answer 403 to the role. The role reads the rate of each unit holder on the tab Unit holders.
 
+[adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) changes the item "IRD number" of the same tab and adds the section "Managed funds in a tax year" under this one (TS25 to TS30; accepted and landed 2027-01-01).
+
 ---
 
 ## The tax lines of an Account
@@ -330,6 +336,8 @@ What an Adviser reads of the tax of a fund, and a TenantAdmin and a ComplianceOf
 - For a TenantAdmin and a ComplianceOfficer the name of the fund is a link to the tab Quarters of that fund with the tax year of the line set. For an Adviser it is text.
 - Under the table: "The rate is the one the fund used when the quarter was worked out. A notice recorded later does not change it."
 - An account that is no Custodial account of a Customer, opened by address, shows "This page is for the account of a customer." and sends no read.
+
+[adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) adds the tax summaries of the account above this table, and the exit notice of a line (TS31, TS32; accepted and landed 2027-01-01).
 
 ---
 
@@ -389,7 +397,7 @@ What an Adviser reads of the tax of a fund, and a TenantAdmin and a ComplianceOf
 | FT36 | On the page of a fund valuation a line `TaxPayable` and a line `TaxReceivable` show their words, the name of the quarter as a link, and no account. |
 | FT37 | A register line with the reason `Tax` or `TaxCredit` shows its words, the link "Transaction" and no link "Instruction". |
 | FT38 | A bank receipt with `fundTaxQuarterId` shows the method in its words, links to the quarter, and has no "Undo match". An unmatched debit line of a fund bank account with the reason `UnknownPayment` shows its sentence and its link. |
-| FT39 | No page of this cut works out a figure: every figure shown is a field of a read. No page holds the words "prescribed", "PIR", "payment due" or "overdue", or "late" as a word of its own, and none says that a rate or a tax is right. |
+| FT39 | No page of this cut works out a figure: every figure shown is a field of a read. No page holds the words "prescribed", "PIR", "payment due" or "overdue", or "late" as a word of its own, and none says that a rate or a tax is right. The names of Inland Revenue's layout are the one exception for "PIR": in the column Element of the return figures and of a tax year ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md), point 5; accepted and landed 2027-01-01). |
 
 ---
 
@@ -514,5 +522,6 @@ Made when this file was accepted (2027-01-01). When it landed, the notes of thos
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Fifteen points wait for confirmation |
-| 2027-01-01 | Accepted. The fifteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the link "Instruction" that an earlier cut corrected, and the types of the Ledger check. Not landed |
+| 2027-01-01 | Accepted. The fifteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the link "Instruction" that an earlier cut corrected, and the types of the Ledger check. Landed 2027-01-01 |
 | 2027-01-01 | Landed. "Found while building" added. No row changed |
+| 2027-01-01 | [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) accepted: the page of a quarter, the tab Unit holders, the tab Tax details and the tax lines of an Account, what that file adds to each; FT39, where the names of Inland Revenue's layout stand. Landed 2027-01-01 |

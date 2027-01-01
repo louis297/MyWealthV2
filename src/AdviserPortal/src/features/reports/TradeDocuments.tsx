@@ -25,17 +25,22 @@ export function TradeDocumentsList({ documents, tenantAdmin }: { documents?: Tra
   );
 }
 
-/** One document, by its name. A reader who may not download it reads its state (adviser-portal-fund-pricing-errors PE23). */
+/**
+ * One document, by its name. A reader who may not download it reads its state (adviser-portal-fund-pricing-errors PE23). `words` are
+ * those of a document whose page says its state in sentences of its own (adviser-portal-fund-tax-statements TS19).
+ */
 export function TradeDocumentItem({
   name,
   document,
   tenantAdmin,
   mayDownload = true,
+  words = { made: `${name}: Made`, beingMade: `${name}: Being made`, failed: `${name}: Could not be made` },
 }: {
   name: string;
   document: TradeDocument;
   tenantAdmin: boolean;
   mayDownload?: boolean;
+  words?: { made: string; beingMade: string; failed: string };
 }) {
   const [retry, { isLoading }] = useRetryReportExecutionMutation();
   const [messages, setMessages] = useState<string[]>([]);
@@ -56,7 +61,7 @@ export function TradeDocumentItem({
   }
 
   if (document.status === "Succeeded" && !mayDownload) {
-    return <span>{`${name}: Made`}</span>;
+    return <span>{words.made}</span>;
   }
 
   if (document.status === "Succeeded") {
@@ -73,7 +78,7 @@ export function TradeDocumentItem({
   if (document.status === "Failed") {
     return (
       <div className="flex flex-col gap-1">
-        <span className="text-status-attention-foreground">{`${name}: Could not be made`}</span>
+        <span className="text-status-attention-foreground">{words.failed}</span>
         {tenantAdmin ? (
           <div>
             <Button type="button" size="sm" variant="outline" disabled={isLoading} onClick={() => void onRetry()}>
@@ -86,5 +91,5 @@ export function TradeDocumentItem({
     );
   }
 
-  return <span className="text-muted-foreground">{`${name}: Being made`}</span>;
+  return <span className="text-muted-foreground">{words.beingMade}</span>;
 }

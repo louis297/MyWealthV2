@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAccountPage } from "@/features/accounts/AccountDetailPage";
 import { isCustodial } from "@/features/accounts/custodyRules";
+import { AccountFundTaxSummaries } from "@/features/fundTax/AccountFundTaxSummaries";
 import { type AccountFundTaxLine, useGetAccountFundTaxLinesQuery } from "@/features/fundTax/fundTaxApi";
 import { TaxLineRows } from "@/features/fundTax/FundTaxLineWorking";
 import { amountsIn, daysOf, quarterName } from "@/features/fundTax/fundTaxText";
@@ -87,11 +88,15 @@ function TaxLines({ accountId, currency }: { accountId: string; currency: string
   );
 }
 
-/** adviser-portal-fund-tax "The tax lines of an Account" (FT31): a page under the tab Holdings of the account. */
+/** adviser-portal-fund-tax "The tax lines of an Account" (FT31), a page under the tab Holdings of the account, with its tax years over
+ * them (adviser-portal-fund-tax-statements TS31). */
 export function AccountFundTaxPage() {
   const { account } = useAccountPage();
   return isCustodial(account) && account.customerId !== null ? (
-    <TaxLines accountId={account.id} currency={account.currency} />
+    <div className="flex flex-col gap-6">
+      <AccountFundTaxSummaries accountId={account.id} customerId={account.customerId} />
+      <TaxLines accountId={account.id} currency={account.currency} />
+    </div>
   ) : (
     <Muted>This page is for the account of a customer.</Muted>
   );

@@ -120,3 +120,36 @@ export const notAppliedYet = "Not applied yet";
 /** How many units were cancelled or issued for a line, or null when none were. */
 export const unitsDone = ({ outcome, units }: { outcome: string | null; units: number | null }) =>
   units !== null && units > 0 ? `${formatUnits(units)} ${outcome === "UnitsIssued" ? "issued" : "cancelled"}` : null;
+
+// adviser-portal-fund-tax-statements "Dates, amounts and words".
+
+/** How far a tax year, or the tax of an account in it, has come, and whether it waits for a person. */
+export function yearStateOf({ final, through }: { final: boolean; through: string | null }): { words: string; waits: boolean } {
+  if (final) {
+    return { words: "Final", waits: false };
+  }
+  return { words: through === null ? "No quarter applied yet" : `Not final: applied through ${through}`, waits: true };
+}
+
+export const yearNotComplete = "A day of income was not complete";
+
+/** The kinds of an Inland Revenue file, in the order of its layouts. */
+export const fileKindWords: Record<string, string> = {
+  PeriodicReturn: "Periodic return file (layout IR852)",
+  AnnualReconciliation: "Annual reconciliation file (layout IR853)",
+  InvestorCertificates: "Certificates file (layout IR854)",
+};
+
+/** What a certificate of a unit holder would lack, in the order of the server. */
+export const missingWords: Record<string, string> = { IrdNumber: "IRD number", Address: "Address", DateOfBirth: "Date of birth" };
+
+export const notSet = "Not set";
+export const rateChangedSentence = "The rate changed in the year.";
+
+/** What a net tax is for the unit holder, under its figure. Nothing for 0. */
+export function netTaxWords(netTax: number): string | null {
+  if (netTax === 0) {
+    return null;
+  }
+  return netTax > 0 ? "paid for the unit holder" : "credited to the unit holder";
+}

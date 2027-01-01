@@ -3,10 +3,12 @@ import { CheckField, DetailGrid, DetailItem, FormActions, Messages, Muted, Secti
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
+import { CustomerIrdNumberForm, CustomerIrdNumberItem } from "@/features/interest/CustomerIrdNumber";
 import { type TaxProfile, useGetCustomerTaxProfileQuery, useSetCustomerTaxProfileMutation } from "@/features/interest/interestApi";
 import {
   basisWords,
-  irdNotStoredSentence,
+  irdRemoveFirstSentence,
+  irdStoredBesideSentence,
   residencyLabel,
   taxKindLabel,
   taxProfileConflictSentence,
@@ -85,6 +87,7 @@ function TaxProfileForm({
       <CheckField checked={irdHeld} onChange={(event) => setIrdHeld(event.target.checked)}>
         The firm holds the IRD number
       </CheckField>
+      {profile.irdNumber === null ? null : <p className="text-muted-foreground text-sm">{irdRemoveFirstSentence}</p>}
       <Messages messages={fields.irdnumberheld ?? []} />
       <SelectField id="rwt-rate" width="short" label="RWT rate" value={rateAllowed ? rate : ""} disabled={!rateAllowed}
         onChange={(event) => setRate(event.target.value)}>
@@ -97,7 +100,7 @@ function TaxProfileForm({
         <p className="text-muted-foreground text-sm">With no rate chosen and the IRD number held, 28 % applies to a company.</p>
       ) : null}
       <Messages messages={fields.rwtratepercent ?? []} />
-      <p className="text-muted-foreground text-sm">{irdNotStoredSentence}</p>
+      <p className="text-muted-foreground text-sm">{irdStoredBesideSentence}</p>
       <FormActions>
         <Button type="submit" disabled={isLoading}>Save</Button>
         <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
@@ -106,10 +109,14 @@ function TaxProfileForm({
   );
 }
 
-/** D58: the customer page's tax details, read from the tax profile and edited in place. */
+/**
+ * D58: the customer page's tax details, read from the tax profile and edited in place. The IRD number itself has actions of its own
+ * (adviser-portal-fund-tax-statements, point 17).
+ */
 export function TaxDetailsSection({ customerId }: { customerId: string }) {
   const { data, refetch } = useGetCustomerTaxProfileQuery(customerId);
   const [editing, setEditing] = useState(false);
+  const [storing, setStoring] = useState(false);
 
   if (!data) {
     return null;
@@ -118,7 +125,17 @@ export function TaxDetailsSection({ customerId }: { customerId: string }) {
   return (
     <Section
       title="Tax details"
-      actions={editing ? null : <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Edit</Button>}
+      actions={editing ? null : (
+        <Button
+          size="sm" variant="outline"
+          onClick={() => {
+            setStoring(false);
+            setEditing(true);
+          }}
+        >
+          Edit
+        </Button>
+      )}
     >
       <Card>
         <CardContent className="flex flex-col gap-3">
@@ -137,9 +154,12 @@ export function TaxDetailsSection({ customerId }: { customerId: string }) {
               {data.rowVersion === null ? <Muted>Not provided</Muted> : null}
               <DetailGrid>
                 <DetailItem label="Tax residency">{residencyLabel(data.taxResidency)}</DetailItem>
-                <DetailItem label="IRD number">{data.irdNumberHeld ? "Held" : "Not held"}</DetailItem>
+                <DetailItem label="IRD number">
+                  <CustomerIrdNumberItem customerId={customerId} profile={data} onForm={storing ? undefined : () => setStoring(true)} />
+                </DetailItem>
                 <DetailItem label="RWT rate">{data.rwtRatePercent === null ? "Not chosen" : `${data.rwtRatePercent} %`}</DetailItem>
               </DetailGrid>
+              {storing ? <CustomerIrdNumberForm customerId={customerId} onClose={() => setStoring(false)} /> : null}
               <p className="text-sm">{withholdingLine(data)}</p>
             </>
           )}

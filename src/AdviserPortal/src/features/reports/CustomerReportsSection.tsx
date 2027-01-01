@@ -6,9 +6,11 @@ import { CustomerFifGenerate } from "@/features/reports/CustomerFifGenerate";
 import { CustomerPerformanceGenerate } from "@/features/reports/CustomerPerformanceGenerate";
 import { CustomerStatementGenerate } from "@/features/reports/CustomerStatementGenerate";
 import { CustomerTransactionsGenerate } from "@/features/reports/CustomerTransactionsGenerate";
+import { FundTaxStatementGenerate } from "@/features/reports/FundTaxStatementGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
 import { ReportSchedules } from "@/features/reports/ReportSchedules";
+import { fundTaxStatementCode } from "@/features/reports/reportCatalog";
 import { useGetReportsQuery } from "@/features/reports/reportsApi";
 
 /** The reports whose form is one tax year: the FIF Report (D114) and the Tax Year Income Summary (D115). */
@@ -36,6 +38,8 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
           <CustomerTransactionsGenerate reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : taxYearReportCodes.includes(item.code) ? (
           <CustomerFifGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
+        ) : item.code === fundTaxStatementCode ? (
+          <FundTaxStatementGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : item.code === "customer-performance" ? (
           <CustomerPerformanceGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : item.code === "customer-statement" ? (

@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldMessages, isRefusal, noProblems, problemsOf } from "@/features/dueDiligence/problems";
+import { ExitNoticesOfQuarter } from "@/features/fundTax/ExitNotice";
 import { Filter } from "@/features/fundTax/filters";
 import { type FundTaxLine, type FundTaxQuarter, useGetFundTaxLinesQuery } from "@/features/fundTax/fundTaxApi";
 import { TaxLineRows } from "@/features/fundTax/FundTaxLineWorking";
@@ -78,6 +79,7 @@ export function FundTaxLines({ quarter }: { quarter: FundTaxQuarter }) {
 
   return (
     <Section title="Lines">
+      {(quarter.totals.exited ?? 0) > 0 ? <ExitNoticesOfQuarter quarter={quarter} /> : null}
       <FilterBar>
         <Filter messages={fields.Outcome}>
           <SelectField id="tax-lines-outcome" label="Outcome" value={outcome} onChange={(event) => change({ outcome: event.target.value })}>

@@ -7,13 +7,15 @@ import { BankReconciliationGenerate } from "@/features/reports/BankReconciliatio
 import { CustodianReconciliationGenerate } from "@/features/reports/CustodianReconciliationGenerate";
 import { DueDiligenceRegisterGenerate } from "@/features/reports/DueDiligenceRegisterGenerate";
 import { FundsUnderManagementGenerate } from "@/features/reports/FundsUnderManagementGenerate";
+import { FundTaxReturnGenerate } from "@/features/reports/FundTaxReturnGenerate";
+import { FundTaxStatementBatchGenerate } from "@/features/reports/FundTaxStatementBatchGenerate";
 import { PricingErrorGenerate } from "@/features/reports/PricingErrorGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportBatchGenerate } from "@/features/reports/ReportBatchGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
 import { ReportSchedules } from "@/features/reports/ReportSchedules";
-import { takesBatch, useReportCatalog } from "@/features/reports/reportCatalog";
+import { takesBatch, takesTaxYearBatch, useReportCatalog } from "@/features/reports/reportCatalog";
 import { canManageBankReconciliations, isComplianceOfficer, roles } from "@/features/session/roles";
 import type { ReportScope } from "@/features/reports/reportsApi";
 
@@ -88,6 +90,10 @@ export function ReportsRunTab() {
         if (takesBatch(item)) {
           return <ReportBatchGenerate key={item.id} reportId={item.id} reportName={item.name} />;
         }
+        // adviser-portal-fund-tax-statements TS35: a batch too, of a tax year.
+        if (takesTaxYearBatch(item)) {
+          return <FundTaxStatementBatchGenerate key={item.id} reportId={item.id} reportName={item.name} />;
+        }
 
         // D52: the bank reconciliation report of the firm asks for the client money account.
         return item.code === "adviser-balances" && canGenerate && role ? (
@@ -100,6 +106,9 @@ export function ReportsRunTab() {
         ) : item.code === "pricing-error-report" && item.scope === "Tenant" ? (
           // adviser-portal-fund-pricing-errors PE37: one pricing error of a managed fund.
           <PricingErrorGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
+        ) : item.code === "fund-tax-return-report" && item.scope === "Tenant" ? (
+          // adviser-portal-fund-tax-statements TS37: the return figures of one fund for one tax year.
+          <FundTaxReturnGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
         ) : item.code === "due-diligence-register" && item.scope === "Tenant" ? (
           // D132: the register of the firm, for the year that ends on a day.
           <DueDiligenceRegisterGenerate key={item.id} reportId={item.id} onQueued={onQueued} />

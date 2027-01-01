@@ -17,7 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { batchPollEvery } from "@/features/reports/ReportBatchGenerate";
-import { takesBatch } from "@/features/reports/reportCatalog";
+import { reportsWithBatch } from "@/features/reports/reportCatalog";
 import { downloadExecution } from "@/features/reports/reportDownload";
 import { isBatchActive, reportBatchStatus, reportExecutionStatusTone } from "@/features/reports/reportLabels";
 import { problemMessages } from "@/features/reports/reportProblems";
@@ -38,9 +38,12 @@ function isNotFound(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
 }
 
-/** D123, D124: the period of a batch, "{from} to {to}". */
+/** D123, D124: the period of a batch, "{from} to {to}", or its tax year (adviser-portal-fund-tax-statements TS36). */
 function period(batch: ReportBatch): string {
-  const { from, to } = batch.parameters;
+  const { from, to, taxYear } = batch.parameters;
+  if (typeof taxYear === "number") {
+    return `Tax year ${taxYear}`;
+  }
   return typeof from === "string" && typeof to === "string" ? `${from} to ${to}` : "";
 }
 
@@ -74,7 +77,7 @@ export function ReportsBatchesTab() {
           }}
         >
           <SelectItem value="">All</SelectItem>
-          {(reports.data ?? []).filter(takesBatch).map((item) => (
+          {reportsWithBatch(reports.data).map((item) => (
             <SelectItem key={item.id} value={item.id}>
               {item.name}
             </SelectItem>

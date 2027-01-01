@@ -9,6 +9,7 @@ import {
   useGetReportsQuery,
   type ReportScope,
 } from "@/features/reports/reportsApi";
+import { FundOfReturn, namesFundOfReturn } from "@/features/reports/FundTaxReturnGenerate";
 import { namesReconciledAccount, ReconciledAccountParameters } from "@/features/reports/reconciledAccounts";
 import { downloadExecution } from "@/features/reports/reportDownload";
 import { hasFirmReport, runsByPerson } from "@/features/reports/reportCatalog";
@@ -122,6 +123,9 @@ export function ReportHistory({
                     <TableCell>
                       {namesReconciledAccount(item.parameters) ? (
                         <ReconciledAccountParameters parameters={item.parameters} />
+                      ) : namesFundOfReturn(item.parameters) ? (
+                        // adviser-portal-fund-tax-statements TS37.
+                        <FundOfReturn parameters={item.parameters} />
                       ) : catalog.data?.find((report) => report.id === item.reportId)?.code === dueDiligenceRegisterCode ? (
                         // D132: the year of a run of the Due Diligence Register.
                         registerParametersSummary(item.parameters)

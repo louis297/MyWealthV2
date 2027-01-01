@@ -1,9 +1,9 @@
 ---
 title: "Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -45,7 +45,7 @@ It adds the tab **Tax years** of the page "the tax of a fund", with the page of 
 
 It needs **no server change**. Every route it calls is under a prefix that the BFF proxies today: `/managed-funds`, `/users`, `/accounts` and `/reports`.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The eighteen points of "Points to confirm" wait for confirmation. It is built after [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md), which is built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md): the first opens the tabs Quarters and Unit holders and the tax lines of an Account, the second the page "the tax of a fund" with its tab Overview.
+**Status is `accepted`** (2027-01-01), landed 2027-01-01. Its eighteen points were confirmed as recommended ("Points confirmed"). What building it found is in "Found while building". It is built after [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) and [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which have landed: the first opens the tabs Quarters and Unit holders and the tax lines of an Account, the second the page "the tax of a fund" with its tab Overview.
 
 Nothing on a page of this cut says that a fund is a portfolio investment entity, that a figure is the one a return of Inland Revenue asks for, that a document is the notice an Act asks for, or that Inland Revenue takes a file the platform makes (fund-tax-statements, the paragraph before §1; roadmap P9). A page says what the platform summed from the rows it stored, under which name of Inland Revenue's layout, and what a person made and when. No page says that a file was filed.
 
@@ -472,12 +472,13 @@ The tax pages are in the feature folder that [adviser-portal-fund-income.md](adv
 | TS19–TS21 | `features/fundTax/ExitNotice.test.tsx`, and the test of the page of a quarter |
 | TS22, TS23 | `features/fundTax/FundIrdNumber.test.tsx` |
 | TS24 | The test of the tab Unit holders |
-| TS25–TS29 | `features/interest/CustomerIrdNumber.test.tsx`, `features/customers/CustomerDetailPage.test.tsx` |
+| TS25–TS29 | `features/interest/CustomerIrdNumber.test.tsx`, and D58 in `features/interest/InterestPortal.test.tsx` |
 | TS30 | `features/fundTax/CustomerFundTaxYear.test.tsx` |
-| TS31, TS32 | `features/fundTax/AccountFundTaxSummaries.test.tsx`, `features/accounts/AccountDetailPage.test.tsx` |
-| TS33, TS34 | `features/customers/CustomerDetailPage.test.tsx`, `features/reports/reportLabels.test.ts` |
-| TS35–TS38 | `features/reports/ReportsPage.test.tsx` |
-| TS39 | `app/complianceOfficer.test.tsx`, `app/router.test.tsx`, `features/session/session.test.ts` |
+| TS31, TS32 | `features/fundTax/AccountFundTaxSummaries.test.tsx` |
+| TS33, TS34 | `features/reports/FundTaxStatementForm.test.tsx` |
+| TS35, TS36 | `features/reports/FundTaxStatementBatch.test.tsx` |
+| TS37, TS38 | `features/reports/FundTaxReturnForm.test.tsx` |
+| TS39 | `app/complianceOfficer.test.tsx`, `features/session/ComplianceOfficerReads.test.tsx`, `app/router.test.tsx`, `features/session/session.test.ts` |
 | TS40 | `features/fundTax/fundTaxStatementWords.test.ts`, which reads the sources of the feature |
 
 What the server decides is not proved here: a sum, whether a year is final, the check digit, the content of a file, who is in a batch.
@@ -486,9 +487,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, why, and the alternative.
+All eighteen were confirmed as recommended on 2027-01-01, with the acceptance. Each point states the recommendation, why, and the alternative.
 
 1. **A tab Tax years, and a page of one tax year under it.** Recommended: the list is short and the year is a subject with four blocks: the figures, the quarters, the unit holders and the files. The page keeps the header and the tabs of the tax page. Alternative: everything on the tab, with a select of the tax year.
 2. **A file is made where its figures are, and the person chooses nothing.** Recommended: the periodic return file on the page of its quarter, the two files of a year on the page of the year. The person has the figures in front of them, and the three refusals of a wrong field cannot happen. Alternative: one form "Make a file" on the tab Tax years, with a select of the kind and of its quarter or tax year.
@@ -508,6 +509,23 @@ Each point states the recommendation, why, and the alternative.
 16. **A ComplianceOfficer sees the state of an exit notice and no link.** Recommended: the role does not hold `reports.customer.read`, so the download would answer 403. Alternative: the link for the role too, which needs a permission (a decision of [compliance-role.md](../features/compliance-role.md), and a server change).
 17. **The IRD number of a Customer has actions of its own, and its form never shows a number.** Recommended: two routes, one value, no `rowVersion`; "Change" opens empty because no read gives the number. Alternative: a field in the form of the three attributes, which makes one "Save" two calls with two ways to fail.
 18. **The box "The firm holds the IRD number" stays usable while a number is stored.** Recommended: a sentence says to remove the number first, and the server's refusal is shown at the box (fund-tax-statements §9 says so). Alternative: the box disabled while a number is stored.
+
+### Found at acceptance
+
+- **The names of Inland Revenue's layout stand in two places beside the column Element** (point 5). The dialog of a certificate names each figure as its position is named, "PIE tax paid / credited" among them, and the dialog of a file names the specification that the file follows, "Inland Revenue's file upload specification for a PIE". FI32 names the three places; "PIR" stands in the column Element only (FT39). No other text of a page holds "PIE" or "PIR" but what FI32 allowed before.
+- **The three figures of the lower rates have one name in fund-tax-statements R37** (its positions 15 to 17). The dialog of a certificate names them as positions 10 to 12 of the year are named: the same figures, for one unit holder.
+
+### Found while building
+
+- **Each position of the return figures has a row of its own.** The table above puts some of them in pairs, 16 with 17 for one. The page has one row for each position, under the names that the Fund Tax Return Report prints ("Income attributed to low PIR"), so that a person compares the page, the report and a file line by line.
+- **"Return figures" stands after Payment and before Lines**, and the link "Files made" is there for a ComplianceOfficer too, who opens the tab Tax years.
+- **The dialog of a file stands beside its button and not in it.** After a 400 the page is read again and the button can go; the message of the server stays in view. "Cancel" and "Make and save" become "Done" once the file is saved. A call with no answer, or any other failure, reads "The file could not be made."
+- **Two lists on one page share one address.** The address has the filters and the page of the list that has filters: the files on the tab Tax years, the unit holders on the page of a tax year, the tax lines on the page of an Account. The other list keeps its page while the page is open.
+- **The IRD number of a Customer reaches no state of the portal**, also while the call runs and after a refusal: the store keeps the arguments of a read and not those of a write. After a write, what was read of a fund is read again, because a certificate names the number.
+- **The time alone stands under a stored number whose `storedBy` is `null`**: "Stored <storedAt>".
+- **In "Managed funds in a tax year", another tax year takes away what is shown**, until "Show" is pressed again. The portal keeps `managedFundTax` and nothing else of the read.
+- **The column For is not on the page of a customer.** The list of reports there had it since a report can take a batch, with "Customers who have it on" for the Customer Statement, and would have said "Every unit holder of the tax year" of a report that is run for one customer. adviser-portal-page-structure PS25 gives the column to `/reports` only. Found by looking at the page in a browser; the code was changed.
+- **Two tables of unit holders were wider than a page of 1280 px**, so that "Missing" and "Tax details" began out of view. Their cells are closer and wrap, and a date is never broken. The select of a tax year is as wide as its words. Found by looking at the pages in a browser.
 
 ### Found while writing
 
@@ -538,7 +556,7 @@ Each point states the recommendation, why, and the alternative.
 
 ## Changes to other docs
 
-To make when this file is accepted. None is made now.
+Made when this file was accepted (2027-01-01). When it landed, the notes of those docs that said "not landed" were changed.
 
 | Doc | Change |
 | --- | --- |
@@ -564,3 +582,5 @@ To make when this file is accepted. None is made now.
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Eighteen points wait for confirmation |
+| 2027-01-01 | Accepted. The eighteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: where the names of Inland Revenue's layout stand. Not landed |
+| 2027-01-01 | Landed. "Found while building" added, and "Tests" names the files as they are. No row changed |
