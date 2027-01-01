@@ -1,10 +1,16 @@
 import type { RouteObject } from "react-router";
+import { FundAttributionPage } from "@/features/fundTax/FundAttributionPage";
+import { FundAttributionsTab } from "@/features/fundTax/FundAttributionsTab";
 import { FundIncomePage } from "@/features/fundTax/FundIncomePage";
 import { FundIncomeTab } from "@/features/fundTax/FundIncomeTab";
 import { FundTaxListPage } from "@/features/fundTax/FundTaxListPage";
 import { FundTaxOverviewTab } from "@/features/fundTax/FundTaxOverviewTab";
 import { FundTaxPage } from "@/features/fundTax/FundTaxPage";
+import { FundTaxQuarterPage } from "@/features/fundTax/FundTaxQuarterPage";
+import { FundTaxQuartersTab } from "@/features/fundTax/FundTaxQuartersTab";
 import { FundTaxSettingsFormPage } from "@/features/fundTax/FundTaxSettingsFormPage";
+import { RecordFundTaxPaymentPage } from "@/features/fundTax/RecordFundTaxPaymentPage";
+import { UnitHolderTaxTab } from "@/features/fundTax/UnitHolderTaxTab";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
 
@@ -26,11 +32,18 @@ export const taxOfFundRoute: RouteObject = {
     { index: true, element: <FundTaxOverviewTab /> },
     { path: "income", element: <FundIncomeTab /> },
     { path: "income/:date", element: <FundIncomePage /> },
+    // adviser-portal-fund-tax "Routes".
+    { path: "attributions", element: <FundAttributionsTab /> },
+    { path: "attributions/:date", element: <FundAttributionPage /> },
+    { path: "quarters", element: <FundTaxQuartersTab /> },
+    { path: "quarters/:quarterId", element: <FundTaxQuarterPage /> },
+    { path: "unit-holders", element: <UnitHolderTaxTab /> },
     {
       element: <RoleGate allow={[roles.tenantAdmin]} />,
       children: [
         { path: "settings/new", element: <FundTaxSettingsFormPage key="new" /> },
         { path: "settings/edit", element: <FundTaxSettingsFormPage key="edit" edit /> },
+        { path: "quarters/:quarterId/record-payment", element: <RecordFundTaxPaymentPage /> },
       ],
     },
   ],

@@ -73,8 +73,22 @@ export type FundIncomeLine = {
 /** fund-income R30: one day with its lines, in the order of the server. */
 export type FundIncome = FundIncomeSummary & { managedFundId: string; daysInTaxYear: number; workedOutAt: string; lines: FundIncomeLine[] };
 
-/** The filters of the list, as the address has them: the server says what is wrong with one. */
-type IncomeFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
+/** fund-tax R39: a fund attribution as a list item has it, in NZD. */
+export type FundAttributionSummary = {
+  date: string;
+  taxYear: number;
+  unitsOnIssue: number;
+  taxableAmount: number;
+  attributedAmount: number;
+  unattributedAmount: number;
+  imputationCredits: number;
+  foreignTaxCredits: number;
+  lineCount: number;
+  complete: boolean;
+};
+
+/** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
+type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
 /** fund-income R5: the day that the firm states. An empty one is null, which the server refuses at its field. */
 type StatedDay = { multiRatePieFrom: string | null };
@@ -89,12 +103,16 @@ export const fundTaxApi = api.injectEndpoints({
       query: (fundId) => `${base(fundId)}/tax-settings`,
       providesTags: ["ManagedFund"],
     }),
-    getFundIncomes: builder.query<PagedList<FundIncomeSummary>, { fundId: string; page: number; pageSize: number } & IncomeFilters>({
+    getFundIncomes: builder.query<PagedList<FundIncomeSummary>, { fundId: string; page: number; pageSize: number } & DayFilters>({
       query: ({ fundId, ...args }) => `${base(fundId)}/income${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
     getFundIncome: builder.query<FundIncome, { fundId: string; date: string }>({
       query: ({ fundId, date }) => `${base(fundId)}/income/${date}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundAttributions: builder.query<PagedList<FundAttributionSummary>, { fundId: string; page: number; pageSize: number } & DayFilters>({
+      query: ({ fundId, ...args }) => `${base(fundId)}/attributions${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
@@ -116,6 +134,7 @@ export const {
   useGetFundTaxSettingsQuery,
   useGetFundIncomesQuery,
   useGetFundIncomeQuery,
+  useGetFundAttributionsQuery,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,

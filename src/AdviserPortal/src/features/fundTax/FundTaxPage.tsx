@@ -69,8 +69,8 @@ function BehindNotice({ fund }: { fund: ManagedFundDetail }) {
 /**
  * adviser-portal-fund-income "The tax of a fund" (FI6 to FI10): the header, the notice of an income that waits and the page tabs, on
  * every page of the tax of a fund. It is a page of its own, not under the tabs of the page of the fund
- * (adviser-portal-page-structure PS38). A later cut adds its tab after Income, in the order Attribution, Quarters, Unit holders, Tax
- * years.
+ * (adviser-portal-page-structure PS38). The tabs Attribution, Quarters and Unit holders are of adviser-portal-fund-tax (FT1). A later
+ * cut adds Tax years after them.
  */
 export function FundTaxPage() {
   const { id = "" } = useParams();
@@ -113,6 +113,9 @@ export function FundTaxPage() {
       <PageTabs label="Fund tax pages" tabs={[
           { to: base, label: "Overview", end: true, also: [`${base}/settings`] },
           { to: `${base}/income`, label: "Income" },
+          { to: `${base}/attributions`, label: "Attribution" },
+          { to: `${base}/quarters`, label: "Quarters" },
+          { to: `${base}/unit-holders`, label: "Unit holders" },
         ]} />
       {settings === undefined ? (
         <Muted>{read.isError ? "The tax settings could not be read." : "Loading…"}</Muted>
