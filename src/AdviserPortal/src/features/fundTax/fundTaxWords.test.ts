@@ -3,10 +3,20 @@ import { describe, expect, it } from "vitest";
 // adviser-portal-fund-income FI32: what the pages of the tax of a fund say, read from their sources without their comments. FU31 keeps
 // the word "PIE" out of the pages of the fund itself (features/managedFunds/managedFundWords.test.ts).
 
-const sources = Object.entries(
+const withoutComments = (files: Record<string, string>) =>
+  Object.entries(files).map(([file, text]) => [
+    file, text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s+/g, " "),
+  ]);
+const sources = withoutComments(
   import.meta.glob<string>(["./*.{ts,tsx}", "!./*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true }),
-).map(([file, text]) => [file, text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s+/g, " ")]);
-const found = (pattern: RegExp) => sources.flatMap(([file, text]) => [...text.matchAll(pattern)].map((match) => `${file}: ${match[0]}`));
+);
+// adviser-portal-fund-tax FT39: and what the tax of a fund adds to the page of an account and of a customer.
+const elsewhere = withoutComments(
+  import.meta.glob<string>(["../accounts/FundTaxOfAccount.tsx", "../accounts/AccountFundTax.tsx", "../interest/InvestorRateSection.tsx"], {
+    query: "?raw", import: "default", eager: true,
+  }),
+);
+const found = (pattern: RegExp, files = sources) => files.flatMap(([file, text]) => [...text.matchAll(pattern)].map((match) => `${file}: ${match[0]}`));
 
 describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () => {
   it("reads the sources of the feature", () => {
@@ -47,5 +57,36 @@ describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () 
       "./FundTaxListPage.tsx: Every date on this page is a UTC date.",
       "./FundTaxPage.tsx: Every date on this page is a UTC date.",
     ]);
+  });
+});
+
+describe("the pages of the tax of the unit holders (adviser-portal-fund-tax FT39)", () => {
+  const all = [...sources, ...elsewhere];
+
+  it("reads the sources of the cut", () => {
+    expect(all.map(([file]) => file)).toEqual(
+      expect.arrayContaining([
+        "./FundAttributionsTab.tsx", "./FundAttributionPage.tsx", "./FundTaxQuartersTab.tsx", "./FundTaxQuarterPage.tsx", "./FundTaxLines.tsx",
+        "./FundTaxLineWorking.tsx", "./RecordFundTaxPaymentPage.tsx", "./UnitHolderTaxTab.tsx", "./FundTaxTransactionBlocks.tsx",
+        "../accounts/FundTaxOfAccount.tsx", "../accounts/AccountFundTax.tsx", "../interest/InvestorRateSection.tsx",
+      ]),
+    );
+  });
+
+  it("works out no figure: every one is a field of a read", () => {
+    const figure =
+      "(?:(?:una|a)ttributedAmount|taxableAmount|imputationCredits?(?:Used)?|foreignTaxCredits?(?:BroughtForward|Used|CarriedForward|Forfeited)?|netTax|tax|taxPayable|(?:applied)?ratePercent|price|heldBefore|units|unitsOnIssue|unitsCancelled|unitsIssued|amount|lineCount|openFundTaxQuarters|totalCount)";
+    expect(found(new RegExp(`\\.${figure}\\)?\\s+[-+*/]\\s+[\\w(]`, "gi"), all)).toEqual([]);
+    expect(found(new RegExp(`[\\w)]\\s+[-+*/]\\s+\\(?(?:\\w+\\.)+${figure}\\b`, "gi"), all)).toEqual([]);
+    expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b|new Date\(|toLocale\w*\(/g, all)).toEqual([]);
+  });
+
+  it("says investor rate and no word for the rate of the law, and calls nothing late", () => {
+    expect(found(/\b(?:prescribed|PIR|payment due|overdue|late)\b/gi, all)).toEqual([]);
+  });
+
+  it("says of no rate and of no tax that it is right", () => {
+    expect(found(/\b(?:rate|tax|credit|amount|figure)s? (?:is|are|was|were) (?:right|correct|accurate|verified|checked)\b/gi, all)).toEqual([]);
+    expect(found(/\b(?:registered|licen[sc]ed|compliant|complies|by law)\b/gi, elsewhere)).toEqual([]);
   });
 });
