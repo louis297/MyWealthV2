@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { accountId } from "@/test/advice";
 import {
   confirmation,
   confirmationFile,
+  dealingFund,
   dealt,
   fundId,
   instruction,
@@ -15,6 +17,8 @@ import {
   savedFiles,
   taxCancellation,
   taxIssue,
+  taxLine,
+  taxSummary,
   unitCancellation,
   unitIssue,
   type UnitWorld,
@@ -235,5 +239,65 @@ describe("the page of an account only reads (customer-portal-fund-units C151)", 
     // One of the two that fails takes nothing from the other.
     expect(await read({ funds: answer, instructions: [instruction()] })).toContain("Waiting for its price");
     expect(await read({ instructions: answer })).toContain("Units of North Balanced Fund");
+  });
+});
+
+describe("the page of an account only reads the tax and the updates of a fund (customer-portal-fund-tax C171)", () => {
+  const exited = taxLine({ outcome: "Exited", units: 0, documents: { exitNotice: { executionId: "e-exit", status: "Succeeded" } } });
+  /** An account with everything of this cut: a fund update, two tax years, and the four rows of the activity. */
+  const full: Partial<UnitWorld> = {
+    funds: [dealingFund({ latestFundUpdate: "2027-12-31" })],
+    fundUpdates: { [fundId]: [{ quarterEnd: "2027-12-31", releasedAt: "2028-02-10T20:30:00Z" }] },
+    fundTax: [taxSummary({ taxYear: 2029, final: false }), taxSummary({ lines: [exited] })],
+    activity: [taxCancellation(), taxIssue(), pricingErrorUnits({ documents: notice("Succeeded") }), pricingErrorMoney()],
+  };
+  const titles = ["Fund updates", "Fund tax"];
+  const headings = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+  const reads = (sent: () => string[]) => sent().filter((call) => /fund-updates|fund-tax/.test(call)).map((call) => call.split("?")[0]);
+
+  it("has no form and no control but the choice of the tax year and the downloads, and sends only GET", async () => {
+    const { sent } = await activityOf(full);
+    const main = screen.getByRole("main");
+
+    expect(headings()).toEqual(expect.arrayContaining(titles));
+    expect(main.querySelectorAll("form, textarea")).toHaveLength(0);
+    const controls = [...main.querySelectorAll("input, select, button")].filter((control) => control.closest("section"));
+    expect(controls.filter((control) => control.tagName === "BUTTON" && control.getAttribute("role") !== "combobox").map((button) => button.textContent))
+      .toEqual(["Download", "Pricing error notice"]);
+    expect(within(main).getAllByRole("combobox").map((choice) => choice.id)).toEqual(["fund-tax-year"]);
+    expect(controls.filter((control) => control.tagName !== "BUTTON" && control.getAttribute("aria-hidden") !== "true")).toEqual([]);
+    expect(sent().filter((call) => !call.startsWith("GET "))).toEqual([]);
+    expect(sent().filter((call) => /^GET \/managed-funds\b|\/fund-tax-lines\b/.test(call))).toEqual([]);
+    expect(reads(sent).sort()).toEqual([`GET /accounts/${accountId}/fund-tax-summaries`, `GET /dealing-funds/${fundId}/fund-updates`]);
+  });
+
+  it.each([
+    ["is refused", () => new Response("", { status: 403 })],
+    ["is not found", () => new Response("", { status: 404 })],
+    ["fails", () => new Response("", { status: 500 })],
+    ["does not arrive", () => Response.error()],
+  ])("is the page of today when a read %s", async (_case, answer) => {
+    const read = async (world: Partial<UnitWorld>) => {
+      const { sent } = await activityOf({ ...full, ...world });
+      expect(reads(sent)).toHaveLength(2);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      const page = { headings: headings(), text: screen.getByRole("main").textContent };
+      cleanup();
+      return page;
+    };
+
+    const today = await read({ fundUpdates: { [fundId]: [] }, fundTax: [] });
+    expect(today.headings).toContain("Activity");
+    expect(titles.filter((title) => today.headings.includes(title))).toEqual([]);
+    expect(await read({ fundUpdates: { [fundId]: answer }, fundTax: answer })).toEqual(today);
+    // One of the two that fails takes nothing from the other.
+    expect((await read({ fundTax: answer })).headings).toContain("Fund updates");
+    expect((await read({ fundUpdates: { [fundId]: answer } })).headings).toContain("Fund tax");
+  });
+
+  it("sends neither read for an account held elsewhere", async () => {
+    const { sent } = await activityOf({ ...full, account: { custodyMode: "External" } });
+    expect(reads(sent)).toEqual([]);
+    expect(titles.filter((title) => headings().includes(title))).toEqual([]);
   });
 });
