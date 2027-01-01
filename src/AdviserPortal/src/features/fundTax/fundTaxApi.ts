@@ -205,6 +205,17 @@ export type UnitHolderTax = {
   fundTaxRate: { ratePercent: number; basis: string };
 };
 
+/** fund-tax R41: a tax line as its Account reads it. Only a quarter that is applied is in the list. */
+export type AccountFundTaxLine = FundTaxLine & {
+  managedFundId: string;
+  managedFundName: string;
+  symbol: string;
+  taxYear: number;
+  quarter: number;
+  from: string;
+  to: string;
+};
+
 /** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
 type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
@@ -270,6 +281,10 @@ export const fundTaxApi = api.injectEndpoints({
       // A notice, and a change of the tax details of a Customer, move the rate of a quarter.
       providesTags: (result) => ["ManagedFund", ...(result?.items ?? []).map(({ customerId }) => ({ type: "TaxProfile" as const, id: customerId }))],
     }),
+    getAccountFundTaxLines: builder.query<PagedList<AccountFundTaxLine>, { accountId: string; page?: number; pageSize: number }>({
+      query: ({ accountId, ...args }) => `/accounts/${accountId}/fund-tax-lines${query(args)}`,
+      providesTags: (_result, _error, { accountId }) => ["ManagedFund", { type: "Account", id: accountId }],
+    }),
     // fund-tax R18. The quarter, and the count of the open ones on the fund, are read again.
     releaseFundTaxQuarter: builder.mutation<void, { fundId: string; quarterId: string; body: { reason: string; rowVersion: string } }>({
       query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/release`, method: "POST", body }),
@@ -306,6 +321,7 @@ export const {
   useGetFundTaxQuarterQuery,
   useGetFundTaxLinesQuery,
   useGetUnitHolderTaxQuery,
+  useGetAccountFundTaxLinesQuery,
   useReleaseFundTaxQuarterMutation,
   useRecordFundTaxPaymentMutation,
   useStateFundTaxSettingsMutation,

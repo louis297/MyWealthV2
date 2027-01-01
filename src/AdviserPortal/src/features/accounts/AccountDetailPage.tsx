@@ -5,6 +5,7 @@ import { useAppSelector } from "@/app/hooks";
 import { AssignmentReasons } from "@/features/adviceReview/AdviceReviewLines";
 import { canAccessAccounts, isComplianceOfficer, roles } from "@/features/session/roles";
 import { complianceOfficerAccountTabs } from "@/features/session/complianceOfficerPages";
+import { FundTaxOfAccount } from "@/features/accounts/FundTaxOfAccount";
 import { AccountInProgressSection } from "@/features/accounts/AccountInProgressSection";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { DividendReinvestmentSection } from "@/features/accounts/DividendReinvestmentSection";
@@ -319,7 +320,8 @@ export function AccountDetailPage() {
         label="Account pages"
         tabs={[
           { to: base, label: "Overview", end: true },
-          { to: `${base}/holdings`, label: "Holdings" },
+          // adviser-portal-fund-tax FT31: the tax lines of the account are a page under Holdings.
+          { to: `${base}/holdings`, label: "Holdings", also: [`${base}/fund-tax`] },
           { to: `${base}/activity`, label: "Activity" },
           { to: `${base}/valuation`, label: "Valuation" },
           ...(isCustodial(data)
@@ -441,6 +443,7 @@ export function AccountOverviewTab() {
 /**
  * adviser-portal-page-structure PS12: the tab Holdings of the account page. A ComplianceOfficer has no tab Settings, and
  * reads the assignments of a Custodial account under the holdings (adviser-portal-advice-records AR26).
+ * adviser-portal-fund-tax FT30: what managed funds worked out for a Custodial account of a Customer.
  */
 export function AccountHoldingsTab() {
   const { account } = useAccountPage();
@@ -448,6 +451,7 @@ export function AccountHoldingsTab() {
   return (
     <div className="flex flex-col gap-4">
       <HoldingsSection />
+      {isCustodial(account) && account.customerId !== null ? <FundTaxOfAccount accountId={account.id} /> : null}
       {officer && isCustodial(account) && account.customerId !== null ? (
         <Section title="Portfolio and advice">
           <Assignments customerId={account.customerId} accountId={account.id} portfolioLinks={false} />
