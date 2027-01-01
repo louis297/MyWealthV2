@@ -1,5 +1,6 @@
 import type { RouteObject } from "react-router";
 import { FundUpdatesLandingPage } from "@/features/fundUpdates/FundUpdatesLandingPage";
+import { ReleasedFundUpdatesPage } from "@/features/fundUpdates/ReleasedFundUpdatesPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
 
@@ -7,5 +8,8 @@ import { roles } from "@/features/session/roles";
 export const fundUpdatesRoute: RouteObject = {
   path: "/fund-updates",
   element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
-  children: [{ index: true, element: <FundUpdatesLandingPage /> }],
+  children: [
+    { index: true, element: <FundUpdatesLandingPage /> },
+    { path: ":managedFundId", element: <ReleasedFundUpdatesPage /> },
+  ],
 };
