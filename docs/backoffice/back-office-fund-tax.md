@@ -1,9 +1,9 @@
 ---
 title: "Back Office — Managed funds: pricing errors, tax and limits"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-02
 related:
   - README.md
   - back-office.md
@@ -33,7 +33,7 @@ It is a small cut. A SystemAdmin writes nothing of MF7 to MF12 under `/managed-f
 
 It needs **no server change**. The Back Office calls `webapi` itself with the SystemAdmin's token, so no allow-list changes. It adds no route of its own.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The seven points of "Points to confirm" wait for confirmation. It can be built at any time: every route it calls has landed, and it needs none of the other eight specs.
+**Status is `accepted`** (2027-01-02), not landed. Its seven points were confirmed as recommended ("Points confirmed"). Every route it calls has landed, and it needs none of the other eight specs.
 
 No page of this cut claims anything about the law (roadmap P9). None says that a fund is a PIE, that it meets a requirement or its investment policy, that a price is right or that a limit breach matters. A page says what the platform worked out and what the firm stated.
 
@@ -65,7 +65,7 @@ The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md).
 - The pricing errors, the fund incomes, the fund attributions, the fund tax quarters, the fund tax years, the fund update figures, the fund limit checks and the limit breaches of a fund as pages. A SystemAdmin may read them through the API; the Back Office shows what its work needs.
 - A released fund update. A SystemAdmin does not hold `dealing-instructions.read` (fund-update R1), so the page shows the quarter end and has no download.
 - Asking for a report. A SystemAdmin has no `reports.*.*` policy (BO9).
-- An IRD number, of a fund or of a Customer. The Back Office reads no profile and no unit holder, and it does not show the number of a fund ("Points to confirm" 5).
+- An IRD number, of a fund or of a Customer. The Back Office reads no profile and no unit holder, and it does not show the number of a fund ("Points confirmed" 5).
 - The bank's line of a payment to Inland Revenue, or of a firm compensation payment. A test or an operator adds it on the control surface of the simulator (fund-tax R45, fund-pricing-errors R47); that is not the Back Office.
 - A page of one valuation run ("Still open").
 
@@ -251,7 +251,9 @@ What the server decides is not proved here: the counts of a run, which Instrumen
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+All seven were confirmed as recommended on 2027-01-02, with the acceptance. Each point states the recommendation, which the sections above are written by, and the alternative.
 
 1. **The counts of a run follow its steps: three columns more, and two lines in "Dealt".** Recommended: eleven counts as eleven columns would make a table of twenty-three, and a pricing error and a tax line are applied in the dealing step, where "Dealt" already is. Alternative: a page of one run, `/tenants/{id}/valuation-runs/{runId}` over `GET /valuation-runs/{id}`, with every count under its step, and the table as it is today.
 2. **Only "Funds waiting" has the warning colour.** Recommended: the colour is for what the reader can act on. A held quarter is the firm's to release, and a limit breach the firm's to assess. Alternative: the warning colour on "Quarters held" too, as on a held unit price (BO-F8).
@@ -286,7 +288,7 @@ What the server decides is not proved here: the counts of a run, which Instrumen
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2027-01-02). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -306,3 +308,4 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Seven points wait for confirmation |
+| 2027-01-02 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. Every route, field and report code was checked against the code of the server, and no row changed. Not landed |

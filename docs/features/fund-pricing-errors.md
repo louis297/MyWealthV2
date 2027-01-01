@@ -857,7 +857,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-The pages of the Adviser Portal are [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29). What a Customer reads of a compensation and of its notice is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted and landed 2027-01-02). What follows is what this slice did.
+The pages of the Adviser Portal are [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29). What a Customer reads of a compensation and of its notice is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted and landed 2027-01-02). What a SystemAdmin reads, the count of a valuation run and the number of open pricing errors, is [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) (accepted 2027-01-02, not landed). What follows is what this slice did.
 
 None in this slice. The pages are a portal spec of this item, written with it (roadmap §9): the check of a range of days, the pricing errors of a fund with their steps, the deals and the lines, a pricing error on the page of a unit price, and the Customer's view of a compensation and its notice. The routes of this slice are called from Scalar and from tests.
 
@@ -1099,3 +1099,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R46, answered. No pricing error changes. Accepted 2026-12-29, landed 2026-12-29 |
 | 2026-12-29 | [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) accepted: §8, §9 and "Still open", the pages of the Adviser Portal are that file. No rule changed. Landed 2026-12-29 |
 | 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) accepted: §9 and "Still open", what a Customer reads is that file. No rule changed. Landed 2027-01-02 |
+| 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) accepted: §9, what a SystemAdmin reads is that file. No rule changed. Not landed |

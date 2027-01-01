@@ -3,7 +3,7 @@ title: Back Office
 status: accepted
 language: en
 created: 2026-10-24
-updated: 2026-12-27
+updated: 2027-01-02
 related:
   - README.md
   - ../function-plan.md
@@ -101,7 +101,7 @@ Redirect URI and post-logout follow the same pattern as the Adviser Portal BFF (
 | `/tenants/{id}` | SystemAdmin | Detail + core settings (rename / reporting currency / disable / enable) |
 | `/tenants/{id}/config` | SystemAdmin | Tenant configuration (grants for active catalog reports only) |
 | `/tenants/{id}/due-diligence` | SystemAdmin | The due diligence settings of the Tenant. See [back-office-due-diligence.md](back-office-due-diligence.md) |
-| `/tenants/{id}/managed-funds/{fundId}` | SystemAdmin | A managed fund of the Tenant, read only, with its fund bank accounts and fund safekeeping accounts. See [back-office-managed-funds.md](back-office-managed-funds.md) (accepted and landed 2026-12-27) |
+| `/tenants/{id}/managed-funds/{fundId}` | SystemAdmin | A managed fund of the Tenant, read only, with its fund bank accounts and fund safekeeping accounts. See [back-office-managed-funds.md](back-office-managed-funds.md) (accepted and landed 2026-12-27). It also has a section State and the Instruments that the income of the fund waits for: [back-office-fund-tax.md](back-office-fund-tax.md) (accepted 2027-01-02, not landed) |
 | `/tenants/{id}/advice`, with `/risk-questionnaire/new` and `/risk-questionnaire/versions/{number}` under it | SystemAdmin | The advice settings of the Tenant and its risk questionnaire: the page, the form of a new version and the page of one version. The tenant detail has a button "Advice" beside "Due diligence". See [back-office-advice.md](back-office-advice.md) (BO-A1 to BO-A16; accepted and landed 2026-12-23) |
 | `/tenants/{id}/advice/disclosure-statement/new` and `/tenants/{id}/advice/disclosure-statement/versions/{number}` | SystemAdmin | The form of a new version of the firm's disclosure statement, and the page of one version. The statement and the disclosure setting are the group Disclosure of the page Advice. See [back-office-disclosure.md](back-office-disclosure.md) (BO-DS1 to BO-DS18; accepted and landed 2026-12-24) |
 | `/reports` | SystemAdmin | Platform catalog. `GET /reports/catalog`. Set IsActive and AllowedTriggers |
@@ -202,7 +202,7 @@ Tenant instrument catalog for a chosen tenant. Full field bindings and acceptanc
 | BO5 | TenantAdmin list (filtered by tenant), create, rename, disable, and enable succeed against the existing `/users/tenant-admins` endpoints |
 | BO6 | Code and email remain immutable in the UI |
 | BO7 | Disable is the only removal path; no physical delete action is offered |
-| BO8 | From a tenant, SystemAdmin sees every active catalog report with Code, Name, Scope, and `granted` (Granted or Not granted). A platform-inactive report is not shown, including when the client payload still contains one. Enable calls `POST` when `granted` is false. Disable calls `DELETE` when `granted` is true. The page does not ask for a report id and does not run or schedule |
+| BO8 | From a tenant, SystemAdmin sees every active catalog report with Code, Name, Scope, and `granted` (Granted or Not granted). A platform-inactive report is not shown, including when the client payload still contains one. Enable calls `POST` when `granted` is false. Disable calls `DELETE` when `granted` is true. The page does not ask for a report id and does not run or schedule. For a Tenant that has a managed fund, a sentence under the table names the reports of a managed fund that the firm is not granted ([back-office-fund-tax.md](back-office-fund-tax.md) BO-T8; accepted 2027-01-02, not landed) |
 | BO9 | The configuration page does not offer run or schedule actions |
 | BO10 | Sign-out revokes refresh and ends the session; next visit is hosted login. IdentityHost clears only the `back-office` scheme cookie (identity-auth A16). |
 | BO11 | `/reports` lists `GET /reports/catalog`, including inactive rows. Setting IsActive to false calls `PUT /reports/{id}` and the backend revokes every tenant grant for that report (Hangfire cleaned; schedule and execution rows stay; schedule `IsActive` unchanged). Setting it back to true restores no grants. Setting AllowedTriggers to omit `"scheduled"` disables every schedule for that report (rows stay; no grant revoke). Adding `"scheduled"` does not re-enable those schedules |
@@ -345,7 +345,7 @@ Field rules: [valuation-run.md](../features/valuation-run.md). The tenant config
 
 | ID | Behaviour |
 | --- | --- |
-| BO34 | `/tenants/{id}/config` gains a "Valuation runs" section: the newest ten runs from `GET /valuation-runs?tenantId=` with Through, Trigger (Scheduled "Daily run", Manual "Run by the platform team"), Accounts, Failed (in red when above 0), Days stored and Incomplete. For a Tenant that has a managed fund the table has six columns more ([back-office-managed-funds.md](back-office-managed-funds.md) BO-F8; accepted and landed 2026-12-27). |
+| BO34 | `/tenants/{id}/config` gains a "Valuation runs" section: the newest ten runs from `GET /valuation-runs?tenantId=` with Through, Trigger (Scheduled "Daily run", Manual "Run by the platform team"), Accounts, Failed (in red when above 0), Days stored and Incomplete. For a Tenant that has a managed fund the table has six columns more ([back-office-managed-funds.md](back-office-managed-funds.md) BO-F8; accepted and landed 2026-12-27), and three more with two lines in the column "Dealt" and a sentence under the table ([back-office-fund-tax.md](back-office-fund-tax.md) BO-T1 to BO-T3; accepted 2027-01-02, not landed). |
 | BO35 | A "Run through a date" form in that section: a through date (default the last final day: today minus two days, UTC) and Run, which posts `POST /valuation-runs` and reloads the table. A 400 `errors.ThroughDate` is shown at the date. Under the form: "Runs every day by itself. Use this after a missed run. A day already stored is never valued again, and the last two days cannot be stored yet." |
 
 ---
@@ -409,6 +409,8 @@ Accepted 2026-12-17, landed 2026-12-17. Field rules: [compliance-role.md](../fea
 
 Accepted and landed 2026-12-27. Field rules: [managed-funds](../features/managed-funds.md) R17 and R18 and [fund-charges](../features/fund-charges.md) R22. The configuration page gains the sections "Managed funds" and "Firm bank accounts", a fund gets a page, and the ledger pages and the Instruments pages show an account and a unit of a fund. The routes, the field bindings and the acceptance (BO-F1 to BO-F13) are in [back-office-managed-funds.md](back-office-managed-funds.md).
 
+What a SystemAdmin reads of the pricing errors, the income, the tax, the fund updates and the limits of a fund is in [back-office-fund-tax.md](back-office-fund-tax.md) (BO-T1 to BO-T11; accepted 2027-01-02, not landed): the page of a fund gains a section State, read only, and names the Instruments that the income of the fund waits for.
+
 ---
 
 ### Due diligence settings
@@ -468,3 +470,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-24 | [back-office-disclosure.md](back-office-disclosure.md) | Routes: the form of a new version of the disclosure statement and the page of a version. Accepted, not landed |
 | 2026-12-24 | [back-office-disclosure.md](back-office-disclosure.md) | The row above landed as written. No other row changed |
 | 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | Routes: the page of a fund. A section "Managed funds" that points there. BO34: the columns of a run that are about funds. Accepted, landed 2026-12-27 |
+| 2027-01-02 | [back-office-fund-tax.md](back-office-fund-tax.md) | Routes: the page of a fund. BO8: the sentence about the reports of a managed fund. BO34: three columns more, two lines and a sentence. "Managed funds": the section State and the Instruments that the income waits for. Accepted, not landed |

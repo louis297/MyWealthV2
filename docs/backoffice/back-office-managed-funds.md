@@ -3,7 +3,7 @@ title: Back Office — Managed funds
 status: accepted
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-02
 related:
   - README.md
   - back-office.md
@@ -18,6 +18,7 @@ related:
   - ../features/valuation-run.md
   - ../features/ledger-check.md
   - ../adviser-portal/adviser-portal-managed-funds.md
+  - back-office-fund-tax.md
   - ../glossary.md
 ---
 
@@ -92,6 +93,7 @@ On `/tenants/{id}/config`, after "Safekeeping accounts". A table from the list c
 - **Fund safekeeping accounts.** A table and a form as the safekeeping accounts of a Tenant (BO30): Currency, Custodian, Account name, Account number, Connection, Active, the feed with its three states and "Positions as at", and Disable or Enable. Over the table: "The account at a custodian in which the securities of this fund are held. It is not the firm's safekeeping account."
 - A 400 is shown at its field: a second active account in a currency (`errors.Currency`), an account number that an active row of the platform has. A write on a Closed fund shows the server's sentence over the form, and the two "Add" forms are not shown for a Closed fund. After a write the table reloads.
 - There is no edit: an account of either kind is never changed, only disabled and enabled.
+- Between the accounts of the fund and its fund bank accounts: the section State and the Instruments that the income of the fund waits for, which [back-office-fund-tax.md](back-office-fund-tax.md) adds (accepted 2027-01-02, not landed).
 
 ### The section Firm bank accounts
 
@@ -111,6 +113,8 @@ The table of the newest ten runs (BO34) gains, **only for a Tenant that has a ma
 | Fee payments | `fundChargePayments` | |
 
 Under the table, when a fund of the Tenant has a held price: "The unit price of <fund name> is held for <heldDate>. A TenantAdmin settles it in the Adviser Portal; the fund and the accounts that hold its units wait until then. A run after that deals the instructions that waited." The form "Run through a date" does not change: a run does the three steps (fund-units R34).
+
+Three columns more, two lines in "Dealt" and one more sentence under the table, for what MF7 to MF12 added to a run: [back-office-fund-tax.md](back-office-fund-tax.md) (accepted 2027-01-02, not landed).
 
 ### The ledger pages
 
@@ -202,7 +206,7 @@ Confirmed as recommended on 2026-12-27, when this file was accepted.
 
 - Read-only pages of a fund's valuations, prices and register for support (point 7).
 - A repair or a guided fix of a difference of a unit register.
-- A page of one valuation run.
+- A page of one valuation run. [back-office-fund-tax.md](back-office-fund-tax.md) leaves it open too.
 
 ---
 
@@ -229,3 +233,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | 2026-12-27 | Written, for review. Seven points wait for confirmation |
 | 2026-12-27 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: BO-F2 shows a sentence in the place of a not-found page. Not landed |
 | 2026-12-27 | Landed. "Found while building" added, and "Tests" names where they are |
+| 2027-01-02 | [back-office-fund-tax.md](back-office-fund-tax.md) accepted: "The page of a fund" and "Valuation runs" point there for what it adds. No row changed. Not landed |
