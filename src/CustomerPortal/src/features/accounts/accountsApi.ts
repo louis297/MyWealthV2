@@ -150,6 +150,55 @@ export type DealingFund = {
 /** fund-update R42: a released fund update of a fund. */
 export type ReleasedFundUpdate = { quarterEnd: string; releasedAt: string };
 
+/** fund-tax R41: the tax of the account for an applied quarter of a fund. The units, the price and the amount are null when nothing
+ * was cancelled or issued. */
+export type FundTaxLine = {
+  id: string;
+  from: string;
+  to: string;
+  /** 8 decimals; below 0 it is a loss. */
+  attributedAmount: number;
+  ratePercent: number;
+  rateBasis: string;
+  tax: number;
+  foreignTaxCreditsUsed: number;
+  imputationCreditsUsed: number;
+  netTax: number;
+  outcome: string;
+  price: number | null;
+  units: number | null;
+  /** What the fund owes Inland Revenue for the line; on an `Exited` one the value of the units that were cancelled. */
+  amount: number | null;
+  documents: { exitNotice: { executionId: string; status: string } | null };
+};
+
+/** fund-tax-statements R49: the tax of the account for a tax year in one fund, in NZD, with its lines, oldest first. */
+export type FundTaxSummary = {
+  managedFundId: string;
+  managedFundName: string;
+  symbol: string;
+  taxYear: number;
+  certificateReference: string;
+  through: string;
+  final: boolean;
+  attributedIncome: number;
+  grossTax: number;
+  foreignTaxCreditsUsed: number;
+  imputationCreditsUsed: number;
+  netTax: number;
+  foreignTaxCreditsNotUsed: number;
+  zeroRatedIncome: number;
+  zeroRatedForeignTaxCredits: number;
+  zeroRatedImputationCredits: number;
+  exitPayment: number;
+  unitsCancelled: number;
+  unitsIssued: number;
+  rateAtYearEnd: number;
+  rateChanged: boolean;
+  byRate: { ratePercent: number; attributedIncome: number; grossTax: number; creditsUsed: number; netTax: number }[];
+  lines: FundTaxLine[];
+};
+
 /** fund-dealing R41: an application or a redemption of the Customer. The units, the price and the amount are null until it is
  * dealt. */
 export type DealingInstruction = {

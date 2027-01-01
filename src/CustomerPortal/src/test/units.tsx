@@ -1,6 +1,15 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
-import type { Account, Activity, DealingFund, DealingInstruction, Holding, ReleasedFundUpdate } from "@/features/accounts/accountsApi";
+import type {
+  Account,
+  Activity,
+  DealingFund,
+  DealingInstruction,
+  FundTaxLine,
+  FundTaxSummary,
+  Holding,
+  ReleasedFundUpdate,
+} from "@/features/accounts/accountsApi";
 import type { MyTaxProfile } from "@/features/profile/profileApi";
 import { accountId, adviceWorld, me, renderAdvice } from "@/test/advice";
 
@@ -194,6 +203,106 @@ export const noticeFile = "GET /reports/executions/e-notice/download";
 export const confirmation = (status: string) => ({ confirmation: { executionId: "e-unit", status } });
 export const confirmationFile = "GET /reports/executions/e-unit/download";
 
+/** The tax line of B for quarter 3 of tax year 2028 (fund-tax §1.1): taxed at 17.5 %, with more credits than tax. A line carries what
+ * the server sends; the credits that no page shows have figures of their own here, so that a test can tell them apart. */
+export function taxLine(overrides: Partial<FundTaxLine> = {}) {
+  return {
+    id: "x-q3",
+    accountId,
+    accountName: "Savings",
+    customerId: me.id,
+    customerName: me.name,
+    managedFundId: fundId,
+    managedFundName: "North Balanced Fund",
+    symbol: "NBF",
+    taxYear: 2028,
+    quarter: 3,
+    from: "2027-12-29",
+    to: "2027-12-31",
+    attributedAmount: 915,
+    ratePercent: 17.5,
+    rateBasis: "Notified",
+    investorRateNoticeId: "n-1",
+    tax: 160.13,
+    foreignTaxCredits: 101.11,
+    foreignTaxCreditsBroughtForward: 2.22,
+    foreignTaxCreditsUsed: 100,
+    foreignTaxCreditsCarriedForward: 3.33,
+    foreignTaxCreditsForfeited: 4.44,
+    imputationCredits: 70,
+    imputationCreditsUsed: 70,
+    netTax: -9.87,
+    outcome: "UnitsIssued",
+    appliedRatePercent: 17.5,
+    price: 1.042,
+    heldBefore: 200000,
+    units: 9.4721,
+    amount: -9.87,
+    transactionId: "t-q3",
+    appliedAt: "2028-01-05T13:01:16Z",
+    documents: { exitNotice: null },
+    ...overrides,
+  } satisfies FundTaxLine & Record<string, unknown>;
+}
+
+/** The tax line of B for quarter 4 (fund-tax-statements §1.1): taxed at 28 %, the rate told in February. */
+export const secondTaxLine = (overrides: Partial<FundTaxLine> = {}) =>
+  taxLine({
+    id: "x-q4",
+    from: "2028-01-01",
+    to: "2028-03-31",
+    attributedAmount: 2000.38395627,
+    ratePercent: 28,
+    tax: 560.11,
+    foreignTaxCreditsUsed: 250.05,
+    imputationCreditsUsed: 150.03,
+    netTax: 160.03,
+    outcome: "UnitsCancelled",
+    price: 1.05,
+    units: 152.4096,
+    amount: 160.03,
+    ...overrides,
+  });
+
+/** The tax summary of B for tax year 2028 (fund-tax-statements §8.1), final, with its two lines. */
+export function taxSummary(overrides: Partial<FundTaxSummary> = {}) {
+  return {
+    managedFundId: fundId,
+    managedFundName: "North Balanced Fund",
+    symbol: "NBF",
+    accountId,
+    accountName: "Savings",
+    customerId: me.id,
+    customerName: me.name,
+    taxYear: 2028,
+    certificateReference: "J8N3R5TWD-2028",
+    through: "2028-03-31",
+    final: true,
+    attributedIncome: 2915.38,
+    grossTax: 720.24,
+    foreignTaxCreditsUsed: 350.05,
+    imputationCreditsUsed: 220.03,
+    creditsUsed: 570.08,
+    netTax: 150.16,
+    foreignTaxCreditsNotUsed: 0,
+    zeroRatedIncome: 0,
+    zeroRatedForeignTaxCredits: 0,
+    zeroRatedImputationCredits: 0,
+    exitPayment: 0,
+    unitsCancelled: 152.4096,
+    unitsIssued: 9.4721,
+    rateAtYearEnd: 28,
+    rateChanged: true,
+    byRate: [
+      { ratePercent: 17.5, attributedIncome: 915, grossTax: 160.13, creditsUsed: 170, netTax: -9.87 },
+      { ratePercent: 28, attributedIncome: 2000.38, grossTax: 560.11, creditsUsed: 400.08, netTax: 160.03 },
+    ],
+    lowerRates: { attributedIncome: 915, netTax: -9.87, creditsAttributed: 173.33 },
+    lines: [taxLine(), secondTaxLine()],
+    ...overrides,
+  } satisfies FundTaxSummary & Record<string, unknown>;
+}
+
 /** The answer of `GET /users/me/tax-profile`: that of C in fund-tax §8.1, with a stored IRD number. */
 export function taxProfile(overrides: Partial<MyTaxProfile> = {}) {
   return {
@@ -224,6 +333,7 @@ export type UnitWorld = {
   activity: Activity[];
   /** The answer of the read of the fund updates of each fund, by the id of the fund. */
   fundUpdates: Record<string, Answer<ReleasedFundUpdate>>;
+  fundTax: Answer<FundTaxSummary>;
 };
 
 function list<T>(answer: Answer<T>) {
@@ -277,7 +387,7 @@ export async function renderTaxDetails(profile: Partial<MyTaxProfile> = {}, fund
 
 /** The page of the account, whose reads give a world. */
 export function renderUnits(world: Partial<UnitWorld> = {}) {
-  const { account, cash, holdings, funds, instructions, activity, fundUpdates }: UnitWorld = {
+  const { account, cash, holdings, funds, instructions, activity, fundUpdates, fundTax }: UnitWorld = {
     account: {},
     cash: {},
     holdings: [unitHolding],
@@ -285,6 +395,7 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
     instructions: [],
     activity: [],
     fundUpdates: {},
+    fundTax: [],
     ...world,
   };
   const { store } = renderAdvice(
@@ -293,6 +404,7 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
     {
       [`/accounts/${accountId}/cash-balance`]: () => Response.json({ accountId, currency: "NZD", cashBalance: 100, ...cash }),
       [`/accounts/${accountId}/holdings`]: list(holdings),
+      [`/accounts/${accountId}/fund-tax-summaries`]: list(fundTax),
       "/dealing-funds": list(funds),
       "/dealing-instructions": list(instructions),
       "/transactions": list(activity),
