@@ -1495,6 +1495,11 @@ public partial class BackOfficePageTests
                 return Task.FromResult(FundRuns());
             }
 
+            if (FundTaxRuns(tenantId) is { } runs)
+            {
+                return Task.FromResult(runs);
+            }
+
             return Task.FromResult<IReadOnlyList<ValuationRunItem>>([
                 new ValuationRunItem(Guid.NewGuid(), new DateOnly(2026, 3, 11), "Manual", 3, 1, 14, 2),
                 new ValuationRunItem(Guid.NewGuid(), new DateOnly(2026, 3, 10), "Scheduled", 2, 0, 5, 0)

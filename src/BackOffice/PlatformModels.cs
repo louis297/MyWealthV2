@@ -482,7 +482,8 @@ public sealed record InterestRunTotal(string Currency, int PostingCount, decimal
 public sealed record InterestRunPage(IReadOnlyList<InterestRunItem> Items, int Page, int PageSize, int TotalCount);
 
 /// <summary>A valuation run of a tenant (docs/features/valuation-run.md R22). From <paramref name="AccountsWaiting"/> on, the
-/// counts that are about its managed funds (fund-valuation R22, fund-units R37, fund-dealing R22, fund-charges R24).</summary>
+/// counts that are about its managed funds (fund-valuation R22, fund-units R37, fund-dealing R22, fund-charges R24,
+/// fund-pricing-errors R31, fund-income R26, fund-tax R26, fund-limits R13).</summary>
 public sealed record ValuationRunItem(
     Guid Id,
     DateOnly ThroughDate,
@@ -501,7 +502,18 @@ public sealed record ValuationRunItem(
     int UnitPricesHeld = 0,
     int InstructionsDealt = 0,
     int InstructionsRejected = 0,
-    int FundChargePayments = 0);
+    int FundChargePayments = 0,
+    int PricingErrorsApplied = 0,
+    int FundIncomeDays = 0,
+    int FundIncomeDaysIncomplete = 0,
+    int FundsIncomeWaiting = 0,
+    int FundAttributionDays = 0,
+    int FundTaxQuartersWorkedOut = 0,
+    int FundTaxQuartersHeld = 0,
+    int FundTaxLinesApplied = 0,
+    int FundLimitChecks = 0,
+    int FundLimitBreachesOpened = 0,
+    int FundLimitBreachesEnded = 0);
 
 public sealed record ValuationRunPage(IReadOnlyList<ValuationRunItem> Items, int Page, int PageSize, int TotalCount);
 

@@ -245,7 +245,7 @@ public partial class BackOfficePageTests
     }
 
     /// <summary>BO-F8: the six columns about funds, only for a tenant with a fund. A count that asks for attention is shown only
-    /// above 0.</summary>
+    /// above 0. The three columns after them are of back-office-fund-tax BO-T1.</summary>
     [Test]
     public async Task Configuration_ShowsTheCountsOfTheFundsInAValuationRun_OnlyForATenantWithAFund()
     {
@@ -253,10 +253,10 @@ public partial class BackOfficePageTests
         var section = ConfigSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/config"), "Valuation runs", "Advisory fee runs");
         var without = ConfigSection(await GetLedgerPageAsync($"/tenants/{TenantId}/config"), "Valuation runs", "Advisory fee runs");
 
-        Headers(section).ShouldBe([.. own, "Accounts waiting", "Funds", "Fund days", "Unit prices", "Dealt", "Fee payments"]);
-        Cells(section, $"data-valuation-run=\"{BusyRunId}\"").Skip(own.Length).ShouldBe(
+        Headers(section).Take(own.Length + 6).ShouldBe([.. own, "Accounts waiting", "Funds", "Fund days", "Unit prices", "Dealt", "Fee payments"]);
+        Cells(section, $"data-valuation-run=\"{BusyRunId}\"").Skip(own.Length).Take(6).ShouldBe(
             ["4", "3 1 failed 2 waiting", "8 5 incomplete", "6 published 7 held", "9 10 rejected", "11"]);
-        Cells(section, $"data-valuation-run=\"{QuietRunId}\"").Skip(own.Length).ShouldBe(["0", "3", "3", "0 published", "0", "0"]);
+        Cells(section, $"data-valuation-run=\"{QuietRunId}\"").Skip(own.Length).Take(6).ShouldBe(["0", "3", "3", "0 published", "0", "0"]);
         Regex.IsMatch(section, "mud-error-text[^>]*>1 failed<").ShouldBeTrue("a failed fund is in red");
         Regex.IsMatch(section, "mud-warning-text[^>]*>7 held<").ShouldBeTrue("a held price is in the warning colour");
         Headers(without).ShouldBe(own);
@@ -794,7 +794,7 @@ public partial class BackOfficePageTests
             return Task.FromResult<IReadOnlyList<ManagedFundItem>>(
                 tenantId == FundTenantId ? [BalancedFund, CashFund, OldFund]
                 : tenantId == UnpaidTenantId || tenantId == RegisterTenantId ? [CashFund with { TenantId = tenantId }]
-                : []);
+                : TaxFunds.Where(fund => fund.TenantId == tenantId).ToList());
         }
 
         public List<(Guid TenantId, Guid FundId)> FundBankAccountLists { get; } = [];
