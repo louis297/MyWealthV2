@@ -422,6 +422,19 @@ export const accountsApi = api.injectEndpoints({
     getDealingFunds: builder.query<PagedList<DealingFund>, void>({
       query: () => "/dealing-funds?pageSize=100",
     }),
+    /** customer-portal-fund-tax C156: the latest 8 released fund updates of each fund, by the id of the fund. A fund whose read failed
+     * is left out, and takes nothing from the others. */
+    getReleasedFundUpdates: builder.query<Record<string, PagedList<ReleasedFundUpdate>>, string[]>({
+      queryFn: async (managedFundIds, _api, _options, read) => {
+        const lists = await Promise.all(
+          managedFundIds.map(async (id) => {
+            const { data } = await read(`/dealing-funds/${id}/fund-updates?pageSize=8`);
+            return [id, data as PagedList<ReleasedFundUpdate> | undefined] as const;
+          }),
+        );
+        return { data: Object.fromEntries(lists.flatMap(([id, list]) => (list ? [[id, list]] : []))) };
+      },
+    }),
     /** customer-portal-fund-units C144: the newest 20 applications and redemptions on one account. */
     getAccountDealingInstructions: builder.query<PagedList<DealingInstruction>, string>({
       query: (accountId) => `/dealing-instructions?accountId=${encodeURIComponent(accountId)}&pageSize=20`,
@@ -448,6 +461,7 @@ export const {
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
   useGetDealingFundsQuery,
+  useGetReleasedFundUpdatesQuery,
   useGetAccountDealingInstructionsQuery,
   useGetActivityQuery,
   useGetAdvisoryFeeScheduleQuery,
