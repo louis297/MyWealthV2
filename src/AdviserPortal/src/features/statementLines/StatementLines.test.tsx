@@ -870,6 +870,48 @@ describe("A bank receipt of a fund (adviser-portal-managed-funds FU39)", () => {
     expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
+  const renderLine = (line: object) => {
+    stubBrowser(`/statement-lines/${lineId}`);
+    return renderFees(feeUser(), [{ path: "/statement-lines/:id", element: <StatementLineDetailPage /> }], `/statement-lines/${lineId}`,
+      serveLine(line, (request) => (path(request) === `/accounts/${accountId}` ? json(fundAccount) : undefined)));
+  };
+
+  it.each([["a payment", "Debit"], ["a refund", "Credit"]])(
+    "links %s of the tax of a fund to its quarter, with no action (adviser-portal-fund-tax FT38)", async (_case, direction) => {
+      renderLine({
+        ...fundLine, direction, status: "Matched", unmatchedReason: null, fundTaxQuarterId: "q-3",
+        match: { accountId, customerId: null, transactionId, method: "FundTaxPayment", at: "2028-01-21T09:40:17Z" },
+      });
+
+      expect(await screen.findByRole("link", { name: "Tax quarter" })).toHaveAttribute("href", `${F}/tax/quarters/q-3`);
+      expect(screen.getByText("Tax payment of a fund")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Tax payment" })).toHaveAttribute("href", `/transactions/${transactionId}`);
+      expect(screen.queryAllByRole("button")).toEqual([]);
+    });
+
+  const mayBeTax = "If this is the fund's payment to Inland Revenue, record it on the tax quarter it pays.";
+
+  it("says where a payment out that nobody recognised is recorded as the tax of a fund (adviser-portal-fund-tax FT38)", async () => {
+    renderLine({ ...fundLine, direction: "Debit", unmatchedReason: "UnknownPayment" });
+
+    expect(await screen.findByText(mayBeTax, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: `Tax quarters of ${fundName}` })).toHaveAttribute("href", `${F}/tax/quarters?open=true`);
+    expect(screen.getByRole("button", { name: "Ignore" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a payment out of the client money account", { managedFundId: null, managedFundName: null, fundBankAccountId: null }],
+    ["a payment out that was ignored", { status: "Ignored" }],
+    ["another reason", { unmatchedReason: "PaymentMismatch" }],
+    ["a receipt", { direction: "Credit" }],
+  ])("does not say so of %s (adviser-portal-fund-tax FT38)", async (_case, overrides) => {
+    renderLine({ ...fundLine, direction: "Debit", unmatchedReason: "UnknownPayment", ...overrides });
+
+    expect(await screen.findByText("Value date")).toBeInTheDocument();
+    expect(screen.queryByText(mayBeTax, { exact: false })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Tax quarters/ })).not.toBeInTheDocument();
+  });
+
   it("matches it by hand to an account of the fund only", async () => {
     stubBrowser(matchPath);
     const other = { ...fundAccount, id: "aaaaaaaa-0000-0000-0000-000000000002", name: "Example Balanced Fund NZD", currency: "NZD" };
