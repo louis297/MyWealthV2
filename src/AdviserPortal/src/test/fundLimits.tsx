@@ -80,3 +80,12 @@ export const openRecorded = (overrides: Record<string, unknown> = {}) =>
 /** The call and the route of a breach. */
 export const breachCall = (breach: { id: string }) => `${breachesCall}/${breach.id}`;
 export const breachPath = (breach: { id: string }) => `${L}/breaches/${breach.id}`;
+
+/** The list of the checks of the fund. */
+export const checksCall = `${F}/limit-checks`;
+
+/** fund-limits R31: the check of 2028-05-08 of the worked example, as the list has it. */
+export const checkRow = (overrides: Record<string, unknown> = {}) => ({
+  date: "2028-05-08", complete: true, lineCount: 8, outsideCount: 3, notCheckedCount: 0, unitsOnIssue: 812400, investorCount: 9,
+  largestInvestorPercent: 49.2206 as number | null, unknownPercent: 0 as number | null, ...overrides,
+});

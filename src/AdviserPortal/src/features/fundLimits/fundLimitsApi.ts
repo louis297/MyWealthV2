@@ -74,6 +74,22 @@ export type NewLimitBreachAssessment = {
   reportedOn: string | null;
 };
 
+/** fund-limits R31: the check of a day as the list has it. */
+export type LimitCheckSummary = {
+  date: string;
+  /** False when a limit of the day could not be checked. */
+  complete: boolean;
+  lineCount: number;
+  outsideCount: number;
+  notCheckedCount: number;
+  unitsOnIssue: number;
+  investorCount: number;
+  /** Null on a day with no unit on issue. */
+  largestInvestorPercent: number | null;
+  /** The share of the assets in no asset category. Null on a day whose mix was not worked out. */
+  unknownPercent: number | null;
+};
+
 /** The filters of the list of breaches. An empty one is not sent. */
 type BreachFilters = { status?: string; group?: string; source?: string; assessed?: string; from?: string; to?: string };
 
@@ -82,6 +98,13 @@ const base = (fundId: string) => `/managed-funds/${fundId}`;
 // Every read has the tag of the fund: what a person does to a breach changes the two counts of the fund too (fund-limits R34).
 export const fundLimitsApi = api.injectEndpoints({
   endpoints: (builder) => ({
+    getLimitChecks: builder.query<
+      PagedList<LimitCheckSummary>,
+      { fundId: string; from?: string; to?: string; outsideOnly?: boolean; page: number; pageSize: number }
+    >({
+      query: ({ fundId, ...args }) => `${base(fundId)}/limit-checks${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
     getLimitBreaches: builder.query<PagedList<LimitBreachSummary>, { fundId: string; page: number; pageSize: number } & BreachFilters>({
       query: ({ fundId, ...args }) => `${base(fundId)}/limit-breaches${query(args)}`,
       providesTags: ["ManagedFund"],
@@ -112,6 +135,7 @@ export const fundLimitsApi = api.injectEndpoints({
 });
 
 export const {
+  useGetLimitChecksQuery,
   useGetLimitBreachesQuery,
   useGetLimitBreachQuery,
   useRecordLimitBreachMutation,
