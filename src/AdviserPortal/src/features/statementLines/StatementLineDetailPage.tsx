@@ -39,10 +39,11 @@ export const adjustSentence = "Correct the account with an adjustment, then igno
 /** D50: a match the platform made for a payment, a returned payment or a recall is undone only by its flow. */
 // dividends D98: a receipt matched to a dividend offers no action either; nor does the interest of a fund's bank
 // (managed-funds R23), nor does the money of a dealing settlement (adviser-portal-fund-dealing UD28) or of a charge of
-// the fund (adviser-portal-fund-charges FC19), nor the firm's payment for a pricing error (adviser-portal-fund-pricing-errors PE36).
+// the fund (adviser-portal-fund-charges FC19), nor the firm's payment for a pricing error (adviser-portal-fund-pricing-errors PE36), nor the
+// tax payment of a fund or its refund (adviser-portal-fund-tax FT38).
 const platformMethods = [
   "Payment", "PaymentReturn", "Recall", "Settlement", "Dividend", "Interest", "DealingSettlement", "FundCharge",
-  "PricingErrorPayment",
+  "PricingErrorPayment", "FundTaxPayment",
 ];
 
 /** D35, D50: one bank statement line with its match, its last action and the actions its status allows (R23,
@@ -240,11 +241,26 @@ export function StatementLineDetailPage() {
                 <Link to={`/managed-funds/${line.managedFundId}/pricing-errors/${line.pricingErrorId}`} className={recordLinkClass}>Pricing error</Link>
               </DetailItem>
             ) : null}
+            {line.fundTaxQuarterId && line.managedFundId ? (
+              // adviser-portal-fund-tax FT38.
+              <DetailItem label="Tax quarter">
+                <Link to={`/managed-funds/${line.managedFundId}/tax/quarters/${line.fundTaxQuarterId}`} className={recordLinkClass}>Tax quarter</Link>
+              </DetailItem>
+            ) : null}
           </DetailGrid>
         </CardContent>
       </Card>
       {line.status === "Unmatched" && line.unmatchedReason === "SettlementMismatch" ? (
         <p className="text-sm">{settlementMismatchSentence(line.reference)}</p>
+      ) : null}
+      {line.status === "Unmatched" && line.unmatchedReason === "UnknownPayment" && !credit && line.managedFundId ? (
+        // adviser-portal-fund-tax FT38: a tax payment is recorded on its quarter, and not here.
+        <p className="text-sm">
+          If this is the fund&apos;s payment to Inland Revenue, record it on the tax quarter it pays.{" "}
+          <Link to={`/managed-funds/${line.managedFundId}/tax/quarters?open=true`} className={recordLinkClass}>
+            {`Tax quarters of ${line.managedFundName}`}
+          </Link>
+        </p>
       ) : null}
       {line.status === "Unmatched" && line.unmatchedReason === "RecallNotCovered" ? (
         <p className="text-sm">
@@ -332,6 +348,8 @@ function transactionLabel(method: string) {
       return "Fund charge";
     case "PricingErrorPayment":
       return "Firm's payment";
+    case "FundTaxPayment":
+      return "Tax payment";
     default:
       return "Deposit";
   }
