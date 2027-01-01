@@ -56,6 +56,13 @@ public static class RichSeedManagedFund
 
     public sealed record Investor(Guid AccountId, string AdviserEmail);
 
+    /// <summary>An account of an investor as it is planned: opened <paramref name="DaysBeforeStart"/> days before the start day with
+    /// <paramref name="Deposit"/>, and its application for the start day; none for the account that holds no unit.</summary>
+    public sealed record PlannedAccount(PlannedCustomer Customer, string Name, int DaysBeforeStart, decimal Deposit, decimal? Application);
+
+    /// <summary>The accounts of the investors in the order they are opened.</summary>
+    public static IReadOnlyList<PlannedAccount> PlanAccounts(RichSeedSettings settings, PeoplePlan people) => [];
+
     /// <summary>The first weekday on or after <see cref="PastDays"/> days before the run day: a weekend day is no pricing
     /// day.</summary>
     public static DateOnly StartDay(DateOnly runDay) => RichSeedCustodial.Weekday(runDay.AddDays(-PastDays));
