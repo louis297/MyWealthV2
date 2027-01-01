@@ -231,3 +231,39 @@ export const dueQuarter = (overrides: Record<string, unknown> = {}) =>
 export const refundQuarter = (overrides: Record<string, unknown> = {}) =>
   dueQuarter({ taxPayable: -42, payment: { ...noPayment, status: "Due", amount: 42, direction: "FromInlandRevenue" }, ...overrides });
 export const nothingToPay = (overrides: Record<string, unknown> = {}) => quarter({ taxPayable: 0, paymentStatus: "None", payment: noPayment, ...overrides });
+
+/** fund-tax §8.1: the tax line of C, who got units for the imputation credits. */
+export const taxLine = (overrides: Record<string, unknown> = {}) => ({
+  id: "l-c", ...holderC, attributedAmount: 549, ratePercent: 10.5, rateBasis: "Notified", investorRateNoticeId: "n-1", tax: 57.65, foreignTaxCredits: 60,
+  foreignTaxCreditsBroughtForward: 0, foreignTaxCreditsUsed: 57.65, foreignTaxCreditsCarriedForward: 2.35, foreignTaxCreditsForfeited: 0,
+  imputationCredits: 42, imputationCreditsUsed: 42, netTax: -42, outcome: "UnitsIssued", appliedRatePercent: 10.5, price: 1.042, heldBefore: 120000,
+  units: 40.3071, amount: -42, transactionId: "t-c", appliedAt: "2028-01-05T13:01:16Z", documents: { exitNotice: null }, ...overrides,
+});
+
+/** The line of E, who held no unit when the quarter was applied. */
+export const exitedLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({
+    id: "l-e", ...holderE, attributedAmount: 840, ratePercent: 28, rateBasis: "NotNotified", investorRateNoticeId: null, tax: 235.2, foreignTaxCredits: 0,
+    foreignTaxCreditsUsed: 0, foreignTaxCreditsCarriedForward: 0, imputationCredits: 70, imputationCreditsUsed: 70, netTax: 165.2, outcome: "Exited",
+    appliedRatePercent: 0, heldBefore: 0, units: 0, amount: 0, transactionId: null, ...overrides,
+  });
+
+/** A line of each of the other outcomes, and one of a unit holder whose last units went for the tax. */
+export const cancelledLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({
+    id: "l-b", attributedAmount: 615.75, ratePercent: 28, rateBasis: "NoIrdNumber", tax: 172.41, foreignTaxCredits: 0, foreignTaxCreditsUsed: 0,
+    foreignTaxCreditsCarriedForward: 0, imputationCredits: 0, imputationCreditsUsed: 0, netTax: 172.41, outcome: "UnitsCancelled", appliedRatePercent: 28,
+    units: 165.4511, amount: 172.4, transactionId: "t-b", ...overrides,
+  });
+export const zeroRatedLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({
+    id: "l-a", ratePercent: 0, tax: 0, foreignTaxCreditsUsed: 0, foreignTaxCreditsCarriedForward: 0, foreignTaxCreditsForfeited: 0, imputationCreditsUsed: 0,
+    netTax: 0, outcome: "ZeroRated", appliedRatePercent: 0, units: 0, amount: 0, transactionId: null, ...overrides,
+  });
+export const nothingLine = (overrides: Record<string, unknown> = {}) =>
+  taxLine({ id: "l-n", rateBasis: "NonResident", ratePercent: 28, netTax: 0, outcome: "NothingToAdjust", appliedRatePercent: 28, units: 0, amount: 0, transactionId: null, ...overrides });
+export const lastUnitsLine = (overrides: Record<string, unknown> = {}) =>
+  exitedLine({ id: "l-x", heldBefore: 20.5, units: 20.5, amount: 21.36, transactionId: "t-x", ...overrides });
+
+/** What a line has before its quarter is applied. */
+export const lineNotApplied = { outcome: null, appliedRatePercent: null, price: null, heldBefore: null, units: null, amount: null, transactionId: null, appliedAt: null };

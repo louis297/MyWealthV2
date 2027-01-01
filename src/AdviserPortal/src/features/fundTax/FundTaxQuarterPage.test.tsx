@@ -1,11 +1,14 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { chooseOption, optionsOf } from "@/test/chooseOption";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, problem } from "@/test/fees";
 import {
-  attributedFund, attributedReads, dueQuarter, heldQuarter, nothingToPay, quarter, quarterCall, quarterId, readyQuarter, refundQuarter, release, renderTax, T,
+  attributedFund, attributedReads, cancelledLine, dueQuarter, exitedLine, heldQuarter, holderC, holderE, lineNotApplied, nothingToPay, quarter, quarterCall, quarterId,
+  readyQuarter, refundQuarter, release, renderTax, T, taxLine,
 } from "@/test/fundTax";
-import { F, page, requestsOf } from "@/test/managedFunds";
+import { F, page, queriesTo, requestsOf, tableRows } from "@/test/managedFunds";
+import { numericColumns, numericOnly } from "@/test/numeric";
 import { formatInstant } from "@/shared/time/instant";
 
 const path = `${T}/quarters/${quarterId}`;
@@ -173,5 +176,135 @@ describe("The payment of a quarter (adviser-portal-fund-tax FT9, FT10)", () => {
     expect(days).not.toHaveClass(waits);
     expect(days.className).not.toMatch(/destructive|failed/);
     expect(block).toHaveTextContent(twoDays);
+  });
+});
+
+describe("The lines of a quarter (adviser-portal-fund-tax FT11)", () => {
+  const linesCall = `${quarterCall}/lines`;
+  const first = { page: "1", pageSize: "20" };
+  const open = (lines: unknown, search = "", item: unknown = quarter(), me = feeUser()) =>
+    renderTax(`${path}${search}`, { ...attributedReads, [quarterCall]: item, [linesCall]: lines }, me);
+  const table = () => screen.findByRole("table", { name: "Lines" });
+
+  it("show each account with its rate, its tax and what was done, in the order of the read", async () => {
+    const { requests } = open(page([taxLine(), exitedLine(), cancelledLine()]));
+
+    const lines = await table();
+    expect(tableRows(lines)).toEqual([
+      ["Customer", "Account", "Attributed", "Rate", "Tax", "Net tax", "Outcome", "For Inland Revenue", ""],
+      ["Customer C", "C NZD", "549.00000000", "10.5 %the rate the customer notified", "57.65", "-42.00", "Units issued for a tax credit40.3071 issued", "-42.00", "Working"],
+      ["Customer E", "E NZD", "840.00000000", "28 %no rate notified", "235.20", "165.20", "Left the fund: no tax for the quarter", "0.00", "Working"],
+      ["Customer C", "C NZD", "615.75000000", "28 %no IRD number held", "172.41", "172.41", "Units cancelled for the tax165.4511 cancelled", "172.40", "Working"],
+    ]);
+    expect(numericColumns(lines)).toEqual(numericOnly(["Attributed", "Tax", "Net tax", "For Inland Revenue"]));
+    expect(within(lines).getByRole("link", { name: "Customer E" })).toHaveAttribute("href", `/customers/${holderE.customerId}`);
+    expect(within(lines).getByRole("link", { name: "E NZD" })).toHaveAttribute("href", `/accounts/${holderE.accountId}`);
+    expect(queriesTo(requests, linesCall)).toEqual([first]);
+  });
+
+  it("say that a line is not applied yet", async () => {
+    open(page([taxLine(lineNotApplied)]), "", readyQuarter());
+
+    expect(tableRows(await table())[1]).toEqual(
+      ["Customer C", "C NZD", "549.00000000", "10.5 %the rate the customer notified", "57.65", "-42.00", "Not applied yet", "", "Working"],
+    );
+  });
+
+  it("open and shut the working of a line under its row, with no call", async () => {
+    const { requests } = open(page([taxLine(), exitedLine()]));
+
+    const lines = await table();
+    const sent = requests.length;
+    const button = within(lines).getAllByRole("button", { name: "Working" })[1];
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(within(lines).getByText("Attributed 70.00, used 70.00")).toBeInTheDocument();
+    expect(within(lines).queryByText("Attributed 42.00, used 42.00")).not.toBeInTheDocument();
+    fireEvent.click(button);
+    expect(within(lines).queryByText("Attributed 70.00, used 70.00")).not.toBeInTheDocument();
+    expect(requests).toHaveLength(sent);
+  });
+
+  it("are filtered by outcome and by basis, in the address, and go back to the first page", async () => {
+    const { requests, router } = open(page([taxLine()], 60), "?page=2");
+
+    await table();
+    expect(await optionsOf("Outcome")).toEqual([
+      "All", "Units cancelled for the tax", "Units issued for a tax credit", "Nothing to cancel or to issue", "Rate of 0 %: no tax worked out",
+      "Left the fund: no tax for the quarter",
+    ]);
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    await chooseOption("Outcome", "Units issued for a tax credit");
+    await chooseOption("Basis of the rate", "The rate the customer notified");
+    const asked = { outcome: "UnitsIssued", basis: "Notified" };
+    await waitFor(() => expect(queriesTo(requests, linesCall).at(-1)).toEqual({ ...asked, ...first }));
+    expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toEqual(asked);
+  });
+
+  it("go through their pages", async () => {
+    const { requests } = open(page([taxLine()], 41));
+
+    await table();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(queriesTo(requests, linesCall)).toEqual([first, { page: "2", pageSize: "20" }]));
+  });
+
+  it.each([
+    ["Outcome", "outcome=Late", { Outcome: ["Outcome must be one or more of UnitsCancelled, comma-separated."] }],
+    ["Basis of the rate", "basis=Late", { Basis: ["Basis must be one or more of Notified, comma-separated."] }],
+  ])("show a 400 at the filter %s", async (label, search, errors) => {
+    open(() => problem(400, { errors }), `?${search}`);
+
+    const words = await screen.findByText(Object.values(errors)[0][0]);
+    expect(words.closest("[data-slot=form-part]")).toContainElement(screen.getByLabelText(label));
+  });
+
+  it.each([
+    ["", "No account was attributed income in this quarter."],
+    ["?outcome=Exited", "No line matches these filters."],
+    [`?accountId=${holderC.accountId}`, "This account has no line in this quarter."],
+  ])("say with the address %s that there is none", async (search, words) => {
+    open(page([]), search);
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
+  it("are filtered by a count of the part Applied (adviser-portal-fund-tax FT8)", async () => {
+    const { requests } = open(page([taxLine()]));
+
+    const block = await section("Applied");
+    fireEvent.click(within(block).getByRole("link", { name: "2" }));
+    await waitFor(() => expect(queriesTo(requests, linesCall).at(-1)).toEqual({ outcome: "UnitsIssued", ...first }));
+    expect(within(block).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
+      ["UnitsCancelled", "UnitsIssued", "NothingToAdjust", "ZeroRated", "Exited"].map((outcome) => `${path}?outcome=${outcome}`),
+    );
+  });
+});
+
+describe("One tax line, the address of a quarter with accountId (adviser-portal-fund-tax FT13)", () => {
+  const linesCall = `${quarterCall}/lines`;
+
+  it("shows that line with its working open, and All lines drops it", async () => {
+    const { requests, router } = renderTax(`${path}?accountId=${holderC.accountId}`, { ...attributedReads, [quarterCall]: quarter(), [linesCall]: page([taxLine()]) });
+
+    const lines = await screen.findByRole("table", { name: "Lines" });
+    expect(queriesTo(requests, linesCall)).toEqual([{ accountId: holderC.accountId, page: "1", pageSize: "20" }]);
+    expect(within(lines).getByRole("button", { name: "Working" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(lines).getByText("Attributed 42.00, used 42.00")).toBeInTheDocument();
+    expect(screen.getByText(/^Only one account\./)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "All lines" }));
+    await waitFor(() => expect(queriesTo(requests, linesCall).at(-1)).toEqual({ page: "1", pageSize: "20" }));
+    expect(router.state.location.search).toBe("");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Working" })).toHaveAttribute("aria-expanded", "false"));
+  });
+
+  it("links to the days of the quarter for that account, for both roles", async () => {
+    renderTax(`${path}?accountId=${holderC.accountId}`, { ...attributedReads, [quarterCall]: quarter(), [linesCall]: page([taxLine()]) }, officer());
+
+    expect(await screen.findByRole("link", { name: "Days of this quarter" })).toHaveAttribute(
+      "href", `${T}/attributions?from=2027-12-29&to=2027-12-31&accountId=${holderC.accountId}`,
+    );
   });
 });

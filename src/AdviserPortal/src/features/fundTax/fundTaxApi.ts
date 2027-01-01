@@ -158,6 +158,35 @@ export type FundTaxQuarter = FundTaxQuarterSummary & {
   rowVersion: string;
 };
 
+/** fund-tax R40, §8.1: the tax of one Account for a quarter. The fields from `outcome` on are null until the quarter is applied. */
+export type FundTaxLine = {
+  id: string;
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  attributedAmount: number;
+  ratePercent: number;
+  rateBasis: string;
+  tax: number;
+  foreignTaxCredits: number;
+  foreignTaxCreditsBroughtForward: number;
+  foreignTaxCreditsUsed: number;
+  foreignTaxCreditsCarriedForward: number;
+  foreignTaxCreditsForfeited: number;
+  imputationCredits: number;
+  imputationCreditsUsed: number;
+  netTax: number;
+  outcome: string | null;
+  appliedRatePercent: number | null;
+  price: number | null;
+  heldBefore: number | null;
+  units: number | null;
+  amount: number | null;
+  transactionId: string | null;
+  appliedAt: string | null;
+};
+
 /** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
 type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
