@@ -46,6 +46,8 @@ export type StatementLine = FundOfRecord & {
   dealingSettlementFundId?: string | null;
   /** fund-charges R40: the payment of a charge of the fund that this debit paid. */
   fundChargePaymentId?: string | null;
+  /** fund-tax R42: the fund tax quarter whose tax this line paid to Inland Revenue, or refunded. */
+  fundTaxQuarterId?: string | null;
   /** fund-pricing-errors R44: the pricing error that the firm paid the fund for with this line. */
   pricingErrorId?: string | null;
   /** migration-batches R30: the migration batch this line funds. */
@@ -58,6 +60,12 @@ export type StatementLine = FundOfRecord & {
 };
 
 export type StatementLineListArgs = { status: string; direction?: string; kind?: string; page?: number };
+
+/** The unmatched lines of some bank accounts of a fund, in the order of the accounts. `isCut`: an account may have more. */
+export type UnmatchedFundLines = { lines: StatementLine[]; isCut: boolean };
+
+/** The most lines that one call gives. */
+const mostLines = 100;
 
 export type NoteAction = "ignore" | "request-return" | "unmatch";
 
@@ -76,6 +84,22 @@ export const statementLinesApi = api.injectEndpoints({
         params.set("page", String(page ?? 1));
         params.set("pageSize", "20");
         return `/statement-lines?${params.toString()}`;
+      },
+      providesTags: ["StatementLine"],
+    }),
+    // adviser-portal-fund-tax FT17: one call for each account, since the list takes one. It fails when one of them does.
+    getUnmatchedFundLines: builder.query<UnmatchedFundLines, { fundBankAccountIds: string[]; direction: string }>({
+      queryFn: async ({ fundBankAccountIds, direction }, _api, _options, send) => {
+        const answers = await Promise.all(
+          fundBankAccountIds.map((id) =>
+            send(`/statement-lines?status=Unmatched&fundBankAccountId=${id}&direction=${direction}&pageSize=${mostLines}`)),
+        );
+        const error = answers.find((answer) => answer.error)?.error;
+        if (error) {
+          return { error };
+        }
+        const pages = answers.map((answer) => (answer.data as PagedList<StatementLine>).items);
+        return { data: { lines: pages.flat(), isCut: pages.some((items) => items.length >= mostLines) } };
       },
       providesTags: ["StatementLine"],
     }),
@@ -108,6 +132,7 @@ export const statementLinesApi = api.injectEndpoints({
 
 export const {
   useGetStatementLinesQuery,
+  useGetUnmatchedFundLinesQuery,
   useGetStatementLineQuery,
   useMatchStatementLineMutation,
   useNoteStatementLineMutation,

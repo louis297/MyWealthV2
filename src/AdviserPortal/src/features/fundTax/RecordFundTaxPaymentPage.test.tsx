@@ -87,7 +87,7 @@ describe("The lines the form lists (adviser-portal-fund-tax FT17)", () => {
 
     const lines = await table();
     expect(tableRows(lines)).toEqual([
-      ["", "Value date", "Amount", "Reference", "Other party", "Bank account"],
+      ["Choose", "Value date", "Amount", "Reference", "Other party", "Bank account"],
       ["", "2028-01-20", "120.53 NZD", "PIE Q3", "Inland Revenue", "SIM-FUND-NZD"],
       ["", "2028-01-19", "120.53 NZD", "—", "—", "SIM-FUND-OLD"],
     ]);

@@ -1,9 +1,10 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
-import { DetailItem, Muted, recordLinkClass, Section } from "@/components/portal";
+import { DetailItem, Messages, Muted, recordLinkClass, Section } from "@/components/portal";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { isNotFound } from "@/features/dueDiligence/problems";
-import { type FundTaxQuarter, useGetFundTaxQuarterQuery } from "@/features/fundTax/fundTaxApi";
+import { type FundTaxQuarter, useGetFundTaxQuarterQuery, useReleaseFundTaxQuarterMutation } from "@/features/fundTax/fundTaxApi";
 import { FundTaxLines } from "@/features/fundTax/FundTaxLines";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
 import {
@@ -18,6 +19,8 @@ import {
   twoDaysSentence,
 } from "@/features/fundTax/fundTaxText";
 import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
+import { QuarterNotFound } from "@/features/fundTax/QuarterNotFound";
+import { FundDialog } from "@/features/managedFunds/FundDialog";
 import { formatUnitPrice, waitsClass } from "@/features/managedFunds/fundText";
 import { formatUnits } from "@/features/managedFunds/units";
 import { formatMoney } from "@/shared/format/money";
@@ -206,29 +209,68 @@ function Payment({ quarter, actions }: { quarter: FundTaxQuarter; actions?: Reac
   );
 }
 
+/** FT14: one TenantAdmin has a held quarter applied as it was worked out, and says why. */
+function Release({ quarter, onDone, onConflict }: { quarter: FundTaxQuarter; onDone: () => void; onConflict: () => void }) {
+  const { fund } = useFundTaxPage();
+  const [release] = useReleaseFundTaxQuarterMutation();
+  const [isAsking, setIsAsking] = useState(false);
+  return (
+    <>
+      <Button type="button" size="sm" onClick={() => setIsAsking(true)}>Release</Button>
+      {isAsking ? (
+        <FundDialog
+          title="Release this quarter?"
+          sentences={[
+            "The quarter is applied as it was worked out, when the valuation run next deals a pricing day of the fund. Units are cancelled and issued on figures that leave something out.",
+            "The platform states no amount for what is missing. A release cannot be taken back.",
+          ]}
+          fields={[{ name: "Reason", label: "Reason", kind: "text", missing: "Give a reason.", maxLength: 500 }]}
+          action="Release"
+          send={({ Reason }) =>
+            release({ fundId: fund.id, quarterId: quarter.id, body: { reason: Reason, rowVersion: quarter.rowVersion } }).unwrap()}
+          onDone={onDone}
+          onConflict={onConflict}
+          onClose={() => setIsAsking(false)}
+        >
+          <IncompleteDays days={quarter.incompleteDays} />
+        </FundDialog>
+      ) : null}
+    </>
+  );
+}
+
 function QuarterOfFund({ quarterId }: { quarterId: string }) {
-  const { fund, base } = useFundTaxPage();
-  const { data, error } = useGetFundTaxQuarterQuery({ fundId: fund.id, quarterId });
+  const { fund, base, mayWrite, readAgain } = useFundTaxPage();
+  const { data, error, refetch } = useGetFundTaxQuarterQuery({ fundId: fund.id, quarterId });
+  const [messages, setMessages] = useState<string[]>([]);
 
   if (isNotFound(error)) {
-    return (
-      <div className="flex flex-col gap-1 text-sm">
-        <Muted>This quarter was not found.</Muted>
-        <p>
-          <Link to={`${base}/quarters`} className={recordLinkClass}>All quarters</Link>
-        </p>
-      </div>
-    );
+    return <QuarterNotFound />;
   }
   if (!data) {
     return <Muted>{error ? "The quarter could not be read." : "Loading…"}</Muted>;
   }
+
+  function onConflict() {
+    setMessages(["Another person changed this quarter. It is below as it is now."]);
+    void refetch();
+    readAgain();
+  }
+
+  // `allowed` is the same for every role, so a page asks who reads it too.
+  const release = mayWrite && data.allowed.includes("Release") ? (
+    <Release quarter={data} onDone={() => setMessages([])} onConflict={onConflict} />
+  ) : null;
+  const record = mayWrite && data.allowed.includes("RecordPayment") ? (
+    <Link to={`${base}/quarters/${data.id}/record-payment`} className={cn(buttonVariants({ size: "sm" }))}>Record the payment</Link>
+  ) : null;
   return (
     <div className="flex flex-col gap-6">
-      <Head quarter={data} />
+      <Messages messages={messages} />
+      <Head quarter={data} actions={release} />
       <WorkedOut quarter={data} />
       {data.status === "Applied" ? <Applied quarter={data} /> : null}
-      <Payment quarter={data} />
+      <Payment quarter={data} actions={record} />
       <FundTaxLines quarter={data} />
     </div>
   );
