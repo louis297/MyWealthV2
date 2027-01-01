@@ -1,13 +1,24 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { accountId } from "@/test/advice";
 import {
   confirmation,
   confirmationFile,
+  dealingFund,
   dealt,
   fundId,
   instruction,
+  notice,
+  noticeFile,
+  pricingErrorMoney,
+  pricingErrorUnits,
   redemption,
   renderUnits,
+  savedFiles,
+  taxCancellation,
+  taxIssue,
+  taxLine,
+  taxSummary,
   unitCancellation,
   unitIssue,
   type UnitWorld,
@@ -89,6 +100,90 @@ describe("the Unit Confirmation (customer-portal-fund-units C150)", () => {
   });
 });
 
+describe("the activity of a pricing error and of the tax of a fund (customer-portal-fund-tax C158 to C163)", () => {
+  const atNoCost = "North Balanced Fund. Issued at no cost to you.";
+  const withdrawable = "North Balanced Fund. This money can be withdrawn once the fund has paid it.";
+  const quarter = "North Balanced Fund, quarter 2027-12-29 to 2027-12-31";
+
+  it("says that units were issued for a pricing error, at no cost, with no price, no pricing day and no amount (C158)", async () => {
+    const { rows } = await activityOf({ activity: [pricingErrorUnits()] });
+
+    expect(rows).toEqual([{ label: "Units issued for a pricing error: 88.7397 NBF", lines: [atNoCost], amount: "" }]);
+  });
+
+  it("says that a compensation was paid, with its amount and when it can be withdrawn (C159)", async () => {
+    const { rows } = await activityOf({ activity: [pricingErrorMoney()] });
+
+    expect(rows).toEqual([{ label: "Compensation for a pricing error", lines: [withdrawable], amount: "14.65 NZD" }]);
+  });
+
+  it("links the Pricing Error Notice on both rows once it is made, and downloads the file (C160)", async () => {
+    const saved = savedFiles();
+    const documents = notice("Succeeded");
+    const { section, sent } = await activityOf({ activity: [pricingErrorMoney({ documents }), pricingErrorUnits({ documents })] });
+
+    const links = within(section).getAllByRole("button", { name: "Pricing error notice" });
+    expect(links.map((link) => link.closest("tr"))).toEqual(within(section).getAllByRole("row").slice(1));
+    fireEvent.click(links[1]);
+    await waitFor(() => expect(saved).toEqual(["report.pdf"]));
+    expect(sent().filter((call) => call.includes("/reports/"))).toEqual([noticeFile]);
+  });
+
+  it.each(["Queued", "Running", "Failed"])("neither links nor names a notice that is %s (C160)", async (status) => {
+    const documents = notice(status);
+    const { rows, section } = await activityOf({ activity: [pricingErrorMoney({ documents }), pricingErrorUnits({ documents })] });
+
+    expect(rows.map((row) => row.lines)).toEqual([[withdrawable], [atNoCost]]);
+    expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says that units were cancelled for the tax of a quarter, with the pricing day and no amount (C161)", async () => {
+    const { rows } = await activityOf({ activity: [taxCancellation()] });
+
+    expect(rows).toEqual([
+      { label: "Units cancelled for tax: 165.4511 NBF at 1.0420", lines: [quarter, "Pricing day 2028-01-03"], amount: "" },
+    ]);
+  });
+
+  it("says of a Customer who left that all the units of the account were cancelled (C161)", async () => {
+    const { rows } = await activityOf({ holdings: [], activity: [taxCancellation({ outcome: "Exited" })] });
+
+    expect(rows).toEqual([
+      {
+        label: "Units cancelled for tax: 165.4511 NBF at 1.0420",
+        lines: [quarter, "Pricing day 2028-01-03", "The fund treated you as having left. All the units of this account were cancelled."],
+        amount: "",
+      },
+    ]);
+  });
+
+  it("says that units were issued for the tax credit of a quarter (C162)", async () => {
+    const { rows } = await activityOf({ activity: [taxIssue()] });
+
+    expect(rows).toEqual([
+      { label: "Units issued for a tax credit: 40.3071 NBF at 1.0420", lines: [quarter, "Pricing day 2028-01-03"], amount: "" },
+    ]);
+  });
+
+  it("keeps the row of a dealt application, and links its Unit Confirmation on no other row (C163)", async () => {
+    const { rows, section } = await activityOf({
+      activity: [taxCancellation(), taxIssue(), pricingErrorUnits(), unitIssue({ documents: confirmation("Succeeded") })],
+    });
+
+    expect(rows.at(-1)).toEqual({
+      label: "Units issued: 9,245.5621 NBF at 1.0816",
+      lines: ["Pricing day 2027-02-15", "Unit confirmation"],
+      amount: "-10,000.00 NZD",
+    });
+    expect(rows.slice(0, -1).map((row) => row.label)).toEqual([
+      "Units cancelled for tax: 165.4511 NBF at 1.0420",
+      "Units issued for a tax credit: 40.3071 NBF at 1.0420",
+      "Units issued for a pricing error: 88.7397 NBF",
+    ]);
+    expect(within(section).getAllByRole("button", { name: "Unit confirmation" })).toHaveLength(1);
+  });
+});
+
 describe("the page of an account only reads (customer-portal-fund-units C151)", () => {
   /** An account with a row of each kind of this cut. */
   const full: Partial<UnitWorld> = {
@@ -144,5 +239,65 @@ describe("the page of an account only reads (customer-portal-fund-units C151)", 
     // One of the two that fails takes nothing from the other.
     expect(await read({ funds: answer, instructions: [instruction()] })).toContain("Waiting for its price");
     expect(await read({ instructions: answer })).toContain("Units of North Balanced Fund");
+  });
+});
+
+describe("the page of an account only reads the tax and the updates of a fund (customer-portal-fund-tax C171)", () => {
+  const exited = taxLine({ outcome: "Exited", units: 0, documents: { exitNotice: { executionId: "e-exit", status: "Succeeded" } } });
+  /** An account with everything of this cut: a fund update, two tax years, and the four rows of the activity. */
+  const full: Partial<UnitWorld> = {
+    funds: [dealingFund({ latestFundUpdate: "2027-12-31" })],
+    fundUpdates: { [fundId]: [{ quarterEnd: "2027-12-31", releasedAt: "2028-02-10T20:30:00Z" }] },
+    fundTax: [taxSummary({ taxYear: 2029, final: false }), taxSummary({ lines: [exited] })],
+    activity: [taxCancellation(), taxIssue(), pricingErrorUnits({ documents: notice("Succeeded") }), pricingErrorMoney()],
+  };
+  const titles = ["Fund updates", "Fund tax"];
+  const headings = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+  const reads = (sent: () => string[]) => sent().filter((call) => /fund-updates|fund-tax/.test(call)).map((call) => call.split("?")[0]);
+
+  it("has no form and no control but the choice of the tax year and the downloads, and sends only GET", async () => {
+    const { sent } = await activityOf(full);
+    const main = screen.getByRole("main");
+
+    expect(headings()).toEqual(expect.arrayContaining(titles));
+    expect(main.querySelectorAll("form, textarea")).toHaveLength(0);
+    const controls = [...main.querySelectorAll("input, select, button")].filter((control) => control.closest("section"));
+    expect(controls.filter((control) => control.tagName === "BUTTON" && control.getAttribute("role") !== "combobox").map((button) => button.textContent))
+      .toEqual(["Download", "Pricing error notice"]);
+    expect(within(main).getAllByRole("combobox").map((choice) => choice.id)).toEqual(["fund-tax-year"]);
+    expect(controls.filter((control) => control.tagName !== "BUTTON" && control.getAttribute("aria-hidden") !== "true")).toEqual([]);
+    expect(sent().filter((call) => !call.startsWith("GET "))).toEqual([]);
+    expect(sent().filter((call) => /^GET \/managed-funds\b|\/fund-tax-lines\b/.test(call))).toEqual([]);
+    expect(reads(sent).sort()).toEqual([`GET /accounts/${accountId}/fund-tax-summaries`, `GET /dealing-funds/${fundId}/fund-updates`]);
+  });
+
+  it.each([
+    ["is refused", () => new Response("", { status: 403 })],
+    ["is not found", () => new Response("", { status: 404 })],
+    ["fails", () => new Response("", { status: 500 })],
+    ["does not arrive", () => Response.error()],
+  ])("is the page of today when a read %s", async (_case, answer) => {
+    const read = async (world: Partial<UnitWorld>) => {
+      const { sent } = await activityOf({ ...full, ...world });
+      expect(reads(sent)).toHaveLength(2);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      const page = { headings: headings(), text: screen.getByRole("main").textContent };
+      cleanup();
+      return page;
+    };
+
+    const today = await read({ fundUpdates: { [fundId]: [] }, fundTax: [] });
+    expect(today.headings).toContain("Activity");
+    expect(titles.filter((title) => today.headings.includes(title))).toEqual([]);
+    expect(await read({ fundUpdates: { [fundId]: answer }, fundTax: answer })).toEqual(today);
+    // One of the two that fails takes nothing from the other.
+    expect((await read({ fundTax: answer })).headings).toContain("Fund updates");
+    expect((await read({ fundUpdates: { [fundId]: answer } })).headings).toContain("Fund tax");
+  });
+
+  it("sends neither read for an account held elsewhere", async () => {
+    const { sent } = await activityOf({ ...full, account: { custodyMode: "External" } });
+    expect(reads(sent)).toEqual([]);
+    expect(titles.filter((title) => headings().includes(title))).toEqual([]);
   });
 });

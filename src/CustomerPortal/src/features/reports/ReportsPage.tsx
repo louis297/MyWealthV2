@@ -3,6 +3,7 @@ import { useAppSelector } from "@/app/hooks";
 import { CheckField, Messages, Muted, Page, PageHeading, Section, SelectField, StatusBadge, type StatusTone, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
+import { NoticesPanel } from "@/features/reports/NoticesPanel";
 import { type PeriodChoice, type PeriodDates, periodChoices, periodDates, periodLine } from "@/features/reports/performancePeriod";
 import { downloadExecution, runsByPerson } from "@/features/reports/reportDownload";
 import { type StatementChoice, statementChoices, statementDates } from "@/features/reports/statementPeriod";
@@ -19,6 +20,9 @@ import { isTaxYearClosed, reportableTaxYears, taxYearLabel } from "@/shared/time
 const customerTransactions = "customer-transactions";
 /** The reports whose form is one tax year: the FIF Report (C50) and the Tax Year Income Summary (C52). */
 const taxYearReports = ["customer-fif", "customer-income-summary"];
+/** The report whose form is a tax year with no mark of a closed one (customer-portal-fund-tax C172): a quarter whose tax was applied
+ * never changes, so the close of a tax year says nothing about it. */
+const fundTaxStatement = "customer-fund-tax-statement";
 /** The report whose form is the period form (C88). */
 const performanceReport = "customer-performance";
 /** The report whose form is the statement form (C99). */
@@ -37,6 +41,11 @@ function periodSummary(parameters: Record<string, unknown> | undefined): string 
     return `${dates.from} to ${dates.to}`;
   }
   return dates.from ? `From ${dates.from}` : dates.to ? null : "Since the first day";
+}
+
+/** customer-portal-fund-tax C174: the tax year of a run of the Fund Tax Statement. */
+function taxYearSummary(parameters: Record<string, unknown> | undefined): string | null {
+  return typeof parameters?.taxYear === "number" ? `Tax year ${parameters.taxYear}` : null;
 }
 
 /** The messages of a 400 problem body, or none. */
@@ -95,11 +104,12 @@ export function ReportsPage() {
     { customerId: me?.id ?? "", taxYear: taxYears[0] ?? 0 },
     { skip: !closeDateAsked || !me || taxYears.length === 0 },
   );
-  const closedThrough = closeDate.isError || !closeDate.currentData ? undefined : closeDate.currentData.closedThrough;
-
   const selected = reports.data?.find((item) => item.id === selectedId);
   const transactions = selected?.code === customerTransactions;
-  const taxYearForm = selected !== undefined && taxYearReports.includes(selected.code);
+  const fundTaxForm = selected?.code === fundTaxStatement;
+  const markedForm = selected !== undefined && taxYearReports.includes(selected.code);
+  const taxYearForm = markedForm || fundTaxForm;
+  const closedThrough = !markedForm || closeDate.isError ? undefined : closeDate.currentData?.closedThrough;
   const periodForm = selected?.code === performanceReport;
   const statementForm = selected?.code === statementReport;
   const known = transactions || taxYearForm || periodForm || statementForm;
@@ -114,6 +124,7 @@ export function ReportsPage() {
   const periodReportIds = new Set(
     reports.data?.filter((item) => item.code === performanceReport || item.code === statementReport).map((item) => item.id) ?? [],
   );
+  const fundTaxStatementId = reports.data?.find((item) => item.code === fundTaxStatement)?.id;
   const attempts = useRef(0);
   const refetchExecution = polled.refetch;
 
@@ -222,7 +233,13 @@ export function ReportsPage() {
               ))}
             </SelectField>
           ) : null}
-          {taxYearForm && closedThrough !== undefined && taxYear !== "" ? (
+          {fundTaxForm ? (
+            <Muted>
+              The statement can be made once each fund has applied its tax through the end of the tax year. It covers all your
+              accounts.
+            </Muted>
+          ) : null}
+          {closedThrough !== undefined && taxYear !== "" ? (
             <Muted>
               {isTaxYearClosed(Number(taxYear), closedThrough)
                 ? "Closed: your adviser's firm has closed its records for this tax year. While they stay closed, no transaction of this tax year can be added, changed or removed."
@@ -363,6 +380,7 @@ export function ReportsPage() {
             <li key={item.id} className="flex items-center gap-2 text-sm">
               <StatusBadge status={item.status} tone={runTone(item.status)} />
               {periodReportIds.has(item.reportId) ? <span>{periodSummary(item.parameters)}</span> : null}
+              {item.reportId === fundTaxStatementId ? <span>{taxYearSummary(item.parameters)}</span> : null}
               {item.status === "Succeeded" ? (
                 <Button type="button" size="sm" variant="outline" onClick={() => void onDownload(item.id)}>
                   Download
@@ -375,6 +393,7 @@ export function ReportsPage() {
           <Button type="button" variant="outline" onClick={() => setPage((current) => current + 1)}>Next</Button>
         ) : null}
       </Section>
+      <NoticesPanel reports={reports.data ?? []} />
     </Page>
   );
 }

@@ -2,6 +2,9 @@ import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
 import { DealingInstructionsSection, isUnpaidRedemption } from "@/features/accounts/DealingInstructionsSection";
+import { fundEntryLabel, FundEntryLines, isFundEntry } from "@/features/accounts/FundEntryLines";
+import { FundTaxSection } from "@/features/accounts/FundTaxSection";
+import { FundUpdatesSection } from "@/features/accounts/FundUpdatesSection";
 import { TradeDocumentLink } from "@/features/accounts/TradeDocumentLink";
 import { UnitHoldingLines } from "@/features/accounts/UnitHoldingLines";
 import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge, type StatusTone } from "@/components/portal";
@@ -572,6 +575,8 @@ export function AccountDetailPage() {
         ) : null}
       </Section>
       {custodial ? <DealingInstructionsSection accountId={id} /> : null}
+      {custodial ? <FundUpdatesSection funds={holdingsItems.flatMap((holding) => fundOf(holding) ?? [])} /> : null}
+      {custodial ? <FundTaxSection accountId={id} /> : null}
       {custodial && shownOrders.length > 0 ? (
         <Section title="Orders">
           <Card className="gap-0 py-0">
@@ -681,7 +686,7 @@ export function AccountDetailPage() {
                   {activityItems.map((row) => (
                     <TableRow key={row.id}>
                       <TableCell>
-                        {fillLabel(row) ?? typeLabel(row)}
+                        {fillLabel(row) ?? fundEntryLabel(row) ?? typeLabel(row)}
                         {transferLine(row) ? <p className="text-muted-foreground text-xs">{transferLine(row)}</p> : null}
                         {row.migration && (row.type === "Opening" || row.type === "OpeningHoldings") ? (
                           <p className="text-muted-foreground text-xs">
@@ -706,7 +711,8 @@ export function AccountDetailPage() {
                         {fillLabel(row) && row.execution && row.type === "Reversal" ? (
                           <TradeDocumentLink name="Cancellation notice" document={row.execution.documents?.cancellation} />
                         ) : null}
-                        {row.unitDealing ? (
+                        <FundEntryLines row={row} />
+                        {row.unitDealing && !isFundEntry(row) ? (
                           <>
                             <p className="text-muted-foreground text-xs">{`Pricing day ${row.unitDealing.pricingDay}`}</p>
                             <TradeDocumentLink name="Unit confirmation" document={row.unitDealing.documents.confirmation} />

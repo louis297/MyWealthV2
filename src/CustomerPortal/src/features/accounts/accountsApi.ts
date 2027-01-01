@@ -143,6 +143,60 @@ export type DealingFund = {
   symbol: string;
   /** The latest published unit price and its pricing day, or null before the first. */
   lastPrice: { date: string; price: number } | null;
+  /** fund-update R42: the latest quarter end whose fund update is released, or null. */
+  latestFundUpdate: string | null;
+};
+
+/** fund-update R42: a released fund update of a fund. */
+export type ReleasedFundUpdate = { quarterEnd: string; releasedAt: string };
+
+/** fund-tax R41: the tax of the account for an applied quarter of a fund. The units, the price and the amount are null when nothing
+ * was cancelled or issued. */
+export type FundTaxLine = {
+  id: string;
+  from: string;
+  to: string;
+  /** 8 decimals; below 0 it is a loss. */
+  attributedAmount: number;
+  ratePercent: number;
+  rateBasis: string;
+  tax: number;
+  foreignTaxCreditsUsed: number;
+  imputationCreditsUsed: number;
+  netTax: number;
+  outcome: string;
+  price: number | null;
+  units: number | null;
+  /** What the fund owes Inland Revenue for the line; on an `Exited` one the value of the units that were cancelled. */
+  amount: number | null;
+  documents: { exitNotice: { executionId: string; status: string } | null };
+};
+
+/** fund-tax-statements R49: the tax of the account for a tax year in one fund, in NZD, with its lines, oldest first. */
+export type FundTaxSummary = {
+  managedFundId: string;
+  managedFundName: string;
+  symbol: string;
+  taxYear: number;
+  certificateReference: string;
+  through: string;
+  final: boolean;
+  attributedIncome: number;
+  grossTax: number;
+  foreignTaxCreditsUsed: number;
+  imputationCreditsUsed: number;
+  netTax: number;
+  foreignTaxCreditsNotUsed: number;
+  zeroRatedIncome: number;
+  zeroRatedForeignTaxCredits: number;
+  zeroRatedImputationCredits: number;
+  exitPayment: number;
+  unitsCancelled: number;
+  unitsIssued: number;
+  rateAtYearEnd: number;
+  rateChanged: boolean;
+  byRate: { ratePercent: number; attributedIncome: number; grossTax: number; creditsUsed: number; netTax: number }[];
+  lines: FundTaxLine[];
 };
 
 /** fund-dealing R41: an application or a redemption of the Customer. The units, the price and the amount are null until it is
@@ -256,16 +310,24 @@ export type Activity = {
     exDate: string | null;
     paymentDate: string | null;
   } | null;
-  /** fund-dealing R45: the deal behind a UnitIssue or a UnitCancellation, its units above 0 for both; otherwise null. */
+  /** fund-dealing R45: the deal behind a UnitIssue or a UnitCancellation, its units above 0 for both; otherwise null. Units moved for
+   * a pricing error or for tax have no instruction. */
   unitDealing?: {
     managedFundId: string;
     managedFundName: string;
-    dealingInstructionId: string;
+    dealingInstructionId: string | null;
     pricingDay: string;
     unitPrice: number;
     units: number;
     documents: UnitDocuments;
   } | null;
+  /** fund-pricing-errors R44: what the account was given for a pricing error of a fund, with its notice; otherwise null. */
+  pricingErrorCompensation?: {
+    managedFundName: string;
+    documents: { notice: { executionId: string; status: string } | null };
+  } | null;
+  /** fund-tax R42: the quarter whose tax cancelled the units or whose credit issued them; otherwise null. */
+  fundTax?: { managedFundName: string; from: string; to: string; outcome: string } | null;
   /** corporate-actions R37: the event behind an entitlement posting; otherwise null. */
   corporateAction?: {
     id: string;
@@ -409,6 +471,23 @@ export const accountsApi = api.injectEndpoints({
     getDealingFunds: builder.query<PagedList<DealingFund>, void>({
       query: () => "/dealing-funds?pageSize=100",
     }),
+    /** customer-portal-fund-tax C156: the latest 8 released fund updates of each fund, by the id of the fund. A fund whose read failed
+     * is left out, and takes nothing from the others. */
+    getReleasedFundUpdates: builder.query<Record<string, PagedList<ReleasedFundUpdate>>, string[]>({
+      queryFn: async (managedFundIds, _api, _options, read) => {
+        const lists = await Promise.all(
+          managedFundIds.map(async (id) => {
+            const { data } = await read(`/dealing-funds/${id}/fund-updates?pageSize=8`);
+            return [id, data as PagedList<ReleasedFundUpdate> | undefined] as const;
+          }),
+        );
+        return { data: Object.fromEntries(lists.flatMap(([id, list]) => (list ? [[id, list]] : []))) };
+      },
+    }),
+    /** customer-portal-fund-tax C164: the tax of an own account, the latest tax year first. */
+    getFundTaxSummaries: builder.query<PagedList<FundTaxSummary>, string>({
+      query: (id) => `/accounts/${id}/fund-tax-summaries?pageSize=20`,
+    }),
     /** customer-portal-fund-units C144: the newest 20 applications and redemptions on one account. */
     getAccountDealingInstructions: builder.query<PagedList<DealingInstruction>, string>({
       query: (accountId) => `/dealing-instructions?accountId=${encodeURIComponent(accountId)}&pageSize=20`,
@@ -435,6 +514,8 @@ export const {
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
   useGetDealingFundsQuery,
+  useGetReleasedFundUpdatesQuery,
+  useGetFundTaxSummariesQuery,
   useGetAccountDealingInstructionsQuery,
   useGetActivityQuery,
   useGetAdvisoryFeeScheduleQuery,

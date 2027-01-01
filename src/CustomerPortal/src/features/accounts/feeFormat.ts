@@ -4,13 +4,15 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /**
  * customer-portal-advisory-fees C63: an amount of up to 8 decimals rounded half away from zero to the currency's
- * minor unit, as "98.55 NZD". The rounding is done in units of 0.00000001 to avoid binary float drift.
+ * minor unit, as "98.55 NZD". The rounding is done in units of 0.00000001 to avoid binary float drift. An amount that
+ * rounds to 0 has no sign.
  */
 export function formatRoundedMinor(amount: number, currency: string) {
   const digits = minorDigits(currency);
   const units = Math.round(Math.abs(amount) * 1e8);
   const step = 10 ** (8 - digits);
-  const rounded = (Math.sign(amount) * Math.floor((units + step / 2) / step) * step) / 1e8;
+  const size = (Math.floor((units + step / 2) / step) * step) / 1e8;
+  const rounded = amount < 0 && size > 0 ? -size : size;
   return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(rounded)} ${currency}`;
 }
 
