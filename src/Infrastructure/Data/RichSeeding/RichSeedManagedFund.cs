@@ -31,7 +31,7 @@ public static class RichSeedManagedFund
     public const string UnitSymbol = "EXBF";
 
     /// <summary>The fund starts about this many days before the run day.</summary>
-    private const int PastDays = 120;
+    internal const int PastDays = 120;
 
     private const string Base = "NZD";
     private const string Foreign = "USD";
@@ -49,6 +49,9 @@ public static class RichSeedManagedFund
         [Base] = ["AIA", "FPH", "MEL"],
         [Foreign] = ["VTI", "AAPL", "MSFT"]
     };
+
+    /// <summary>The Instruments of the demo catalog that the fund may hold.</summary>
+    public static IReadOnlyList<string> InstrumentSymbols { get; } = [.. Symbols.Values.SelectMany(symbols => symbols)];
 
     /// <summary>The fund the seed wrote and the six accounts of its investors: the five that hold units, then the one that has
     /// money and no unit.</summary>
