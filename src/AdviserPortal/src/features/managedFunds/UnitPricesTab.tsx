@@ -147,7 +147,7 @@ function PriceTable({ fund, base }: { fund: ManagedFundDetail; base: string }) {
   );
 }
 
-/** adviser-portal-managed-funds "Unit prices" (FU15, FU17, FU18; adviser-portal-fund-pricing-errors PE2, PE25). */
+/** adviser-portal-managed-funds "Unit prices" (FU15, FU17, FU18; adviser-portal-fund-pricing-errors PE2, PE25; adviser-portal-fund-update UP33). */
 export function UnitPricesTab() {
   const { fund, base } = useFundPage();
   if (!fund.unit) {
@@ -157,6 +157,9 @@ export function UnitPricesTab() {
     <div className="flex flex-col gap-4">
       <PricingErrorLinks fund={fund} base={base} />
       <PriceChart fund={fund} />
+      <p className="text-sm">
+        <Link to={`${base}/fund-updates/returns`} className={recordLinkClass}>Returns of the fund</Link>
+      </p>
       <PriceTable fund={fund} base={base} />
     </div>
   );
