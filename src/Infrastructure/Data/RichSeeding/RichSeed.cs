@@ -148,7 +148,9 @@ public static class RichSeed
                 RichSeedFundTaxPlan.Investors.Count);
             var managedFund = await RichSeedManagedFund.RunAsync(services, settings, window, people, directory, cancellationToken);
             await RichSeedFundTax.TaxDetailsAsync(services, window, people, managedFund, directory, cancellationToken);
-            logger.LogInformation("Rich seed: a managed fund with a past done, the ledger check agrees; the tax details of its unit holders are stored");
+            await RichSeedFundTax.TargetMixAsync(services, managedFund, directory, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: a managed fund with a past done, the ledger check agrees; the tax details of its unit holders and its target mix are stored");
 
             step = "firm work";
             await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, custodial, cancellationToken);

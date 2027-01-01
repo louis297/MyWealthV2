@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Interest.TaxProfiles;
 using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Updates;
 using MyWealthV2.Application.Users.Commands.CreateCustomer;
 using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Identity;
@@ -34,6 +35,18 @@ public static class RichSeedFundTax
             await RichSeedDueDiligence.ApproveAsync(services, settings, directory, customer, cancellationToken);
         }
     }
+
+    /// <summary>R11: the first target mix, by the demo TenantAdmin. Before the runs: the check of a day stores the ranges it read.</summary>
+    public static Task TargetMixAsync(
+        IServiceProvider services, RichSeedManagedFund.SeededFund fund, RichSeedPeopleDirectory directory, CancellationToken cancellationToken) =>
+        services.GetRequiredService<IRichSeedActor>().SendAsync(
+            directory[DevelopmentIdentitySeeder.TenantAdminEmail],
+            new AddFundTargetInvestmentMixCommand
+            {
+                FundId = fund.Id,
+                Rows = [.. RichSeedFundTaxPlan.TargetMix.Select(row => new TargetInvestmentMixRowBody(row.Category.ToString(), row.Percent, row.Min, row.Max))]
+            },
+            cancellationToken);
 
     /// <summary>R8 to R10: the IRD number of the fund, by the demo TenantAdmin, and the tax details of its unit holders, each by the
     /// Customer's Adviser. Before the runs: a fund tax quarter reads the profiles and the notices once, when it is worked out.</summary>
