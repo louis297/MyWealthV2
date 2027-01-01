@@ -1,4 +1,4 @@
-import { query } from "@/features/managedFunds/managedFundsApi";
+import { query, type TargetMixRow } from "@/features/managedFunds/managedFundsApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -92,6 +92,9 @@ export type FundUpdateTextsBody = Pick<
   rowVersion?: string;
 };
 
+/** fund-update R7, R8, R46: a target investment mix. `effectiveFrom` is null on the first one of a fund. */
+export type TargetMix = { id: string; effectiveFrom: string | null; rows: TargetMixRow[]; state: string; rowVersion: string };
+
 type OfFund<T = object> = { fundId: string } & T;
 
 const base = (fundId: string) => `/managed-funds/${fundId}`;
@@ -120,6 +123,14 @@ export const fundUpdatesApi = api.injectEndpoints({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/fund-update-settings`, method: "PUT", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
+    getTargetMixes: builder.query<PagedList<TargetMix>, string>({
+      query: (fundId) => `${base(fundId)}/target-investment-mixes?pageSize=100`,
+      providesTags: ["ManagedFund"],
+    }),
+    removeTargetMix: builder.mutation<void, OfFund<{ mixId: string }>>({
+      query: ({ fundId, mixId }) => ({ url: `${base(fundId)}/target-investment-mixes/${mixId}`, method: "DELETE" }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
   }),
 });
 
@@ -129,4 +140,6 @@ export const {
   useGetFundReturnQuery,
   useGetFundUpdateTextsQuery,
   useWriteFundUpdateTextsMutation,
+  useGetTargetMixesQuery,
+  useRemoveTargetMixMutation,
 } = fundUpdatesApi;

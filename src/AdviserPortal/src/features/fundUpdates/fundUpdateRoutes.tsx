@@ -6,6 +6,7 @@ import { FundUpdateTextsFormPage } from "@/features/fundUpdates/FundUpdateTextsF
 import { FundUpdateTextsTab } from "@/features/fundUpdates/FundUpdateTextsTab";
 import { QuarterEndsTab } from "@/features/fundUpdates/QuarterEndsTab";
 import { ReleasedFundUpdatesPage } from "@/features/fundUpdates/ReleasedFundUpdatesPage";
+import { TargetMixTab } from "@/features/fundUpdates/TargetMixTab";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
 
@@ -31,10 +32,14 @@ export const updatesOfFundRoute: RouteObject = {
     { path: ":quarterEnd" },
     { path: "returns", element: <FundReturnsTab /> },
     { path: "texts", element: <FundUpdateTextsTab /> },
-    { path: "target-mix" },
+    { path: "target-mix", element: <TargetMixTab /> },
     {
       element: <RoleGate allow={[roles.tenantAdmin]} />,
-      children: [{ path: "texts/edit", element: <FundUpdateTextsFormPage /> }, { path: "target-mix/new" }, { path: "target-mix/:mixId/edit" }],
+      children: [
+        { path: "texts/edit", element: <FundUpdateTextsFormPage /> },
+        { path: "target-mix/new" },
+        { path: "target-mix/:mixId/edit" },
+      ],
     },
   ],
 };

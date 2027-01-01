@@ -1,5 +1,7 @@
 // adviser-portal-fund-update "Dates, amounts and words". Every figure is a field of a read: nothing is added or rounded here.
 
+import type { TargetMix } from "@/features/fundUpdates/fundUpdatesApi";
+import type { TargetMixRow } from "@/features/managedFunds/managedFundsApi";
 import { formatAmount } from "@/shared/format/money";
 
 /** "-4.50%": a percentage with the decimals that the read has. */
@@ -37,3 +39,15 @@ export const errorOfReturnWords: Record<string, string> = {
   Applied: "applied",
   NotMaterial: "not material",
 };
+
+export const mixStateWords: Record<string, string> = { InEffect: "In effect", Pending: "Not yet in effect" };
+
+/** Which days a target investment mix is for, as its heading. */
+export const mixFrom = ({ effectiveFrom }: { effectiveFrom: string | null }) =>
+  effectiveFrom === null ? "From the fund's first day" : `From ${effectiveFrom}`;
+
+/** The mix in effect with the latest day. The read has the first mix first, and then goes by their days. */
+export const mixOfToday = (mixes: TargetMix[]) => mixes.filter((mix) => mix.state === "InEffect").at(-1);
+
+/** "35% to 55%": the two ends of the range of a row, which are given together. */
+export const rangeText = ({ min, max }: Pick<TargetMixRow, "min" | "max">) => (min === null || max === null ? "No range" : `${min}% to ${max}%`);
