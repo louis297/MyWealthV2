@@ -144,3 +144,9 @@ export const quarterEnd = (overrides: Record<string, unknown> = {}) => ({
   quarterEnd: "2028-09-30", quarterStart: "2028-07-01", disregarded: false, state: "FirstQuarter", requirements: [requirement(), largestShare()] as unknown[],
   ...overrides,
 });
+
+/** fund-limits R28: the Limit Breach Report, as the catalog of the firm has it. */
+export const limitBreachReport = {
+  id: "2b7f4c19-8d3e-4a65-9c01-5e6a7b8c9d10", code: "limit-breach-report", name: "Limit Breach Report", scope: "Tenant",
+  function: "The limit breaches of one fund in one quarter.", allowedTriggers: ["manual"],
+};
