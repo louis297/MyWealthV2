@@ -10,6 +10,7 @@ import { FundsUnderManagementGenerate } from "@/features/reports/FundsUnderManag
 import { FundTaxReturnGenerate } from "@/features/reports/FundTaxReturnGenerate";
 import { FundUpdateGenerate, fundUpdateCode } from "@/features/reports/FundUpdateGenerate";
 import { FundTaxStatementBatchGenerate } from "@/features/reports/FundTaxStatementBatchGenerate";
+import { LimitBreachGenerate, limitBreachCode } from "@/features/reports/LimitBreachGenerate";
 import { PricingErrorGenerate } from "@/features/reports/PricingErrorGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportBatchGenerate } from "@/features/reports/ReportBatchGenerate";
@@ -113,6 +114,9 @@ export function ReportsRunTab() {
         ) : item.code === fundUpdateCode && item.scope === "Tenant" ? (
           // adviser-portal-fund-update UP34: one quarter end of a managed fund.
           <FundUpdateGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
+        ) : item.code === limitBreachCode && item.scope === "Tenant" ? (
+          // adviser-portal-fund-limits FL28: the breaches of one fund in one quarter.
+          <LimitBreachGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
         ) : item.code === "due-diligence-register" && item.scope === "Tenant" ? (
           // D132: the register of the firm, for the year that ends on a day.
           <DueDiligenceRegisterGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
