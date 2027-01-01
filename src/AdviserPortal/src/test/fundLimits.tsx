@@ -23,3 +23,37 @@ export function renderLimits(path: string, answers: Parameters<typeof fundReads>
   stubBrowser(path);
   return renderFees(me, [fundLimitsRoute, managedFundRoutes, forbidden], path, fundReads({ [F]: limitedFund(), ...answers }));
 }
+
+/** The list of the breaches of the fund. */
+export const breachesCall = `${F}/limit-breaches`;
+
+/** fund-limits §8.1: the breach of the worked example, ended and assessed, as the list has it. */
+export const breachRow = (overrides: Record<string, unknown> = {}) => ({
+  id: "b1b1b1b1-0000-4000-8000-000000000001", source: "Measured", group: "InvestmentPolicy", kind: "MixRange" as string | null,
+  category: "AustralasianEquities" as string | null, title: null as string | null, status: "Ended", endReason: "BackInside" as string | null,
+  firstDay: "2028-05-08", lastDay: "2028-05-11" as string | null, days: 4 as number | null, firstMeasured: 50.19 as number | null,
+  lastMeasured: 50.53 as number | null, peakMeasured: 50.7 as number | null, min: 35 as number | null, max: 50 as number | null,
+  foundAt: "2028-05-10T02:31:07Z", assessed: true, outcome: "Material" as string | null, awareOn: "2028-05-10" as string | null, ...overrides,
+});
+
+const open = { status: "Open", endReason: null, assessed: false, outcome: null, awareOn: null };
+
+/** fund-limits §1.1: the two requirements of the investors, outside from the first day of the tax settings. */
+export const fewInvestors = (overrides: Record<string, unknown> = {}) =>
+  breachRow({
+    id: "b1b1b1b1-0000-4000-8000-000000000002", group: "PieRequirement", kind: "MinimumInvestors", category: null, ...open, firstDay: "2027-12-29",
+    lastDay: "2028-05-14", days: 138, firstMeasured: 5, lastMeasured: 9, peakMeasured: 4, min: 20, max: null, foundAt: "2027-12-31T02:12:00Z", ...overrides,
+  });
+export const largeInvestor = (overrides: Record<string, unknown> = {}) =>
+  fewInvestors({
+    id: "b1b1b1b1-0000-4000-8000-000000000003", kind: "MaximumInvestorInterest", firstMeasured: 40, lastMeasured: 49.2206, peakMeasured: 50, min: null,
+    max: 20, ...overrides,
+  });
+
+/** fund-limits §1.1: a breach that a person recorded and nobody ended. */
+export const recordedBreach = (overrides: Record<string, unknown> = {}) =>
+  breachRow({
+    id: "b1b1b1b1-0000-4000-8000-000000000004", source: "Recorded", group: "PieRequirement", kind: null, category: null,
+    title: "Shareholding in KORU Limited above 20%", ...open, firstDay: "2028-05-02", lastDay: null, days: 15, firstMeasured: null, lastMeasured: null,
+    peakMeasured: null, min: null, max: null, foundAt: "2028-05-16T01:20:00Z", ...overrides,
+  });
