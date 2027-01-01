@@ -857,7 +857,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-The pages of the Adviser Portal are [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29). What a Customer reads of a compensation and of its notice is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted 2027-01-02, not landed). What follows is what this slice did.
+The pages of the Adviser Portal are [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29). What a Customer reads of a compensation and of its notice is [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted and landed 2027-01-02). What follows is what this slice did.
 
 None in this slice. The pages are a portal spec of this item, written with it (roadmap §9): the check of a range of days, the pricing errors of a fund with their steps, the deals and the lines, a pricing error on the page of a unit price, and the Customer's view of a compensation and its notice. The routes of this slice are called from Scalar and from tests.
 
@@ -1008,7 +1008,7 @@ Eight glossary terms are new, in [glossary.md](../glossary.md): **Pricing error*
 
 Still open, not this slice:
 
-- A pricing error in the rich seed ([rich-seed-fund-tax.md](rich-seed-fund-tax.md), in `review`). The Customer's view of a compensation has its spec: [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted 2027-01-02, not landed). The pages of the Adviser Portal have their spec: [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29)
+- A pricing error in the rich seed ([rich-seed-fund-tax.md](rich-seed-fund-tax.md), in `review`). The Customer's view of a compensation has its spec: [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) (accepted and landed 2027-01-02). The pages of the Adviser Portal have their spec: [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29)
 - Units cancelled for tax at a wrong price, and the tax of a compensation (MF9)
 - A second correction of a day whose error was applied
 - Units or money asked back from a unit holder who gained
@@ -1098,4 +1098,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-28 | [fund-tax-statements.md](fund-tax-statements.md) accepted: R37, a pointer. No rule changed. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-29 | [fund-update.md](fund-update.md) accepted: R46, answered. No pricing error changes. Accepted 2026-12-29, landed 2026-12-29 |
 | 2026-12-29 | [adviser-portal-fund-pricing-errors.md](../adviser-portal/adviser-portal-fund-pricing-errors.md) accepted: §8, §9 and "Still open", the pages of the Adviser Portal are that file. No rule changed. Landed 2026-12-29 |
-| 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) accepted: §9 and "Still open", what a Customer reads is that file. No rule changed. Not landed |
+| 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) accepted: §9 and "Still open", what a Customer reads is that file. No rule changed. Landed 2027-01-02 |

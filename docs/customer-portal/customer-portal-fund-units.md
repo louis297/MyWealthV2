@@ -49,7 +49,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - An application or a redemption entered or cancelled by a Customer (roadmap P10).
 - A page of a fund: its accounts, its net asset value, its register and its charges are not a Customer's to read (roadmap Q19). Every route under `/managed-funds` answers a Customer with 403.
 - A list or a chart of the unit prices of every day (point 3). The price of any day is on "Value on a day", which exists.
-- The units cancelled for tax, the statement of a tax year and the fund update (MF9, MF10, MF11), and a compensation for a pricing error (MF7): [customer-portal-fund-tax.md](customer-portal-fund-tax.md) (accepted 2027-01-02, not landed).
+- The units cancelled for tax, the statement of a tax year and the fund update (MF9, MF10, MF11), and a compensation for a pricing error (MF7): [customer-portal-fund-tax.md](customer-portal-fund-tax.md) (accepted and landed 2027-01-02).
 - The Dashboard, the accounts list and "Value on a day": a unit is a holding there already, valued at its price row (fund-units R49).
 - A Unit Confirmation on the Reports page. A report made by an event is in no list of that page (C7).
 
@@ -135,7 +135,7 @@ A section under the holdings, shown when the read has at least one instruction o
 | A `UnitIssue` with `unitDealing` | "Units issued: <units> <symbol> at <unitPrice>", with "Pricing day <pricingDay>" under it | The amount of the row is the cash leg, as for a fill (C34) |
 | A `UnitCancellation` with `unitDealing` | "Units redeemed: <units> <symbol> at <unitPrice>", with "Pricing day <pricingDay>" under it | A cancellation with no cash leg shows no amount |
 
-Both rows are for a Transaction with neither `pricingErrorCompensation` nor `fundTax`. One that has either is drawn by [customer-portal-fund-tax.md](customer-portal-fund-tax.md) (C158 to C163; accepted 2027-01-02, not landed).
+Both rows are for a Transaction with neither `pricingErrorCompensation` nor `fundTax`. One that has either is drawn by [customer-portal-fund-tax.md](customer-portal-fund-tax.md) (C158 to C163; accepted and landed 2027-01-02).
 
 Each row has the link "Unit confirmation" when `unitDealing.documents.confirmation.status` is `Succeeded`; it downloads the file. Any other status, and `null`, shows nothing, as a trade confirmation that is not there (C100). The symbol is that of the security leg.
 
@@ -247,4 +247,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | 2026-12-27 | Written, for review. Seven points wait for confirmation |
 | 2026-12-27 | Accepted. The seven points confirmed as recommended, Q19 of the roadmap as this file writes it; "Changes to other docs" made. "Found at acceptance" added: the three fields of the list, and the folder of the tests. Not landed |
 | 2026-12-27 | Landed. "Found while building" added. Three sentences corrected: the newest 20 instructions, the decimals of a unit price, and the money of a redemption that has not arrived |
-| 2027-01-02 | [customer-portal-fund-tax.md](customer-portal-fund-tax.md) accepted: C148 and C149 hold for a row with neither `pricingErrorCompensation` nor `fundTax`. "Still open": the bullet of the tax and the fund update goes. Not landed |
+| 2027-01-02 | [customer-portal-fund-tax.md](customer-portal-fund-tax.md) accepted: C148 and C149 hold for a row with neither `pricingErrorCompensation` nor `fundTax`. "Still open": the bullet of the tax and the fund update goes. Landed 2027-01-02 |

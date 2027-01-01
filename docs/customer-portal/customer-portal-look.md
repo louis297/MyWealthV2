@@ -294,7 +294,7 @@ The words are those of the page contract and do not change.
 | | `Failed` | Failed | `failed` |
 | "Your details" on Profile ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C102; accepted 2026-12-14, landed 2026-12-14) | `Approved` | Approved | `done` |
 | | `InProgress` | In progress | `progress` |
-| A tax year of a fund on the account page ([customer-portal-fund-tax.md](customer-portal-fund-tax.md) C165, C166; accepted 2027-01-02, not landed) | `final` `true` | Final | `done` |
+| A tax year of a fund on the account page ([customer-portal-fund-tax.md](customer-portal-fund-tax.md) C165, C166; accepted and landed 2027-01-02) | `final` `true` | Final | `done` |
 | | `final` `false` | Year so far | `progress` |
 
 A status the page does not know is shown as sent, with the tone `neutral`.
@@ -517,7 +517,7 @@ The account item carries `cashBalance` today; no call is added. The note under t
 - The status is a status badge with its tone. The statuses of the Orders, Transfers and Withdrawals tables become status badges.
 - The cash figures (Cash or Cash balance, Reserved, From sales not settled yet, Available to withdraw) are written by `formatMoney`. Today they are the value as sent and the code ("5000 USD").
 - The chart section is the section "Value and return" of [customer-portal-performance](customer-portal-performance.md) (C89–C91) on an account held on the platform; the amounts of "Your return" are written by `formatMoney`.
-- `numeric`: Quantity of Holdings, with the notes under it; Amount of Withdrawals; Amount of Activity, with the lines under it (Gross, the tax lines, the rate line); in the Advisory fee section, Rate a year of the rates table, and Days, Average value, Fee, Paid and Still owed of the charges; Total, Money in and Money out of the figures table of the chart; in the section "Fund tax" ([customer-portal-fund-tax.md](customer-portal-fund-tax.md); accepted 2027-01-02, not landed), Income, Tax and Net tax of "Each quarter", and Taxable income, Tax before credits, Credits used and Net tax of "At each rate".
+- `numeric`: Quantity of Holdings, with the notes under it; Amount of Withdrawals; Amount of Activity, with the lines under it (Gross, the tax lines, the rate line); in the Advisory fee section, Rate a year of the rates table, and Days, Average value, Fee, Paid and Still owed of the charges; Total, Money in and Money out of the figures table of the chart; in the section "Fund tax" ([customer-portal-fund-tax.md](customer-portal-fund-tax.md); accepted and landed 2027-01-02), Income, Tax and Net tax of "Each quarter", and Taxable income, Tax before credits, Credits used and Net tax of "At each rate".
 - An amount of a cash leg in Activity, and the Amount of a withdrawal, are written by `formatMoney`. A row with two legs keeps both, with ", " between them.
 - Not numeric: a date, "Booked at", the account number of "To", and a cell that mixes a figure with words ("Buy 10 ACME.SIM", "100 ACME.SIM from Harbour Brokers").
 
@@ -739,4 +739,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-14 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | "The tone of each status": the two states of "Your details". Accepted, not landed |
 | 2026-12-14 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | Landed: the two states of "Your details" in "The tone of each status" as built. No rule changed |
 | 2026-12-23 | [customer-portal-advice.md](customer-portal-advice.md) | "The shell": five items. The content beside the nav may be narrower than its widest table, so that the table scrolls and not the page |
-| 2027-01-02 | [customer-portal-fund-tax.md](customer-portal-fund-tax.md) | "The tone of each status": the two states of a tax year of a fund. "The account page": the `numeric` columns of the section "Fund tax". Accepted, not landed |
+| 2027-01-02 | [customer-portal-fund-tax.md](customer-portal-fund-tax.md) | "The tone of each status": the two states of a tax year of a fund. "The account page": the `numeric` columns of the section "Fund tax". Accepted and landed 2027-01-02 |
