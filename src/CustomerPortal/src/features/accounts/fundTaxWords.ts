@@ -1,4 +1,4 @@
-import type { FundTaxSummary } from "@/features/accounts/accountsApi";
+import type { FundTaxLine, FundTaxSummary } from "@/features/accounts/accountsApi";
 import { formatUnits } from "@/features/accounts/unitFormat";
 import { formatMoney } from "@/shared/format/money";
 
@@ -10,6 +10,10 @@ export const inNzd = (amount: number) => formatMoney(amount, "NZD");
 
 /** A figure whose label names its sign: a loss, or a tax that was credited. */
 export const unsigned = (amount: number) => inNzd(Math.abs(amount));
+
+/** Whether a fund taxed the income of a line. One that is not taxed reads as a tax of 0 and no credit used, whatever it stores
+ * (fund-tax-statements R3). */
+export const isTaxed = ({ outcome }: Pick<FundTaxLine, "outcome">) => outcome !== "ZeroRated" && outcome !== "Exited";
 
 export const incomeLabel = (income: number) => (income < 0 ? "Tax loss" : "Taxable income");
 

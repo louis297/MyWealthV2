@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Muted, recordLinkClass, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FundTaxSummary } from "@/features/accounts/accountsApi";
-import { incomeLabel, inNzd, takenByUnits, unsigned } from "@/features/accounts/fundTaxWords";
+import { incomeLabel, inNzd, isTaxed, takenByUnits, unsigned } from "@/features/accounts/fundTaxWords";
 
 /** customer-portal-fund-tax C165 to C170: one tax year of an account in one fund. Every figure is a field of the read. */
 export function FundTaxYear({ summary }: { summary: FundTaxSummary }) {
-  const { final, attributedIncome, netTax } = summary;
+  const { final, attributedIncome, netTax, lines } = summary;
   return (
     <Card>
       <CardContent className="flex flex-col gap-5">
@@ -40,6 +41,13 @@ export function FundTaxYear({ summary }: { summary: FundTaxSummary }) {
             ]}
           />
         </Part>
+        {summary.byRate.length > 1 ? <RatesPart byRate={summary.byRate} /> : null}
+        {final && summary.foreignTaxCreditsNotUsed > 0 ? (
+          <p className="text-sm">
+            {`Foreign tax credits the fund did not use: ${inNzd(summary.foreignTaxCreditsNotUsed)}. The fund pays none of them out and carries none past the end of the tax year.`}
+          </p>
+        ) : null}
+        {lines.every(isTaxed) ? null : <NotTaxedPart summary={summary} />}
         {final ? (
           <Muted>
             The Fund Tax Statement of this tax year can be made on the{" "}
@@ -48,6 +56,58 @@ export function FundTaxYear({ summary }: { summary: FundTaxSummary }) {
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** C167: what was taxed at each rate, the lowest first as the server sends it. */
+function RatesPart({ byRate }: Pick<FundTaxSummary, "byRate">) {
+  const title = "At each rate";
+  return (
+    <Part title={title}>
+      <Table aria-label={title}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Rate</TableHead>
+            <TableHead numeric>Taxable income</TableHead>
+            <TableHead numeric>Tax before credits</TableHead>
+            <TableHead numeric>Credits used</TableHead>
+            <TableHead numeric>Net tax</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {byRate.map((rate) => (
+            <TableRow key={rate.ratePercent}>
+              <TableCell>{`${rate.ratePercent} %`}</TableCell>
+              <TableCell numeric>{inNzd(rate.attributedIncome)}</TableCell>
+              <TableCell numeric>{inNzd(rate.grossTax)}</TableCell>
+              <TableCell numeric>{inNzd(rate.creditsUsed)}</TableCell>
+              <TableCell numeric>{inNzd(rate.netTax)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Part>
+  );
+}
+
+/** C168: the income of a year that the fund paid no tax on, with its credits. */
+function NotTaxedPart({ summary }: { summary: FundTaxSummary }) {
+  const left = summary.lines.some((line) => line.outcome === "Exited");
+  return (
+    <Part title="Not taxed by the fund">
+      <Figures
+        rows={[
+          [incomeLabel(summary.zeroRatedIncome), unsigned(summary.zeroRatedIncome)],
+          ["Foreign tax credits", inNzd(summary.zeroRatedForeignTaxCredits)],
+          ["Imputation credits", inNzd(summary.zeroRatedImputationCredits)],
+          ...(left ? [["Paid to Inland Revenue as tax when you left", inNzd(summary.exitPayment)] as [string, string]] : []),
+        ]}
+      />
+      <Muted>
+        The fund paid no tax on this income and used none of these credits. The Fund Tax Statement of the tax year shows them for
+        your own tax return.
+      </Muted>
+    </Part>
   );
 }
 
