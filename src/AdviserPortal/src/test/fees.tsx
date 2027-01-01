@@ -95,13 +95,13 @@ export function renderFees(me: CurrentUser, routes: RouteObject[], path: string,
   });
 
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
+  const { unmount } = render(
     <Provider store={store}>
       <RouterProvider router={router} />
     </Provider>,
   );
 
-  return { router, requests, store };
+  return { router, requests, store, unmount };
 }
 
 export function stubBrowser(pathname: string) {
