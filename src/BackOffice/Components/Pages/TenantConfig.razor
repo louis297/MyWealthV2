@@ -365,7 +365,7 @@ else
 }
 else
 {
-    <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
+    <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="@(managedFunds.Count > 0 ? "mt-2 bo-fund-runs" : "mt-2")">
         <thead>
             <tr>
                 <th>Through</th><th>Trigger</th><th>Accounts</th><th>Failed</th><th>Days stored</th><th>Incomplete</th>

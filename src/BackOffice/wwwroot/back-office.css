@@ -1,3 +1,15 @@
 .bo-sign-out {
     margin: 0;
 }
+
+/* The fifteen columns of the valuation runs of a tenant with a managed fund fit beside the nav from 1280 pixels on
+   (back-office-fund-tax BO-T1). */
+.bo-fund-runs.mud-simple-table table * tr > th,
+.bo-fund-runs.mud-simple-table table * tr > td {
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.bo-fund-runs.mud-simple-table table * tr > td:first-child {
+    white-space: nowrap;
+}
