@@ -54,18 +54,43 @@ public static class RichSeedManagedFund
     /// money and no unit.</summary>
     public sealed record SeededFund(Guid Id, IReadOnlyList<Investor> Investors);
 
-    public sealed record Investor(Guid AccountId, string AdviserEmail);
+    /// <summary><paramref name="Application"/>: for the start day; none for the account that holds no unit.</summary>
+    public sealed record Investor(Guid AccountId, string AdviserEmail, decimal Deposit, decimal? Application);
 
     /// <summary>An account of an investor as it is planned: opened <paramref name="DaysBeforeStart"/> days before the start day with
     /// <paramref name="Deposit"/>, and its application for the start day; none for the account that holds no unit.</summary>
     public sealed record PlannedAccount(PlannedCustomer Customer, string Name, int DaysBeforeStart, decimal Deposit, decimal? Application);
 
-    /// <summary>The accounts of the investors in the order they are opened.</summary>
-    public static IReadOnlyList<PlannedAccount> PlanAccounts(RichSeedSettings settings, PeoplePlan people) => [];
+    /// <summary>The accounts of the investors in the order they are opened: six of the approved Customers of R19 in turn, without the
+    /// Customer the seed restricts, of which the last holds no unit; then one of each Customer of rich-seed-fund-tax R4.</summary>
+    public static IReadOnlyList<PlannedAccount> PlanAccounts(RichSeedSettings settings, PeoplePlan people)
+    {
+        var restricted = RichSeedDueDiligence.RestrictedCustomers(settings, people).Restricted;
+        var customers = RichSeedDueDiligence.CustodialCustomers(settings, people).Where(customer => customer != restricted).ToList();
+        var ofTheSeed = Enumerable.Range(0, UnitHolders + 1).Select(index => (Customer: customers[index % customers.Count], Round: index / customers.Count));
+        var ofTheFund = RichSeedFundTaxPlan.Investors.Select(investor => (investor.Customer, Round: 0));
+        return [.. ofTheSeed.Concat(ofTheFund).Select((account, index) => PlanAccount(settings, account.Customer, account.Round, index))];
+    }
+
+    private static PlannedAccount PlanAccount(RichSeedSettings settings, PlannedCustomer customer, int round, int index)
+    {
+        var random = RichSeedRandom.For(settings.Seed, "fund-investor", index);
+        var daysBeforeStart = 3 + random.Next(12);
+        var deposit = Hundreds(80_000m + 30_000m * (decimal)random.NextDouble());
+
+        // Between 30% and 40% of a deposit of 80,000 to 110,000, so no Customer can have a fifth of the units, also with two accounts.
+        decimal? application = index == UnitHolders
+            ? null
+            : Hundreds(deposit * (0.30m + 0.10m * (decimal)RichSeedRandom.For(settings.Seed, "fund-application", index).NextDouble()));
+        return new PlannedAccount(customer, InvestorAccountName + (round > 0 ? $" {round + 1}" : ""), daysBeforeStart, deposit, application);
+    }
 
     /// <summary>The first weekday on or after <see cref="PastDays"/> days before the run day: a weekend day is no pricing
     /// day.</summary>
     public static DateOnly StartDay(DateOnly runDay) => RichSeedCustodial.Weekday(runDay.AddDays(-PastDays));
+
+    /// <summary>When the fund that starts on <paramref name="start"/> was set up, a week before.</summary>
+    internal static DateTimeOffset SetUpTime(DateOnly start) => Time(start.AddDays(-RichSeedFundTaxPlan.SetUpDaysBeforeStart), 10, 0);
 
     /// <summary>The past, from the fund itself to its <c>Holdings</c> rows. The ledger check of the Tenant, which compares the
     /// register of the units with the holdings too, must agree afterwards.</summary>
@@ -85,7 +110,7 @@ public static class RichSeedManagedFund
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var world = await WriteFundAsync(db, scope.ServiceProvider.GetRequiredService<IDepositReferenceSource>(), start, cancellationToken);
-            var money = await WriteDealsAsync(db, world, settings, start, investors, directory, cancellationToken);
+            var money = await WriteDealsAsync(db, world, start, investors, directory, cancellationToken);
             await WriteHistoryAsync(db, world, settings, window, start, money, cancellationToken);
             fundId = world.Fund.PublicId;
         }
@@ -224,40 +249,34 @@ public static class RichSeedManagedFund
         Instrument Unit,
         UnitPricingSettings Settings);
 
-    /// <summary>Six Custodial accounts of the approved Customers of R19 in turn, without the Customer the seed restricts, each
-    /// opened by the Customer's Adviser. The opening day is moved back to before the start of the fund, and the deposit of that
-    /// day is written as R20 writes one.</summary>
+    /// <summary>The Custodial accounts of the investors, each opened by the Customer's Adviser. The opening day is moved back to before the
+    /// start of the fund, and the deposit of that day is written as R20 writes one.</summary>
     private static async Task<IReadOnlyList<Investor>> OpenInvestorsAsync(
         IServiceProvider services, RichSeedSettings settings, DateOnly start, PeoplePlan people, RichSeedPeopleDirectory directory,
         CancellationToken cancellationToken)
     {
         var actor = services.GetRequiredService<IRichSeedActor>();
-        var restricted = RichSeedDueDiligence.RestrictedCustomers(settings, people).Restricted;
-        var customers = RichSeedDueDiligence.CustodialCustomers(settings, people).Where(customer => customer != restricted).ToList();
         var investors = new List<Investor>();
-        for (var index = 0; index <= UnitHolders; index++)
+        foreach (var planned in PlanAccounts(settings, people).Take(UnitHolders + 1))
         {
-            var customer = customers[index % customers.Count];
-            var round = index / customers.Count;
-            var id = await actor.SendAsync(directory[customer.AdviserEmail], new CreateAccountCommand
+            var id = await actor.SendAsync(directory[planned.Customer.AdviserEmail], new CreateAccountCommand
             {
-                CustomerId = directory[customer.Email],
-                Name = InvestorAccountName + (round > 0 ? $" {round + 1}" : ""),
+                CustomerId = directory[planned.Customer.Email],
+                Name = planned.Name,
                 Type = nameof(AccountType.Brokerage),
                 CustodyMode = nameof(CustodyMode.Custodial),
                 Currency = Base
             }, cancellationToken);
 
-            var random = RichSeedRandom.For(settings.Seed, "fund-investor", index);
             await using var scope = services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var account = await db.Accounts.SingleAsync(row => row.PublicId == id, cancellationToken);
-            account.Created = Time(start.AddDays(-3 - random.Next(12)), 10, 0);
+            account.Created = Time(start.AddDays(-planned.DaysBeforeStart), 10, 0);
             Add(db, Transaction.Post(
-                account.TenantId, account.Id, TransactionType.TransferIn, Hundreds(80_000m + 30_000m * (decimal)random.NextDouble()),
-                account.Currency, account.Created, "Initial funding", null, TransactionSource.Seed, 0m, 0));
+                account.TenantId, account.Id, TransactionType.TransferIn, planned.Deposit, account.Currency, account.Created, "Initial funding",
+                null, TransactionSource.Seed, 0m, 0));
             await db.SaveChangesAsync(cancellationToken);
-            investors.Add(new Investor(id, customer.AdviserEmail));
+            investors.Add(new Investor(id, planned.Customer.AdviserEmail, planned.Deposit, planned.Application));
         }
 
         return investors;
@@ -270,7 +289,7 @@ public static class RichSeedManagedFund
     {
         var tenant = await db.Tenants.SingleAsync(row => row.Code == DevelopmentIdentitySeeder.DemoTenantCode, cancellationToken);
         var currencies = await db.Set<Currency>().Where(row => Currencies.Contains(row.Code)).ToDictionaryAsync(row => row.Code, cancellationToken);
-        var (setUpDay, setUpAt) = (start.AddDays(-7), Time(start.AddDays(-7), 10, 0));
+        var (setUpDay, setUpAt) = (start.AddDays(-RichSeedFundTaxPlan.SetUpDaysBeforeStart), SetUpTime(start));
 
         var fund = ManagedFund.Open(
             tenant.Id, Name, currencies[Base], start, "Example Supervisors Limited", "Example Custody Nominees Limited", setUpDay);
@@ -304,24 +323,19 @@ public static class RichSeedManagedFund
     /// after it worked the price out, and the one settlement of their money, which arrived that day. Returns that money. No bank
     /// line and no outgoing payment is written for it.</summary>
     private static async Task<Transaction> WriteDealsAsync(
-        ApplicationDbContext db, World world, RichSeedSettings settings, DateOnly start, IReadOnlyList<Investor> investors,
-        RichSeedPeopleDirectory directory, CancellationToken cancellationToken)
+        ApplicationDbContext db, World world, DateOnly start, IReadOnlyList<Investor> investors, RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
     {
         var fund = world.Fund;
         var dealtAt = Time(start.AddDays(2), 13, 0);
         var instructions = new List<DealingInstruction>();
-        for (var index = 0; index < UnitHolders; index++)
+        foreach (var investor in investors.Where(investor => investor.Application is not null))
         {
-            var investor = investors[index];
             var account = await db.Accounts.SingleAsync(row => row.PublicId == investor.AccountId, cancellationToken);
             var adviserId = directory[investor.AdviserEmail];
             var byUserId = await db.DomainUsers.Where(person => person.PublicId == adviserId).Select(person => person.Id).SingleAsync(cancellationToken);
-            var cash = await db.TransactionCashLegs.Where(leg => leg.AccountId == account.Id).SumAsync(leg => leg.Amount, cancellationToken);
-
-            // Between 30% and 40% of a deposit of 80,000 to 110,000, so no account can have more than a third of the units.
-            var random = RichSeedRandom.For(settings.Seed, "fund-application", index);
-            var amount = Hundreds(cash * (0.30m + 0.10m * (decimal)random.NextDouble()));
-            var enteredAt = Time(start, 1, 5 * index);
+            var amount = investor.Application!.Value;
+            var enteredAt = Time(start, 1, 5 * instructions.Count);
             var instruction = DealingInstruction.EnterApplication(
                 fund, account, amount, DealingRules.PricingDayFor(enteredAt, start, [world.Settings]), null, byUserId, enteredAt);
             await SaveAsync(db, enteredAt, [instruction], cancellationToken);
@@ -330,7 +344,7 @@ public static class RichSeedManagedFund
             var units = DealingRules.UnitsFor(amount, price, world.Settings.UnitDecimals);
             var issue = Transaction.PostUnitIssue(
                 fund.TenantId, account.Id, Base, world.Unit.Id, new UnitDealing(fund.Id, start, price, units), amount, dealtAt,
-                TransactionSource.DealingInstruction(instruction.PublicId), cash);
+                TransactionSource.DealingInstruction(instruction.PublicId), investor.Deposit);
             Add(db, issue);
             AddHolding(db, account, world.Unit, units, amount);
             await db.SaveChangesAsync(cancellationToken);
