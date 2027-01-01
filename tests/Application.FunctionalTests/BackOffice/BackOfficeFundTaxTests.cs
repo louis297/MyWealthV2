@@ -2,6 +2,7 @@ extern alias BackOfficeHost;
 
 using System.Text.RegularExpressions;
 using BackOfficeHost::MyWealthV2.BackOffice;
+using BackOfficeHost::MyWealthV2.BackOffice.Components.Pages;
 
 namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 
@@ -18,6 +19,8 @@ public partial class BackOfficePageTests
     private static readonly Guid IncomeFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c50");
     private static readonly Guid PendingFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c60");
     private static readonly Guid EndedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c70");
+
+    private static readonly Guid UnitConfirmationId = Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f31");
 
     private const string IncomeWaitedSentence =
         "Funds whose income waited in the newest run for an Instrument that has no FIF treatment for the tax year of the day: ";
@@ -85,6 +88,50 @@ public partial class BackOfficePageTests
         caughtUp.ShouldContain("Funds waiting: 24", customMessage: "an older run waited");
         caughtUp.ShouldNotContain(IncomeWaitedSentence, customMessage: "the newest run did not");
     }
+
+    /// <summary>BO-T8: the reports of a managed fund that the firm is not granted, under the table and in its order.</summary>
+    [Test]
+    public async Task Configuration_NamesTheReportsOfAManagedFund_ThatTheFirmIsNotGranted()
+    {
+        var grants = GrantSection(await GetLedgerPageAsync($"/tenants/{TaxTenantId}/config"));
+
+        const string sentence =
+            "This firm has a managed fund and is not granted: Fund Update, Unit Confirmation, Fund Exit Notice. The platform makes a Unit Confirmation, a Pricing Error Notice and a Fund Exit Notice only while that report is granted. The firm can ask for the others only while they are granted.";
+        grants.IndexOf(sentence, StringComparison.Ordinal).ShouldBeGreaterThan(grants.IndexOf("</table>", StringComparison.Ordinal));
+        ButtonLabels(grants).ShouldBe(["Disable", "Enable", "Enable", "Disable", "Enable", "Enable"]);
+    }
+
+    /// <summary>BO-T8: every report of a fund is granted, and a tenant with no fund.</summary>
+    [Test]
+    public async Task Configuration_WithEveryReportOfAFundGranted_OrWithNoFund_HasNoSentenceUnderTheGrants()
+    {
+        var granted = GrantSection(await GetLedgerPageAsync($"/tenants/{CaughtUpTenantId}/config"));
+        var noFund = GrantSection(await GetLedgerPageAsync($"/tenants/{NoFundTenantId}/config"));
+
+        granted.ShouldContain(">Fund Update<");
+        noFund.ShouldContain(">Fund Update<");
+        granted.ShouldNotContain("is not granted:");
+        noFund.ShouldNotContain("is not granted:");
+    }
+
+    /// <summary>BO-T8: the sentence follows the list that is read again.</summary>
+    [Test]
+    public async Task Configuration_FollowsAnEnableAndADisable_InTheSentenceUnderTheGrants()
+    {
+        await using var page = await LivePage.OpenAsync<TenantConfig>(
+            _factory.Services, new Dictionary<string, object?> { ["TenantId"] = TaxTenantId });
+
+        await page.ClickAsync("data-report-grant", UnitConfirmationId.ToString(), "Enable");
+        var enabled = GrantSection(await page.MarkupAsync());
+        await page.ClickAsync("data-report-grant", UnitConfirmationId.ToString(), "Disable");
+        var disabled = GrantSection(await page.MarkupAsync());
+
+        enabled.ShouldContain("is not granted: Fund Update, Fund Exit Notice. The platform");
+        disabled.ShouldContain("is not granted: Fund Update, Unit Confirmation, Fund Exit Notice. The platform");
+    }
+
+    /// <summary>The report grants of the configuration page: to the heading of the client money accounts.</summary>
+    private static string GrantSection(string body) => ConfigSection(body, "Configuration", "Client money accounts");
 
     /// <summary>BO-T4, BO-T5: how far each step of a fund with a unit and tax settings has come.</summary>
     [Test]
@@ -285,6 +332,32 @@ public partial class BackOfficePageTests
             return tenantId == TaxTenantId || tenantId == NoFundTenantId ? [busy, plain]
                 : tenantId == CaughtUpTenantId ? [plain with { ThroughDate = new DateOnly(2028, 4, 6) }, busy]
                 : null;
+        }
+
+        /// <summary>The reports that a test granted and did not revoke.</summary>
+        private HashSet<Guid> FundReportsGranted { get; } = [];
+
+        /// <summary>Some reports of a managed fund, in an order of their own, with one that is no report of a fund and one that the
+        /// platform has disabled. CaughtUpTenantId is granted all of them.</summary>
+        private IReadOnlyList<ReportGrantItem>? FundReportGrants(Guid tenantId)
+        {
+            if (tenantId != TaxTenantId && tenantId != CaughtUpTenantId && tenantId != NoFundTenantId)
+            {
+                return null;
+            }
+
+            var all = tenantId == CaughtUpTenantId;
+            return
+            [
+                new ReportGrantItem(ReportId, "customer-transactions", "Customer Transactions Report", "Customer", true, true),
+                new ReportGrantItem(Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f30"), "fund-update", "Fund Update", "Firm", true, all),
+                new ReportGrantItem(UnitConfirmationId, "customer-unit-confirmation", "Unit Confirmation", "Customer", true,
+                    all || FundReportsGranted.Contains(UnitConfirmationId)),
+                new ReportGrantItem(Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f32"), "pricing-error-report", "Pricing Error Report", "Firm", true, true),
+                new ReportGrantItem(Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f33"), "limit-breach-report", "Limit Breach Report", "Firm", false, all),
+                new ReportGrantItem(Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f34"), "customer-statement", "Customer Statement", "Customer", true, all),
+                new ReportGrantItem(Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f35"), "customer-fund-exit-notice", "Fund Exit Notice", "Customer", true, all)
+            ];
         }
 
         /// <summary>The id of each fund whose tax settings were asked for.</summary>

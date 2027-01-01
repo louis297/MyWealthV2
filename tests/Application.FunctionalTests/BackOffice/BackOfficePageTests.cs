@@ -1215,16 +1215,22 @@ public partial class BackOfficePageTests
             Task.CompletedTask;
 
         public Task<IReadOnlyList<ReportGrantItem>> ListReportGrantsAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<ReportGrantItem>>([
+            Task.FromResult(FundReportGrants(tenantId) ?? [
                 new ReportGrantItem(ReportId, "customer-transactions", "Customer Transactions Report", "Customer", true, true),
                 new ReportGrantItem(AdviserBalancesId, "adviser-balances", "Adviser Balances Report", "Book", false, false)
             ]);
 
-        public Task GrantReportAsync(Guid tenantId, Guid reportId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        public Task GrantReportAsync(Guid tenantId, Guid reportId, CancellationToken cancellationToken = default)
+        {
+            FundReportsGranted.Add(reportId);
+            return Task.CompletedTask;
+        }
 
-        public Task RevokeReportAsync(Guid tenantId, Guid reportId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        public Task RevokeReportAsync(Guid tenantId, Guid reportId, CancellationToken cancellationToken = default)
+        {
+            FundReportsGranted.Remove(reportId);
+            return Task.CompletedTask;
+        }
 
         public Task<IReadOnlyList<PlatformReportItem>> ListReportCatalogAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PlatformReportItem>>([

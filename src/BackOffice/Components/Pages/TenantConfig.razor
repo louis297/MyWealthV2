@@ -25,7 +25,7 @@ else
         <tbody>
         @foreach (var report in reports.Where(report => report.IsActive))
         {
-            <tr>
+            <tr data-report-grant="@report.Id">
                 <td>@report.Code</td>
                 <td>@report.Name</td>
                 <td>@report.Scope</td>

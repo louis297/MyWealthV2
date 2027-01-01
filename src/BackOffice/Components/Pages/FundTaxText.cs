@@ -65,6 +65,9 @@ public static class FundTaxText
     public static string LatestFundUpdate(ManagedFundItem fund) =>
         fund.LatestFundUpdate is { } day ? $"Quarter end {LedgerText.Date(day)}" : "None released";
 
+    /// <summary>BO-T8: under the report grants of a tenant with a managed fund, or null when every report of a fund is granted.</summary>
+    public static string? NotGranted(IReadOnlyList<ReportGrantItem> reports) => null;
+
     private static IReadOnlyList<string> AboveZero(params (string Label, int Count)[] counts) =>
         [.. counts.Where(line => line.Count > 0).Select(line => $"{line.Label}: {line.Count}")];
 }

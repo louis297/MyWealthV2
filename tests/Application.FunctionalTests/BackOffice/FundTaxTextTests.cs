@@ -70,6 +70,23 @@ public class FundTaxTextTests
         FundTaxText.IncomeWaits(new FundIncomeWaitItem(new DateOnly(2028, 4, 1), [])).ShouldBe(
             "The income of this fund waits at 2028-04-01. These Instruments have no FIF treatment for the tax year of that day. The platform works out no income of that day or of a later day until each has one. The fund is valued, priced and dealt in as before.");
 
+    /// <summary>BO-T8: the eight reports of a managed fund, in the order of the table, and no other report.</summary>
+    [Test]
+    public void TheReportsThatAreNotGranted_AreThoseOfAManagedFund()
+    {
+        string[] codes =
+        [
+            "limit-breach-report", "fund-update", "fund-tax-return-report", "customer-fund-exit-notice", "customer-fund-tax-statement",
+            "pricing-error-report", "customer-pricing-error-notice", "customer-unit-confirmation"
+        ];
+        ReportGrantItem Report(string code, bool granted, bool active = true) => new(Guid.NewGuid(), code, $"Name of {code}", "Customer", active, granted);
+
+        FundTaxText.NotGranted([.. codes.Select(code => Report(code, false)), Report("customer-statement", false)]).ShouldBe(
+            $"This firm has a managed fund and is not granted: {string.Join(", ", codes.Select(code => $"Name of {code}"))}. The platform makes a Unit Confirmation, a Pricing Error Notice and a Fund Exit Notice only while that report is granted. The firm can ask for the others only while they are granted.");
+        FundTaxText.NotGranted([.. codes.Select(code => Report(code, true)), Report("customer-statement", false)]).ShouldBeNull();
+        FundTaxText.NotGranted([Report("fund-update", false, active: false)]).ShouldBeNull("the platform has disabled it");
+    }
+
     /// <summary>BO-T3.</summary>
     [Test]
     public void TheIncomeThatWaited_IsThatOfTheNewestRun()
