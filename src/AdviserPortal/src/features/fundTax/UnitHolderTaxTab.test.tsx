@@ -13,7 +13,8 @@ const render = (at: string, list: unknown, answers: Record<string, unknown> = {}
   renderTax(at, { ...attributedReads, [holdersCall]: list, ...answers }, me);
 const table = () => screen.findByRole("table", { name: "Unit holders" });
 const waits = "text-status-attention-foreground";
-const notHeld = { irdNumberHeld: false, investorRate: null, fundTaxRate: { ratePercent: 28, basis: "NoIrdNumber" } };
+const neverNotified = { investorRate: null, rateNotifiedInTaxYear: false, rateLastNotifiedOn: null };
+const notHeld = { irdNumberHeld: false, irdNumberStored: false, ...neverNotified, fundTaxRate: { ratePercent: 28, basis: "NoIrdNumber" } };
 
 describe("The tab Unit holders of the tax of a fund (adviser-portal-fund-tax FT20)", () => {
   it("shows who is taxed at which rate, and the four forms of the IRD number, in the order of the read", async () => {
@@ -25,18 +26,25 @@ describe("The tab Unit holders of the tax of a fund (adviser-portal-fund-tax FT2
         accountId: "a-4", accountName: "G NZD", customerName: "Customer G", ...notHeld, kindOfHolder: null, taxResidency: "Overseas",
         fundTaxRate: { ratePercent: 28, basis: "NonResident" },
       }),
-      unitHolder({ accountId: "a-5", accountName: "H NZD", customerName: "Customer H", investorRate: null, fundTaxRate: { ratePercent: 28, basis: "NotNotified" } }),
+      unitHolder({ accountId: "a-5", accountName: "H NZD", customerName: "Customer H", ...neverNotified, rateLastNotifiedOn: "2027-02-10",
+        irdNumberStored: false, fundTaxRate: { ratePercent: 28, basis: "NotNotified" } }),
     ]));
 
     const holders = await table();
     const since = "2027-12-28";
     expect(tableRows(holders)).toEqual([
-      ["Customer", "Account", "Kind of holder", "Units", "Tax residency", "IRD number", "Unit holder since", "Rate notified", "Rate of a quarter", ""],
-      ["Customer C", "C NZD", "Individual", "120,000.0000", "New Zealand", "Held", since, "10.5 % on 2027-12-30", "10.5 %the rate the customer notified", "Tax details"],
-      ["Customer E", "E NZD", "Company", "120,000.0000", "New Zealand", "Not held. Six weeks ended on 2028-02-08.", since, "None", "28 %no IRD number held", "Tax details"],
-      ["Customer F", "F NZD", "Trust", "20.5000", "New Zealand", "Not held. Six weeks end on 2028-02-08.", since, "None", "28 %no IRD number held", "Tax details"],
-      ["Customer G", "G NZD", "No due diligence record", "120,000.0000", "Overseas", "Not held", since, "None", "28 %overseas resident", "Tax details"],
-      ["Customer H", "H NZD", "Individual", "120,000.0000", "New Zealand", "Held", since, "None", "28 %no rate notified", "Tax details"],
+      ["Customer", "Account", "Kind of holder", "Units", "Tax residency", "IRD number", "IRD number stored", "Unit holder since", "Rate notified",
+        "Rate notified this tax year", "Rate of a quarter", ""],
+      ["Customer C", "C NZD", "Individual", "120,000.0000", "New Zealand", "Held", "Stored", since, "10.5 % on 2027-12-30", "Yeslast on 2027-12-30",
+        "10.5 %the rate the customer notified", "Tax details"],
+      ["Customer E", "E NZD", "Company", "120,000.0000", "New Zealand", "Not held. Six weeks ended on 2028-02-08.", "Not stored", since, "None", "NoNever",
+        "28 %no IRD number held", "Tax details"],
+      ["Customer F", "F NZD", "Trust", "20.5000", "New Zealand", "Not held. Six weeks end on 2028-02-08.", "Not stored", since, "None", "NoNever",
+        "28 %no IRD number held", "Tax details"],
+      ["Customer G", "G NZD", "No due diligence record", "120,000.0000", "Overseas", "Not held", "Not stored", since, "None", "NoNever", "28 %overseas resident",
+        "Tax details"],
+      ["Customer H", "H NZD", "Individual", "120,000.0000", "New Zealand", "Held", "Not stored", since, "None", "Nolast on 2027-02-10", "28 %no rate notified",
+        "Tax details"],
     ]);
     expect(numericColumns(holders)).toEqual(numericOnly(["Units"]));
     expect(within(holders).getByText("Not held. Six weeks ended on 2028-02-08.")).toHaveClass(waits);
@@ -116,6 +124,49 @@ describe("The link Tax details of a unit holder (adviser-portal-fund-tax FT21)",
     render(path, page([unitHolder()]), {}, officer());
 
     expect(within(await table()).queryByRole("link", { name: "Tax details" })).not.toBeInTheDocument();
-    expect(tableRows(await table())[1]).toHaveLength(9);
+    expect(tableRows(await table())[1]).toHaveLength(11);
+  });
+});
+
+describe("The three filters of the tab Unit holders (adviser-portal-fund-tax-statements TS24)", () => {
+  const filters = { "Rate notified this tax year": "rateNotifiedInTaxYear", "IRD number held": "irdNumberHeld", "IRD number stored": "irdNumberStored" };
+
+  it("says who a filter finds, and that the platform asks nobody", async () => {
+    render(path, page([unitHolder()]));
+
+    await table();
+    expect(screen.getByText(
+      'With "Rate notified this tax year: No" the list is the unit holders the firm has no rate from in this tax year, and with "IRD number held: No" those it holds no number of. The platform records no ask and sends none: the Fund Tax Statement prints the ask for the rate and the IRD number.',
+    )).toBeInTheDocument();
+  });
+
+  it.each(Object.entries(filters))("sends %s only when it is not All, and keeps it in the address", async (label, name) => {
+    const { requests, router } = render(`${path}?page=2`, page([unitHolder()], 60));
+
+    await table();
+    expect(await optionsOf(label)).toEqual(["All", "Yes", "No"]);
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    await chooseOption(label, "No");
+    await waitFor(() => expect(queriesTo(requests, holdersCall).at(-1)).toEqual({ [name]: "false", ...first }));
+    expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toEqual({ [name]: "false" });
+    await chooseOption(label, "Yes");
+    await waitFor(() => expect(queriesTo(requests, holdersCall).at(-1)).toEqual({ [name]: "true", ...first }));
+    await chooseOption(label, "All");
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+  });
+
+  it("starts with what the address has, all three at once", async () => {
+    const asked = { rateNotifiedInTaxYear: "false", irdNumberHeld: "true", irdNumberStored: "false" };
+    const { requests } = render(`${path}?${new URLSearchParams(asked)}`, page([]));
+
+    expect(await screen.findByText("No unit holder matches these filters.")).toBeInTheDocument();
+    expect(queriesTo(requests, holdersCall)).toEqual([{ ...asked, ...first }]);
+  });
+
+  it("shows a 400 that names one of them over the table", async () => {
+    render(`${path}?irdNumberHeld=maybe`, () => problem(400, { errors: { IrdNumberHeld: ["IrdNumberHeld must be true or false."] } }));
+
+    expect(await screen.findByText("IrdNumberHeld must be true or false.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
