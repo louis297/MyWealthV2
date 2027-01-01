@@ -3,7 +3,7 @@ title: Adviser Portal — Managed funds: applications and redemptions
 status: accepted
 language: en
 created: 2026-12-27
-updated: 2026-12-29
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -125,7 +125,7 @@ An Adviser is sent no call under `/managed-funds`: what an Adviser reads of a fu
 | A `Dealt` redemption with `settled` `false` | "Dealt, the money has not arrived" |
 | `form`: `Units`, `Amount`, `All` | "A number of units", "An amount of money", "All the units" |
 | `rejectedReason` `NoUnits` | For an application: "The amount buys no unit at the price of the day." For a redemption: "The account held no unit when it was dealt." |
-| Transaction types `UnitIssue`, `UnitCancellation`; `UnitCompensation` | "Units issued", "Units cancelled"; "Compensation for a pricing error" ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE32; accepted and landed 2026-12-29) |
+| Transaction types `UnitIssue`, `UnitCancellation`; `UnitCompensation` | "Units issued", "Units cancelled"; "Compensation for a pricing error" ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE32; accepted and landed 2026-12-29). With `fundTax`: "Units issued for a tax credit", "Units cancelled for tax" ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT35; accepted 2027-01-01, not landed) |
 | Source kinds `DealingInstruction`, `DealingSettlement`; `PricingErrorCompensation`, `PricingErrorPayment` | "Application or redemption", "Dealing settlement"; "Pricing error compensation", "Firm's payment for a pricing error" ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE32; accepted and landed 2026-12-29) |
 | `direction`: `Applications`, `Redemptions`, `Compensation` | "Applications: the client money account pays the fund", "Redemptions: the fund pays the client money account", "Compensation: the fund pays the client money account" ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE33; accepted and landed 2026-12-29) |
 | Status of a settlement: `AwaitingCash`, `AwaitingPayment`, `AwaitingReceipt`, `PaymentFailed`, `Completed` | "Waiting for cash in the fund", "Payment sent to the bank", "Paid, not yet received", "Payment failed", "Completed" |
@@ -217,7 +217,7 @@ A heading with the pricing day and the direction, and the status. A grid: Amount
 
 ## Pages that exist
 
-- **The page of a Transaction.** For a Transaction with `unitDealing`: a section **Unit dealing**: Fund (a link to the page of the fund for a TenantAdmin and a ComplianceOfficer; text for an Adviser), Pricing day, Price per unit, Units, the link "Instruction", and the Unit confirmation as on the page of the instruction. Under it: "Booked when the instruction was dealt, not on its pricing day." "Reverse" is not shown on a `UnitIssue` or a `UnitCancellation`: "An issue or a cancellation of units is corrected by its fund." A Transaction whose `unitDealing.dealingInstructionId` is `null` has no link "Instruction" and no Unit confirmation; for a compensation the section says when it was booked in its own words ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE29; accepted and landed 2026-12-29).
+- **The page of a Transaction.** For a Transaction with `unitDealing`: a section **Unit dealing**: Fund (a link to the page of the fund for a TenantAdmin and a ComplianceOfficer; text for an Adviser), Pricing day, Price per unit, Units, the link "Instruction", and the Unit confirmation as on the page of the instruction. Under it: "Booked when the instruction was dealt, not on its pricing day." "Reverse" is not shown on a `UnitIssue` or a `UnitCancellation`: "An issue or a cancellation of units is corrected by its fund." A Transaction whose `unitDealing.dealingInstructionId` is `null` has no link "Instruction" and no Unit confirmation; for a compensation the section says when it was booked in its own words ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE29; accepted and landed 2026-12-29), and so it does for the tax of a fund ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT33; accepted 2027-01-01, not landed).
 - **Type and source.** Every list and page that shows a Transaction type or a source kind uses the words of "Words".
 - **A fund valuation of a day** ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md)). A line `ApplicationsReceivable` or `RedemptionsPayable` reads "Pricing day <pricingDay>", with a link to its dealing settlement.
 - **A bank receipt.** A line with `dealingSettlementId` links to the settlement, and accepts no action. The reason `SettlementMismatch` is one code for two kinds of settlement: a line whose reference starts with `DS-`, the platform's reference of a dealing settlement, has the words of "Words", and any other keeps those of a trade settlement.
@@ -275,8 +275,8 @@ Test, in `DealingBankLineTests`: the line that paid the applications of a day, o
 | UD21 | The tab shows what the next instruction would get, the instructions that wait with their number, and the open dealing settlements, with "Show completed" off to start. |
 | UD22 | The page of a settlement shows the grid, the two accounts with a masked number and their kind, its instructions and its payments. |
 | UD23 | "Pay" is shown to a TenantAdmin on a settlement that is `AwaitingCash`, and "Pay again" on one that is `PaymentFailed`. Each asks once, sends `rowVersion`, and shows a 400 in the dialog. |
-| UD24 | The page of a Transaction with `unitDealing` shows the section Unit dealing with its sentence, and no "Reverse". |
-| UD25 | `UnitIssue`, `UnitCancellation`, `DealingInstruction` and `DealingSettlement` are shown in the words of "Words" on every list and page that shows a type or a source. |
+| UD24 | The page of a Transaction with `unitDealing` shows the section Unit dealing with its sentence, and no "Reverse". A Transaction of the tax has no instruction, and a section Fund tax beside this one ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT33; accepted 2027-01-01, not landed). |
+| UD25 | `UnitIssue`, `UnitCancellation`, `DealingInstruction` and `DealingSettlement` are shown in the words of "Words" on every list and page that shows a type or a source. The two Transactions of the tax, and the source kinds `FundTax` and `FundTaxPayment`, have words of their own ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT35; accepted 2027-01-01, not landed). |
 | UD26 | A ComplianceOfficer opens the list, the page of an instruction, the tab Dealing and the page of a settlement, and sees no "Cancel", no "Pay" and neither form. |
 | UD27 | On the page of a fund valuation, a line of the two dealing kinds shows its pricing day and links to its settlement. |
 | UD28 | A bank receipt with `dealingSettlementId` links to the settlement. A bank reconciliation shows the words of `UnitDealingUnsettled` and the open dealing settlements of a run. |
@@ -382,3 +382,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | 2026-12-27 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" and S2 added: three fields on an item of the list of instructions. Not landed |
 | 2026-12-27 | Landed. S3 added, the fund of the settlement on a statement line. "Found while building" added; the words of a Unit Confirmation with no status corrected |
 | 2026-12-29 | [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) accepted: "Words", the direction `Compensation`, the type `UnitCompensation`, two source kinds and the words of the reconciliation item. The compensation lines of a dealing settlement. The section Unit dealing of a Transaction with no instruction. Landed 2026-12-29 |
+| 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: "Words" and UD25, the two Transactions of the tax; the section Unit dealing and UD24, one with no instruction for the tax. Not landed |

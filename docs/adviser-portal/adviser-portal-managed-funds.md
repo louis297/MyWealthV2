@@ -226,7 +226,7 @@ Two tables, **Assets** and **Liabilities**, in the order of the read. Columns: W
 
 - An `Account` line names the account as a link to `/accounts/:accountId/valuation` opened on this day, with "Cash <cash>, holdings <holdingsValue>" under it, and "<unvaluedCount> holding(s) could not be valued" when its `valuationComplete` is `false`.
 - A `DividendReceivable` line reads "<symbol> <name>, ex day <exDay>", with "Gross <grossAmount>, foreign tax <foreignTax>" under it and a link to the corporate action.
-- The lines of the other four kinds are drawn by the cuts that own them ([adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) UD27; [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) FC17). Until they land such a line shows the words of its kind, its amount and its value. The kinds `CompensationReceivable` and `CompensationPayable` are of [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (PE34; accepted and landed 2026-12-29).
+- The lines of the other four kinds are drawn by the cuts that own them ([adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) UD27; [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) FC17). Until they land such a line shows the words of its kind, its amount and its value. The kinds `CompensationReceivable` and `CompensationPayable` are of [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (PE34; accepted and landed 2026-12-29). The kinds `TaxPayable` and `TaxReceivable` name the fund tax quarter they are of, as a link, and no account ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT36; accepted 2027-01-01, not landed).
 
 With no liability: "Nothing owed on this day." Under the tables: "Interest that the fund's bank has not paid yet is in no line." A day with no fund valuation (404) shows "This day is not valued." and the link to the tab.
 
@@ -292,7 +292,7 @@ For a fund with no unit: the sentence of the tab Unit prices.
 - "Units on issue: <unitsOnIssue>" and "<totalCount> unit holder(s)".
 - A table from `items`: Customer (a link to the Customer), Account (a link), Address (the lines and the name of the country; "No address recorded" for `null`), Units, First issued, Last changed. A pager. With none: "Nobody holds a unit of this fund."
 - Under the table: "The register dates an issue or a cancellation on its pricing day. The ledger books it when it is dealt, two days later or more, so the holdings of an account can differ from this list for the days between."
-- **Lines**, folded shut: a table from `GET F/unit-register/lines`, newest first: Day, Kind, Reason, Units, Customer, Account, and the links "Instruction" (`/dealing-instructions/:id`, from the cut of dealing) and "Transaction". A line of a compensation links to its pricing error in the place of an instruction ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE35; accepted and landed 2026-12-29). Filters From and To, and a pager of its own.
+- **Lines**, folded shut: a table from `GET F/unit-register/lines`, newest first: Day, Kind, Reason, Units, Customer, Account, and the links "Instruction" (`/dealing-instructions/:id`, from the cut of dealing) and "Transaction". A line of a compensation links to its pricing error in the place of an instruction ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE35; accepted and landed 2026-12-29). A line with the reason `Tax` or `TaxCredit` shows its words and has the link "Transaction" only ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT37; accepted 2027-01-01, not landed). Filters From and To, and a pager of its own.
 
 ### Settings
 
@@ -410,7 +410,7 @@ Tests, in `RichSeed/RichSeedWholeRunTests` at the small scale: a whole run leave
 | FU10 | "Where the assets are held" shows the two tables read only, with its sentence, and no action for any role. |
 | FU11 | The tab Valuation shows the table with the filters and the pager, marks an incomplete day with the number of its lines, and shows the sentence of a fund not valued yet. |
 | FU12 | The page of a day shows the totals, the two tables in the order of the read, the rate of a line with its date and source, and the sentence of an incomplete day when `complete` is `false`. |
-| FU13 | An `Account` line links to the valuation of that account on that day; a `DividendReceivable` line names the Instrument, the ex day, the gross and the foreign tax. A line of a kind this cut does not draw shows the words of its kind, its amount and its value. |
+| FU13 | An `Account` line links to the valuation of that account on that day; a `DividendReceivable` line names the Instrument, the ex day, the gross and the foreign tax. A line of a kind this cut does not draw shows the words of its kind, its amount and its value. A `TaxPayable` and a `TaxReceivable` line are of [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) (FT36; accepted 2027-01-01, not landed). |
 | FU14 | "Day before" and "Day after" open the neighbouring days; a day with no fund valuation shows its sentence. |
 | FU15 | The tab Unit prices of a fund with no unit shows its sentence and, for a TenantAdmin of an Open fund, "Set up the units". |
 | FU16 | "Set up the units" starts with the starting value of each setting, sends the fund's `rowVersion`, shows a 400 at its field, and opens the tab Unit prices after a 201. |
@@ -424,7 +424,7 @@ Tests, in `RichSeed/RichSeedWholeRunTests` at the small scale: a whole run leave
 | FU24 | After a decision the page reads the record and the fund again and shows the sentence of the next run. The notice of the header and the count go when `unit.heldDate` is `null`. |
 | FU25 | A `Published` record shows its decision, the two people of a stated value, and no action. |
 | FU26 | The tab Register shows the units on issue, the number of unit holders and the table with the address, reads the register at the end of a day when "As at" is set, and shows its sentence about the days between. |
-| FU27 | "Lines" is read only when it is opened, and shows each line with its kind, its reason and its links. |
+| FU27 | "Lines" is read only when it is opened, and shows each line with its kind, its reason and its links. A line of the tax is of [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) (FT37; accepted 2027-01-01, not landed). |
 | FU28 | The tab Settings shows the rows with their state, and "Edit" and "Remove" only on a `Pending` row for a TenantAdmin of an Open fund. |
 | FU29 | The form of a row sends the seven fields and `effectiveFrom`, starts a new row from the row in effect today, shows a 400 at its field, and shows the `detail` of a 409 `unit_pricing_settings_in_effect`. |
 | FU30 | A ComplianceOfficer opens every tab and every page of a day, and sees no button, no form and no dialog of this cut. |
@@ -532,7 +532,7 @@ Read from the code on 2026-12-27, before the build. Each changed a sentence abov
 
 ## Still open
 
-- The pages of the tax of the unit holders, the fund update and the limits (MF9 to MF12). Each is a portal spec of its own. The pricing errors are [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29) and the income of the fund is [adviser-portal-fund-income.md](adviser-portal-fund-income.md) (accepted and landed 2027-01-01), which meets point 3 with a page of its own.
+- The pages of the statements of a tax year, the fund update and the limits (MF10 to MF12). The tax of the unit holders is [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) (accepted 2027-01-01, not landed). Each is a portal spec of its own. The pricing errors are [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) (accepted and landed 2026-12-29) and the income of the fund is [adviser-portal-fund-income.md](adviser-portal-fund-income.md) (accepted and landed 2027-01-01), which meets point 3 with a page of its own.
 - An email or another message outside the portal about a held price (point 9).
 - A filter on the list of funds for a held price (point 10).
 - A way for a firm to start its own valuation run (point 11).
@@ -578,3 +578,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-27 | Landed. "Found while building" added; "Tests" names where the tests are. The words of a last price with no record, and which side of the seed checks the four accounts, corrected |
 | 2026-12-29 | [adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) accepted: the links and the column of the tab Unit prices, the section Pricing error of a unit price, the sentence on Overview and on the list, the nine fields of a row of pricing settings, two kinds of line, the register line of a compensation, and the Dashboard line "Pricing errors". Landed 2026-12-29 |
 | 2027-01-01 | [adviser-portal-fund-income.md](adviser-portal-fund-income.md) accepted: the section "Tax, fund update and limits" on Overview with its row Tax, the link to the income of the day on a fund valuation, the current nav item on the tax of a fund, and "Still open". Landed 2027-01-01 |
+| 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: two kinds of line on a fund valuation (FU13), two reasons of a register line (FU27), and "Still open". Not landed |

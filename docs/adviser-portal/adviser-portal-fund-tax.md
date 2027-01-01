@@ -1,9 +1,9 @@
 ---
 title: "Adviser Portal — Managed funds: the tax of each unit holder"
-status: review
+status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -47,7 +47,7 @@ It adds three tabs to the page of the tax of a fund: **Attribution**, with the a
 
 It needs **no server change**. Its calls are under `/managed-funds`, `/users`, `/accounts` and `/statement-lines`, which the BFF of this portal proxies today.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The fifteen points of "Points to confirm" wait for confirmation. It is built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which opens the nav item Fund tax, the page Fund tax that lists the funds, and the page of the tax of a fund with the tabs Overview and Income. [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) is built after this file and adds to its pages.
+**Status is `accepted`** (2027-01-01), not landed. It is a build contract. Its fifteen points were confirmed as recommended ("Points confirmed"). It is built after [adviser-portal-fund-income.md](adviser-portal-fund-income.md), which has landed and opens the nav item Fund tax, the page Fund tax that lists the funds, and the page of the tax of a fund with the tabs Overview and Income. [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) is built after this file and adds to its pages.
 
 Nothing on a page of this cut says that a fund is a portfolio investment entity, that a rate is the rate the law gives a person, that a figure is the tax the law asks of the fund, or that a payment is due or late (fund-tax §1, R30; roadmap P9). A page says what the platform worked out, from which figures, and what a person recorded.
 
@@ -421,9 +421,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+All fifteen were confirmed as recommended on 2027-01-01, with the acceptance. Each point states the recommendation, which the sections above are written by, and the alternative.
 
 1. **A page per day and a page per quarter, each under its tab.** Recommended: a held quarter is linked from Overview and from the Dashboard, a day from a held quarter, and each is what a person checks by hand. Alternative: a row that opens in place, which has no address.
 2. **A tax line has no page. Its working opens under its row, and its address is the page of the quarter with `accountId`.** Recommended: the server has no read of one line, and the item of the list carries every figure. Alternative: a page of a line, which needs a read that does not exist.
@@ -440,6 +440,11 @@ Each point states the recommendation, which the sections above are written by, a
 13. **A Transaction of the tax reads "Units cancelled for tax" or "Units issued for a tax credit" wherever a type is shown**, the words of the Customer Statement (fund-tax R32). Recommended: "Units cancelled" alone reads as a redemption.
 14. **A bank receipt of a tax payment takes no action, and an unknown payment out of a fund points to the quarters.** Recommended: the server refuses the undo, and a person who starts from the bank's line finds the way. Alternative: no sentence on an unmatched line.
 15. **The unit holders list filters by one basis at a time.** Recommended: a select, as every filter of the portal; the server takes several. Alternative: four checkboxes.
+
+### Found at acceptance
+
+- **No page links to `/dealing-instructions/null` any more.** The cut of the pricing errors landed first ([adviser-portal-fund-pricing-errors.md](adviser-portal-fund-pricing-errors.md) PE29) and made the link "Instruction" and the Unit confirmation depend on `dealingInstructionId`. What FT33 still adds is the section Fund tax and the sentence of the tax in the section Unit dealing.
+- **The Ledger check names a type and not what it is for.** A step of it has a type and no `fundTax`, so it keeps "Units cancelled" and "Units issued". The two words of the tax stand wherever the read has `fundTax`: the list of Transactions, the tab Activity of an account and the page of a Transaction (FT35).
 
 ### Found while writing
 
@@ -470,7 +475,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan: made when this file is accepted. None is made now.
+Made when this file was accepted (2027-01-01). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -499,3 +504,4 @@ A plan: made when this file is accepted. None is made now.
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Fifteen points wait for confirmation |
+| 2027-01-01 | Accepted. The fifteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the link "Instruction" that an earlier cut corrected, and the types of the Ledger check. Not landed |

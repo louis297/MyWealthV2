@@ -3,7 +3,7 @@ title: Adviser Portal — Managed funds: the management fee and the expenses
 status: accepted
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -206,7 +206,7 @@ A table from the list call: Charge ("Management fee", or the name of the expense
 | FC16 | A ComplianceOfficer opens the tab, the page of an expense, of a payment and of the accruals, and sees no form, no button and no dialog. |
 | FC17 | On the page of a fund valuation, the two lines of a charge show their words, the accrued and the paid figure, and no account; an expense line links to its expense. |
 | FC18 | The page of a Transaction with `fundCharge` shows the section Fund charge and no "Reverse". A fee leg shows the words of its kind for each of the four kinds. |
-| FC19 | A bank receipt with `fundChargePaymentId` links to the payment and shows the method in its words. |
+| FC19 | A bank receipt with `fundChargePaymentId` links to the payment and shows the method in its words. A bank receipt of a tax payment of the fund, with `fundTaxQuarterId`, does the same for its quarter ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT38; accepted 2027-01-01, not landed). |
 | FC20 | No page of this cut works out an amount: every figure shown is a field of a read. No page holds the words "fair", "reasonable" or "total fund charges". |
 
 ---
@@ -293,3 +293,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | 2026-12-27 | Written, for review. Nine points wait for confirmation |
 | 2026-12-27 | Accepted. The nine points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-27 | Landed. "Found while building" added. The actions on an expense and on a payment are for an Open fund only |
+| 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: FC19, a bank receipt of a tax payment beside that of a fund charge. No row changed. Not landed |

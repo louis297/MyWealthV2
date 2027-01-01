@@ -14,26 +14,32 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2027-01-01 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
+| 2027-01-01 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2027-01-01 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2027-01-01 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
+| 2027-01-01 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2027-01-01 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
+| 2027-01-01 | [Interest run](features/interest-run.md) | accepted | features |
 | 2027-01-01 | [Function plan](function-plan.md) | draft | . |
 | 2027-01-01 | [Documentation](README.md) | draft | . |
 | 2027-01-01 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | review | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | review | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | review | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | review | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
@@ -52,7 +58,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
 | 2026-12-29 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
 | 2026-12-29 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
-| 2026-12-29 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2026-12-29 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-29 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
 | 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
@@ -83,17 +88,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-28 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-28 | [Tax year income summary](features/income-summary.md) | accepted | features |
-| 2026-12-28 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-28 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-28 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-28 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-28 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
-| 2026-12-27 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Fees](adviser-portal/adviser-portal-fees.md) | accepted | adviser-portal |
-| 2026-12-27 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Ledger check](adviser-portal/adviser-portal-ledger-check.md) | accepted | adviser-portal |
-| 2026-12-27 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-27 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office — Ledger check and repair](backoffice/back-office-ledger.md) | accepted | backoffice |
@@ -211,7 +212,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-16 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-15 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | accepted | customer-portal |
 | 2026-12-15 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
-| 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
 | 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |

@@ -179,6 +179,7 @@ The nav group **Managed funds** gains the item **Fund tax** (`/fund-tax`), third
 - A fund whose income is behind has under its name, in the tone of something that waits: "The income of this fund is behind its valuation."
 - A checkbox "Show closed funds", off to start, and a pager, as on the list of the funds. With no fund: "Your firm has no managed fund."
 - The page has no action and no form. It lists every fund, also one with no tax settings, and it does not redirect when the firm has one fund.
+- Two columns after these, Attributed through and Open quarters, are of [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) (FT23; accepted 2027-01-01, not landed).
 - A later cut adds its columns after these, and may add a sentence under the name. It adds no second call: what it shows is on the list item.
 
 ---
@@ -210,7 +211,7 @@ The notice of a held price is not shown here. It is on the page of the fund.
 
 ### The tabs
 
-Page tabs, each a route, the first at the address of the page (PS1, PS4): **Overview** (`/managed-funds/:id/tax`) and **Income** (`…/tax/income`).
+Page tabs, each a route, the first at the address of the page (PS1, PS4): **Overview** (`/managed-funds/:id/tax`) and **Income** (`…/tax/income`). [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) adds Attribution, Quarters and Unit holders (FT1; accepted 2027-01-01, not landed).
 
 Rules for this cut and for the cuts that add a tab:
 
@@ -224,7 +225,7 @@ Rules for this cut and for the cuts that add a tab:
 
 ## The tab Overview
 
-`/managed-funds/:id/tax`. One section in this cut, **Tax settings**. A later cut adds its section under it: the IRD number of the fund ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md)) and the last PIE day ([adviser-portal-fund-limits.md](adviser-portal-fund-limits.md)).
+`/managed-funds/:id/tax`. One section in this cut, **Tax settings**. [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) adds "Attributed through" to its grid, and under it the section Open quarters while the fund has any (FT22; accepted 2027-01-01, not landed). A later cut adds its section under it: the IRD number of the fund ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md)) and the last PIE day ([adviser-portal-fund-limits.md](adviser-portal-fund-limits.md)).
 
 ### A fund with no tax settings
 
@@ -351,7 +352,7 @@ Under the tables: "A change in the value of a holding, a buy, a conversion betwe
 
 ## Pages that exist
 
-- **Overview of a fund** ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md)). A new section **Tax, fund update and limits**, after "What comes next" and before Accounts, for both roles. Each row is one subject: its state in one line, and a link to the page of that subject. This cut adds the first row, **Tax**: "Tax settings from <multiRatePieFrom>. Income worked out through <incomeThrough>." (or "No income is worked out yet."), or "No tax settings.", with the link "Tax of the fund" to `/managed-funds/:id/tax`. When the income of the fund is behind, the row adds in the tone of something that waits: "The income is behind the valuation of the fund." [adviser-portal-fund-update.md](adviser-portal-fund-update.md) and [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) add their rows to the same section, in the order Tax, Fund updates, Limits. The section is shown from the first of the three cuts that lands. No row of it holds the word "PIE": FU31 of the page of a fund stays as it is.
+- **Overview of a fund** ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md)). A new section **Tax, fund update and limits**, after "What comes next" and before Accounts, for both roles. Each row is one subject: its state in one line, and a link to the page of that subject. This cut adds the first row, **Tax**: "Tax settings from <multiRatePieFrom>. Income worked out through <incomeThrough>." (or "No income is worked out yet."), or "No tax settings.", with the link "Tax of the fund" to `/managed-funds/:id/tax`. When the income of the fund is behind, the row adds in the tone of something that waits: "The income is behind the valuation of the fund." While the fund has open fund tax quarters it also says how many ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md); accepted 2027-01-01, not landed). [adviser-portal-fund-update.md](adviser-portal-fund-update.md) and [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) add their rows to the same section, in the order Tax, Fund updates, Limits. The section is shown from the first of the three cuts that lands. No row of it holds the word "PIE": FU31 of the page of a fund stays as it is.
 - **A fund valuation of a day.** Beside "All fund valuations": the link "Fund income of this day" to `/managed-funds/:id/tax/income/:date`, shown when the day is from `multiRatePieFrom` through `incomeThrough` of the fund.
 - **The form of the details of a fund.** No change. A start day after `multiRatePieFrom` is refused with 400 `errors.StartDate`, which the form shows at Start day as any 400 (fund-income R5).
 - **The nav.** The item Fund tax ("The nav item").
@@ -504,3 +505,4 @@ Made when this file was accepted (2027-01-01). When it landed, the notes of thos
 | 2026-12-29 | Written, for review. Fourteen points wait for confirmation |
 | 2027-01-01 | Accepted. The fourteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the words of one treatment, and a fund with a last PIE day. Not landed |
 | 2027-01-01 | Landed. "Found while building" added; the words of a line of a holding and of a dividend. No row changed |
+| 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: three tabs more on the tax of a fund; "Attributed through" and the open quarters on its Overview, on the page Fund tax and on Overview of a fund; the count of the nav item. No row of this file changed. Not landed |

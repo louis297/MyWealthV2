@@ -3,7 +3,7 @@ title: Adviser Portal — Account pages for a compliance officer
 status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-27
+updated: 2027-01-01
 related:
   - README.md
   - frontend-conventions.md
@@ -75,6 +75,7 @@ Routes in **bold** are new. Every other row is a route that exists and that the 
 | `/customers/:id/bank-accounts` | ComplianceOfficer | The tab Bank accounts, read only |
 | `/accounts/:id` | ComplianceOfficer | The tab Overview |
 | `/accounts/:id/holdings`, `/accounts/:id/activity`, `/accounts/:id/valuation` | ComplianceOfficer | The three tabs |
+| `/accounts/:id/fund-tax` | ComplianceOfficer | The tax lines of the account, under the tab Holdings ([adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) FT32; accepted 2027-01-01, not landed) |
 | `/transactions/:id` | ComplianceOfficer | One Transaction |
 | `/withdrawals/:id` | ComplianceOfficer | One withdrawal |
 | `/transfers/:id` | ComplianceOfficer | One transfer of securities |
@@ -265,3 +266,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [adviser-portal-advice.md](adviser-portal-advice.md), [adviser-portal-advice-records.md](adviser-portal-advice-records.md) | Landed: the fourth tab of the customer page, and the block Portfolio and advice on Holdings with its one call. No other row changed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | The block Portfolio and advice on Holdings shows the open review reasons, with one more call. No other row changed. Landed |
 | 2026-12-27 | [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) | A fund account for the role: Holdings, Activity and Valuation, with the fund as a link. On the tab Holdings the role sees neither "Apply for units" nor "Redeem". Accepted, landed 2026-12-27 |
+| 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) | The role reads the tax lines of an account, `/accounts/:id/fund-tax`, and the section "Tax of managed funds" on Holdings. It has no action there, and no link to the tax details of the Customer. Accepted, not landed |
