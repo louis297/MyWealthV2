@@ -174,3 +174,14 @@ export const holderE = { accountId: "e0e0e0e0-0000-4000-8000-000000000001", acco
 export const attributionLine = (overrides: Record<string, unknown> = {}) => ({
   ...holderC, units: 120000, amount: 45, imputationCredit: 0, foreignTaxCredit: 60, ...overrides,
 });
+
+/** fund-tax §8.1: the quarter of the example, applied and paid, as the list has it. */
+export const quarterId = "3e1b7c52-9a40-4d18-b6f3-0c5d2e8a7f41";
+export const quarterSummary = (overrides: Record<string, unknown> = {}) => ({
+  id: quarterId, taxYear: 2028, quarter: 3, from: "2027-12-29", to: "2027-12-31", status: "Applied", complete: true, lineCount: 5, attributedAmount: 4500,
+  taxPayable: 120.53 as number | null, appliedDay: "2028-01-03" as string | null, paymentStatus: "Recorded", paymentDueOn: "2028-01-31",
+  adjustmentDueOn: "2028-02-29", ...overrides,
+});
+
+/** What the list has of a quarter that is not applied. */
+export const notApplied = { taxPayable: null, appliedDay: null, paymentStatus: "None" };

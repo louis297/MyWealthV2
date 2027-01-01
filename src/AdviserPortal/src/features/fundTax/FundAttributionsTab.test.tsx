@@ -29,6 +29,7 @@ describe("The tab Attribution of the tax of a fund (adviser-portal-fund-tax FT2)
     expect(within(days).getByRole("link", { name: "2027-12-30" })).toHaveAttribute("href", `${path}/2027-12-30`);
     expect(within(days).getByText("Not complete")).toHaveClass("text-status-attention-foreground");
     expect(screen.getByText("Attributed through 2027-12-31.")).toBeInTheDocument();
+    expect(screen.getByText("Every amount is in NZD.")).toBeInTheDocument();
     expect(screen.getByText(
       "The income of a day is shared among the accounts on the unit register by the units each held at the end of the day before. An attribution is stored once and is never changed.",
     )).toBeInTheDocument();

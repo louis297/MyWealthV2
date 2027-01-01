@@ -31,6 +31,7 @@ describe("The attribution of a day (adviser-portal-fund-tax FT3)", () => {
       expect(figure(label)).toHaveTextContent(`${label}${value}`);
     }
     expect(screen.getByText("Tax year 2028")).toBeInTheDocument();
+    expect(screen.getByText("Every amount is in NZD.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "The fund income of this day" })).toHaveAttribute("href", `${T}/income/2027-12-31`);
   });
 
