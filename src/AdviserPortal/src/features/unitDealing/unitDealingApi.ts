@@ -21,6 +21,8 @@ export type DealingFund = {
   minimumHoldingUnits: number;
   priceDecimals: number;
   unitDecimals: number;
+  /** fund-update R42: the latest quarter end whose fund update is released, or null. */
+  latestFundUpdate: string | null;
 };
 
 export type DealingKind = "Application" | "Redemption";

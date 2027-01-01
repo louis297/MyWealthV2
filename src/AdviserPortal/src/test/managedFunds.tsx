@@ -77,6 +77,9 @@ export function fund(overrides: Record<string, unknown> = {}) {
     incomeThrough: null as string | null,
     attributedThrough: null as string | null,
     openFundTaxQuarters: 0,
+    multiRatePieTo: null as string | null,
+    targetInvestmentMix: null as unknown[] | null,
+    latestFundUpdate: null as string | null,
     accounts: [
       { id: fundAccountId, currency: "NZD", name: "Example Balanced Fund NZD", status: "Open" },
       { id: otherFundAccountId, currency: "USD", name: "Example Balanced Fund USD", status: "Open" },

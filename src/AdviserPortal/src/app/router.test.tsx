@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -278,6 +278,15 @@ describe("app routes", () => {
     expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
     const sent = vi.mocked(fetch).mock.calls.map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)));
     expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
+  });
+
+  it("lets an Adviser open /fund-updates, with no call of the funds and none of the reports (adviser-portal-fund-update UP3)", async () => {
+    renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/fund-updates");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Fund updates" }, { timeout: 3000 })).toBeInTheDocument();
+    const sent = () => vi.mocked(fetch).mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    await waitFor(() => expect(sent().filter((url) => url.includes("/dealing-funds"))).toHaveLength(1));
+    expect(sent().filter((url) => url.includes("/managed-funds") || url.includes("/reports"))).toEqual([]);
   });
 
   it("lets a TenantAdmin open /fund-tax (adviser-portal-fund-income FI3)", async () => {

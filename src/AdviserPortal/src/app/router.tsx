@@ -110,6 +110,7 @@ import { LedgerReplayPage } from "@/features/ledgerCheck/LedgerReplayPage";
 import { LedgerReplaysPage } from "@/features/ledgerCheck/LedgerReplaysPage";
 import { accountDealingRoutes, dealingInstructionRoutes } from "@/features/unitDealing/unitDealingRoutes";
 import { fundTaxListRoute } from "@/features/fundTax/fundTaxRoutes";
+import { fundUpdatesRoute } from "@/features/fundUpdates/fundUpdateRoutes";
 import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import { ShellLayout } from "@/layouts/ShellLayout";
 
@@ -220,6 +221,7 @@ export const appRoutes: RouteObject[] = [
           },
           managedFundRoutes,
           fundTaxListRoute,
+          fundUpdatesRoute,
           dealingInstructionRoutes,
           { path: "/session", element: <SessionProbePage /> },
           { path: "/forbidden", element: <ForbiddenPage /> },
