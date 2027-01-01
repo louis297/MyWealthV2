@@ -1,8 +1,10 @@
+using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Application.ManagedFunds.Tax;
+using MyWealthV2.Application.ManagedFunds.Updates;
 using MyWealthV2.Application.Valuations.Runs;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -358,6 +360,111 @@ internal static class RichSeedFundTaxChecks
 
     private static Task<List<FundTaxQuarter>> QuartersAsync(ApplicationDbContext db, ManagedFund fund) =>
         db.FundTaxQuarters.AsNoTracking().Include(row => row.Lines).Where(row => row.ManagedFundId == fund.Id).OrderBy(row => row.To).ToListAsync();
+
+    // R17, R18.
+    internal static async Task Run_WritesTheFundUpdateSettings_AndMakesTheReturnOfTheLatestAppliedQuarter()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var tenantAdmin = await TenantAdminAsync(db);
+
+        var settings = await AsTenantAdminAsync(new GetFundUpdateSettingsQuery(fund.PublicId));
+        settings.UpdatedBy.ShouldNotBeNull();
+        (settings.SchemeName, settings.RiskProfileUrl, settings.OfferRegisterUrl, settings.StatedRiskCategory, settings.PreparedUnderActStated, settings.UpdatedBy.Id)
+            .ShouldBe(("Example Managed Investment Scheme", "https://example.com/risk-profile", "https://example.com/offer-register", null, false, tenantAdmin.PublicId));
+        new[] { settings.Description, settings.CurrencyHedging, settings.Notes }.ShouldAllBe(text => text!.StartsWith("Sample data: "));
+        settings.KeyPersonnel.ShouldBe(
+        [
+            new FundKeyPersonDto(
+                "Example Person One", "Portfolio manager", fund.StartDate.AddDays(-400),
+                new FundOtherPositionDto("Analyst", "Example Research Limited", 36, false)),
+            new FundKeyPersonDto("Example Person Two", "Chief investment officer", fund.StartDate.AddDays(-900), null)
+        ]);
+
+        var latest = (await QuartersAsync(db, fund)).Last(row => row.Status == FundTaxQuarterStatus.Applied);
+        var file = (await db.InlandRevenueFiles.AsNoTracking().Where(row => row.ManagedFundId == fund.Id).ToListAsync()).ShouldHaveSingleItem();
+        (file.Kind, file.FundTaxQuarterId, file.PeriodEnd, file.MadeByUserId).ShouldBe((InlandRevenueFileKind.PeriodicReturn, latest.Id, latest.To, tenantAdmin.Id));
+    }
+
+    // R19.
+    internal static async Task Run_AssessesTheCashBreachAsNotMaterial_AndLeavesARecordedMaterialBreachOpen()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var tenantAdmin = await TenantAdminAsync(db);
+        var breaches = await db.FundLimitBreaches.AsNoTracking().Include(row => row.Assessments).Where(row => row.ManagedFundId == fund.Id).ToListAsync();
+
+        var cash = breaches.Where(row => row.Source == LimitBreachSource.Measured && row.Category == AssetCategory.CashAndCashEquivalents).MinBy(row => row.FirstDay)
+            .ShouldNotBeNull();
+        var notMaterial = cash.Assessments.ShouldHaveSingleItem();
+        (notMaterial.Outcome, notMaterial.AwareOn, notMaterial.AssessedByUserId).ShouldBe((LimitBreachOutcome.NotMaterial, cash.FirstDay, tenantAdmin.Id));
+        breaches.Where(row => row.Source == LimitBreachSource.Measured && row.Id != cash.Id).ShouldAllBe(row => row.Assessments.Count == 0);
+
+        var firstQuarterEnd = FundTaxRules.QuarterOf(fund.StartDate).To;
+        var recorded = breaches.Where(row => row.Source != LimitBreachSource.Measured).ShouldHaveSingleItem();
+        (recorded.Group, recorded.Status, recorded.FirstDay, recorded.RecordedByUserId, recorded.Title)
+            .ShouldBe((FundLimitGroup.InvestmentPolicy, LimitBreachStatus.Open, firstQuarterEnd, tenantAdmin.Id, "Example: more than 10% of the fund in one issuer"));
+        var material = recorded.Assessments.ShouldHaveSingleItem();
+        (material.Outcome, material.AwareOn, material.ReportedOn).ShouldBe((LimitBreachOutcome.Material, firstQuarterEnd.AddDays(2), firstQuarterEnd.AddDays(7)));
+        new[] { recorded.Description, notMaterial.Cause, notMaterial.Reason, material.Cause, material.Reason, material.CorrectionSteps, material.PreventionSteps, material.Timeframe }
+            .ShouldAllBe(text => text!.StartsWith("Sample data: "));
+    }
+
+    // R20: two people, and nothing that the firm pays.
+    internal static async Task Run_LeavesAPricingErrorOfOneDayApproved_ByASecondPerson()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var tenantAdmin = await TenantAdminAsync(db);
+        var second = await db.DomainUsers.AsNoTracking().SingleAsync(person => person.Email == DevelopmentIdentitySeeder.DemoSecondTenantAdminEmail);
+        var error = (await db.PricingErrors.AsNoTracking().Include(row => row.Days).Include(row => row.Deals).Include(row => row.Lines)
+            .Where(row => row.ManagedFundId == fund.Id).ToListAsync()).ShouldHaveSingleItem();
+
+        (error.Status, error.ProposedOutcome, error.EnteredByUserId, error.ProposedByUserId, error.ApprovedByUserId)
+            .ShouldBe((PricingErrorStatus.Approved, PricingErrorOutcome.Material, tenantAdmin.Id, tenantAdmin.Id, second.Id));
+        (error.ReachesThreshold, error.Deals.Count, error.Lines.Count, error.FirmPaymentAmount).ShouldBe((true, 0, 0, 0m));
+        (error.FoundOn, error.CorrectedOn).ShouldBe((RunDay, RunDay));
+        new[] { error.Cause, error.NoticeText, error.OutcomeReason, error.PreventionSteps }.ShouldAllBe(text => text!.StartsWith("Sample data: "));
+
+        var day = error.Days.ShouldHaveSingleItem();
+        day.Date.ShouldBeLessThanOrEqualTo(fund.DealtThrough!.Value.AddDays(-7));
+        day.CorrectNetAssetValue.ShouldBe(Math.Round(day.PricedNetAssetValue * 1.01m, 2, MidpointRounding.AwayFromZero));
+        (await QuartersAsync(db, fund)).ShouldAllBe(row => row.AppliedDay != day.Date);
+    }
+
+    // R21: the worker makes them after the seed, and a person releases the fund update.
+    internal static async Task Run_AsksForFourReportsOfTheFund_AndReleasesNoFundUpdate()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var tenantAdmin = await TenantAdminAsync(db);
+        var codes = new[] { DemoCatalog.FundUpdateReportCode, DemoCatalog.LimitBreachReportCode, DemoCatalog.FundTaxReturnReportCode, DemoCatalog.PricingErrorReportCode };
+        var asked = (await db.ReportExecutions.AsNoTracking()
+                .Join(db.Reports, row => row.ReportId, report => report.Id, (row, report) => new { report.Code, row.TriggeredByUserId, row.ParametersJson })
+                .Where(row => codes.Contains(row.Code)).ToListAsync())
+            .ToDictionary(row => row.Code);
+
+        asked.Keys.ShouldBe(codes, ignoreOrder: true);
+        asked.Values.ShouldAllBe(row => row.TriggeredByUserId == tenantAdmin.Id);
+        string Parameter(string code, string name)
+        {
+            using var document = JsonDocument.Parse(asked[code].ParametersJson);
+            return document.RootElement.GetProperty(name).ToString();
+        }
+
+        var quarters = await AsTenantAdminAsync(new GetFundUpdateQuartersQuery(fund.PublicId));
+        var applied = (await QuartersAsync(db, fund)).Last(row => row.Status == FundTaxQuarterStatus.Applied);
+        Parameter(DemoCatalog.FundUpdateReportCode, "quarterEnd").ShouldBe(quarters.Items.Where(row => row.Ready).Max(row => row.QuarterEnd).ToString("yyyy-MM-dd"));
+        Parameter(DemoCatalog.LimitBreachReportCode, "quarterEnd").ShouldBe(FundTaxRules.QuarterOf(fund.StartDate).To.ToString("yyyy-MM-dd"));
+        Parameter(DemoCatalog.FundTaxReturnReportCode, "taxYear").ShouldBe(applied.TaxYear.ToString());
+        Parameter(DemoCatalog.PricingErrorReportCode, "pricingErrorId")
+            .ShouldBe((await db.PricingErrors.Where(row => row.ManagedFundId == fund.Id).Select(row => row.PublicId).SingleAsync()).ToString());
+        (await db.FundUpdateReleases.AnyAsync(row => row.ManagedFundId == fund.Id)).ShouldBeFalse();
+    }
 
     private static Task<ManagedFund> FundAsync(ApplicationDbContext db) =>
         db.ManagedFunds.AsNoTracking().SingleAsync(row => row.Name == RichSeedManagedFund.Name);

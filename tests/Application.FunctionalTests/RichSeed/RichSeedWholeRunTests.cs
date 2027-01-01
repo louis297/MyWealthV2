@@ -57,6 +57,10 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedFundTaxChecks.Run_AppliesTheFirstQuarter_WithALineOfEachUnitHolder_AndLeavesItsPaymentDue();
         await RichSeedFundTaxChecks.Run_OpensThreeBreachesInTheFirstDays_AndEndsEachWhenItIsBackInside();
         await RichSeedFundTaxChecks.Run_CarriesTheTotalsOfAnAppliedQuarter_InItsLinesTheRegisterTheLedgerAndTheFundValuation();
+        await RichSeedFundTaxChecks.Run_WritesTheFundUpdateSettings_AndMakesTheReturnOfTheLatestAppliedQuarter();
+        await RichSeedFundTaxChecks.Run_AssessesTheCashBreachAsNotMaterial_AndLeavesARecordedMaterialBreachOpen();
+        await RichSeedFundTaxChecks.Run_LeavesAPricingErrorOfOneDayApproved_ByASecondPerson();
+        await RichSeedFundTaxChecks.Run_AsksForFourReportsOfTheFund_AndReleasesNoFundUpdate();
 
         await RichSeedPeopleChecks.Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo();
         await RichSeedPeopleChecks.Run_CustomersCanSignInWithTheDevelopmentPassword();
