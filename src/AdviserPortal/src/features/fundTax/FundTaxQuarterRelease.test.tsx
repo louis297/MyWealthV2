@@ -103,4 +103,18 @@ describe("After a release (adviser-portal-fund-tax FT15)", () => {
     expect(screen.queryByRole("button", { name: "Release" })).not.toBeInTheDocument();
     await waitFor(() => expect(requestsOf(requests, "GET", F)).toHaveLength(2));
   });
+
+  it("says no more that another person changed the quarter", async () => {
+    let posts = 0;
+    render({
+      [quarterCall]: () => json(posts < 2 ? heldQuarter() : readyQuarter({ release })),
+      [`POST ${releaseCall}`]: () => (posts++ === 0 ? problem(409, { code: "stale_row_version" }) : noContent()),
+    });
+
+    await send("Why");
+    expect(await screen.findByText(/^Another person changed this quarter\./)).toBeInTheDocument();
+    await send("Why");
+    expect(await isReady()).toBeInTheDocument();
+    expect(screen.queryByText(/^Another person changed this quarter\./)).not.toBeInTheDocument();
+  });
 });

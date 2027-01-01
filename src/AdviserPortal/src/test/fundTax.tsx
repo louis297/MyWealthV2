@@ -267,3 +267,16 @@ export const lastUnitsLine = (overrides: Record<string, unknown> = {}) =>
 
 /** What a line has before its quarter is applied. */
 export const lineNotApplied = { outcome: null, appliedRatePercent: null, price: null, heldBefore: null, units: null, amount: null, transactionId: null, appliedAt: null };
+
+/** The bank accounts of the fund: two in NZD, one of them not active any more, and one in USD. */
+export const activeBankAccount = { id: "b0b0b0b0-0000-0000-0000-000000000001", currency: "NZD", bankName: "Simulator Bank", accountName: "Fund", accountNumber: "SIM-FUND-NZD", isActive: true };
+export const closedBankAccount = { ...activeBankAccount, id: "b0b0b0b0-0000-0000-0000-000000000003", accountNumber: "SIM-FUND-OLD", isActive: false };
+export const fundBankAccounts = [activeBankAccount, closedBankAccount, { ...activeBankAccount, id: "b0b0b0b0-0000-0000-0000-000000000002", currency: "USD", accountNumber: "SIM-FUND-USD" }];
+
+/** deposit-matching §8.1: a debit line of the fund's bank account that nobody recognised, of the amount of the quarter. */
+export const bankLine = (overrides: Record<string, unknown> = {}) => ({
+  id: "s-1", clientMoneyAccountId: null, fundBankAccountId: activeBankAccount.id, managedFundId: "f", managedFundName: "Example Balanced Fund", currency: "NZD",
+  direction: "Debit", kind: "Transfer", amount: 120.53, valueDate: "2028-01-20", payerName: "Inland Revenue", payerAccount: "SIM-IRD", reference: "PIE Q3",
+  receivedAt: "2028-01-21T00:10:00Z", status: "Unmatched", unmatchedReason: "UnknownPayment", match: null, lastAction: null, relatedLineId: null,
+  fundTaxQuarterId: null, rowVersion: "AAAL", ...overrides,
+});

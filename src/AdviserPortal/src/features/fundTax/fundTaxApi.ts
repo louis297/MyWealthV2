@@ -244,6 +244,11 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, quarterId, ...args }) => `${base(fundId)}/tax-quarters/${quarterId}/lines${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    // fund-tax R18. The quarter, and the count of the open ones on the fund, are read again.
+    releaseFundTaxQuarter: builder.mutation<void, { fundId: string; quarterId: string; body: { reason: string; rowVersion: string } }>({
+      query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/release`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -269,6 +274,7 @@ export const {
   useGetFundTaxQuartersQuery,
   useGetFundTaxQuarterQuery,
   useGetFundTaxLinesQuery,
+  useReleaseFundTaxQuarterMutation,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,
