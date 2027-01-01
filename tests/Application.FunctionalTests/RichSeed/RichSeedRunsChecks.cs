@@ -8,7 +8,7 @@ using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
 
 namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
-// rich-demo-seed R26, R30: a valuation run, the close of the period, and three more manual runs store the past days before the seed
+// rich-demo-seed R26, R30: the valuation runs, the close of the period, and three more manual runs store the past days before the seed
 // exits.
 internal static class RichSeedRunsChecks
 {
@@ -68,15 +68,19 @@ internal static class RichSeedRunsChecks
     }
 
     /// <summary>Rich-seed-outside-development R10: in Development the Development SystemAdmin, on the VPS the bootstrap one.
-    /// Rich-demo-seed R30: one valuation run before the close, and one after it for the closed days of the External accounts.</summary>
-    internal static async Task Run_StartsTheValuationRunTwice_AndTheOtherRunsOnce_AsTheSystemAdmin(string systemAdminEmail)
+    /// Rich-demo-seed R30, rich-seed-fund-tax R12: a valuation run for each quarter end of the past of the managed fund and one through the
+    /// last final day before the close, and one after it for the closed days of the External accounts.</summary>
+    internal static async Task Run_StartsAValuationRunForEachQuarterEndAndTwoThroughTheLastFinalDay_AndTheOtherRunsOnce_AsTheSystemAdmin(string systemAdminEmail)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var systemAdmin = await db.DomainUsers.AsNoTracking()
             .SingleAsync(person => person.Role == UserRole.SystemAdmin && person.Email == systemAdminEmail);
-        (await db.ValuationRuns.AsNoTracking().Where(run => run.Trigger == ValuationRunTrigger.Manual).Select(run => run.RanByUserId).ToListAsync())
-            .ShouldBe([systemAdmin.Id, systemAdmin.Id]);
+        var through = RichSeedFundTaxPlan.RunsThrough(DateOnly.FromDateTime(DateTime.UtcNow));
+        (await db.ValuationRuns.AsNoTracking().Where(run => run.Trigger == ValuationRunTrigger.Manual).OrderBy(run => run.Id)
+                .Select(run => new { run.ThroughDate, run.RanByUserId }).ToListAsync())
+            .Select(run => (run.ThroughDate, run.RanByUserId))
+            .ShouldBe(through.Append(through[^1]).Select(day => (day, (int?)systemAdmin.Id)));
         (await db.InterestRuns.AsNoTracking().Where(run => run.RanByUserId != null).Select(run => run.RanByUserId).ToListAsync())
             .ShouldBe([systemAdmin.Id]);
         (await db.AdvisoryFeeRuns.AsNoTracking().Where(run => run.Trigger == AdvisoryFeeRunTrigger.Manual).Select(run => run.RanByUserId).ToListAsync())

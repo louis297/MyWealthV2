@@ -47,7 +47,7 @@ Backend prerequisites (landed):
 
 Session is the Back Office cookie. Calls go to `webapi` with Bearer. No BFF. No new policy.
 
-The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md), in `review`. The pages are proved with a stub in the place of the platform API.
+The seed is [features/rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) (accepted and landed 2027-01-02). The pages are proved with a stub in the place of the platform API.
 
 ---
 

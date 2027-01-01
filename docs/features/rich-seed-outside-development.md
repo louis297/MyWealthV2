@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-04
-last_updated: 2026-12-24
+last_updated: 2027-01-02
 related:
   - compliance-role.md
   - due-diligence-file-and-register.md
@@ -24,6 +24,7 @@ related:
   - market-data-on-demand.md
   - demo-catalog-tax-years.md
   - portfolio-purpose.md
+  - rich-seed-fund-tax.md
 ---
 
 # Rich seed outside Development
@@ -106,6 +107,7 @@ The checks of R3:
 | 3 | When tenant `demo` exists: it is enabled, it has a broker connection, and its close date is not set | A disabled tenant refuses every command; an order needs the connection; a closed period refuses the backdated entries |
 | 4 | When tenant `demo` does not exist: `webapi` has a broker connection named `simulator` | The demo seed then gives it to the tenant it creates (demo-tenant-seed R4) |
 | 5 | For each of NZD, AUD, EUR, GBP and JPY, a rate to USD and a rate from USD is stored, dated before the run day | The conversions of rich-demo-seed R16 and every valuation need them. On a new VPS they arrive with the first run of the FX jobs |
+| 6 | When tenant `demo` exists: each of `AIA`, `FPH`, `MEL`, `VTI`, `AAPL` and `MSFT` that exists has the FIF treatment `NotForeign`, `ExemptAsxListed` or `Attributing` for the tax year of `D − 120` and for that of `D` ([rich-seed-fund-tax.md](rich-seed-fund-tax.md) R2; accepted and landed 2027-01-02) | The fund of the seed may hold them. With another treatment its income is not complete or waits, so no fund tax quarter is applied and the steps after the runs fail |
 
 ### 4.2 Seed base
 
@@ -228,7 +230,7 @@ Locally the two AppHost resources of rich-demo-seed §8.1 stay; starting `seed-r
 - **NZD and JPY prices end on the last run.** No job feeds them. The full run writes them through `D`, and each top-up run continues them through its own run day ([market-data-on-demand.md](market-data-on-demand.md) R3). Between two runs those six instruments keep their last invented price and their value stays flat; four days after the last row an order for one is refused.
 - **A year in production is not one seed number.** The plans are deterministic for a database in a given state (rich-demo-seed R6), and the stored real prices are part of that state. Two runs on two days, or on two servers, differ.
 - **The seeded people's evidence of identity has no copy on the showcase.** Since the due diligence decision landed (2026-12-14), the rich seed gives its Customers due diligence records, each with an invented passport as fields and a verification ([due-diligence-decision.md](due-diligence-decision.md) §9.1). The showcase runs with the upload of copies off ([due-diligence-evidence.md](due-diligence-evidence.md) R18, §9.1), so it takes no copy; a host with the upload on gets one sample picture per document.
-- **How long a run takes on the VPS is not measured.** A whole run takes minutes on a development machine; the VPS has 2 vCPUs and SQL Server Express.
+- **How long a run takes on the VPS is not measured.** A whole run takes minutes on a development machine; the VPS has 2 vCPUs and SQL Server Express. The twenty Customers and the runs of [rich-seed-fund-tax.md](rich-seed-fund-tax.md) (R4, R12) make it longer, by how much is not measured there.
 
 ---
 
@@ -245,7 +247,7 @@ Locally the two AppHost resources of rich-demo-seed §8.1 stay; starting `seed-r
 
 ### 10.1 The whole run on a production-shaped database
 
-One run at a small scale with `isDevelopment: false`, on a database shaped like production: a bootstrap SystemAdmin, the demo seed with no people and no firm settings (as [deployment.md](../deployment.md) §12 step 14 leaves it; the prices below need its instruments), real-shaped prices for the USD, AUD, EUR and GBP instruments from 2026-01-02 with holiday gaps, and rates for the thirty pairs. A database without tenant `demo` is the partition test of the seed base (R5). Then the checks of the `*Checks` classes of `RichSeed/`, and: every seeded person signs in with the password of R2 and none with the Development password; the runs name the bootstrap SystemAdmin (R10); no `Seed` price lies after a live series' first row (R13); every row the seed wrote has the source `Seed` (R16). A second run writes nothing.
+One run at a small scale with `isDevelopment: false`, on a database shaped like production: a bootstrap SystemAdmin, the demo seed with no people and no firm settings (as [deployment.md](../deployment.md) §12 step 14 leaves it; the prices below need its instruments), real-shaped prices for the USD, AUD, EUR and GBP instruments from 2026-01-02 with holiday gaps, and rates for the thirty pairs. A database without tenant `demo` is the partition test of the seed base (R5). Then the checks of the `*Checks` classes of `RichSeed/`, and: every seeded person signs in with the password of R2 and none with the Development password; the runs name the bootstrap SystemAdmin (R10); no `Seed` price lies after a live series' first row (R13); every row the seed wrote has the source `Seed` (R16). The checks of the tax, the pricing error, the fund update and the limits of the seeded fund are among them ([rich-seed-fund-tax.md](rich-seed-fund-tax.md) §10; accepted and landed 2027-01-02). A second run writes nothing.
 
 It is the only test of the path the VPS takes, and it takes minutes. It therefore runs **only when Application.FunctionalTests runs in full**: before the landing commit of a slice, before a push, and in CI. No partition includes it:
 
@@ -353,3 +355,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | The row above landed as written. No rule changed |
 | 2026-12-24 | [advice-review.md](advice-review.md) | None of its rules: the review state of rich-demo-seed R41 is written on a full run only, and a top-up run writes none of it. Landed with the code |
 | 2026-12-27 | [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md) | R19: the four standing accounts of the fund of the seed. Accepted, landed 2026-12-27 |
+| 2027-01-02 | [rich-seed-fund-tax.md](rich-seed-fund-tax.md) | R3: check 6, the FIF treatments of the six instruments that the fund of the seed may hold. §9: a run is longer. §10.1: the checks of the tax and the limits of the fund. Accepted and landed 2027-01-02 |

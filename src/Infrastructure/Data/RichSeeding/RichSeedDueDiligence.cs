@@ -324,6 +324,20 @@ public static partial class RichSeedDueDiligence
         }
     }
 
+    /// <summary>Rich-seed-fund-tax R4: an approved record with the rating <c>Low</c> for <paramref name="customer"/>, a unit holder of the
+    /// seeded fund who is in no other part of the seed.</summary>
+    public static async Task ApproveAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        CancellationToken cancellationToken)
+    {
+        await PrepareAsync(services, settings, directory, customer, complete: true, verify: true, cancellationToken);
+        await SubmitAsync(services, directory, customer, cancellationToken);
+        await DecideAsync(services, directory, customer, "Low", cancellationToken);
+    }
+
     /// <summary>The second demo TenantAdmin restricts one approved Customer who holds a Custodial account, and restricts
     /// and lifts another. Runs after the work in progress of rich-demo-seed R24 and R25.</summary>
     public static async Task RestrictAsync(
@@ -525,7 +539,7 @@ public static partial class RichSeedDueDiligence
             PartyId = partyId,
             Type = "Passport",
             IssuingCountry = "NZ",
-            Number = $"RS{NumberOf(customer)}{Random(settings, customer).Next(1000, 9999)}",
+            Number = $"{(IsOfTheFund(customer) ? "RF" : "RS")}{NumberOf(customer)}{Random(settings, customer).Next(1000, 9999)}",
             IssueDate = "2022-05-04",
             ExpiryDate = "2032-05-04"
         }, cancellationToken);
@@ -1058,8 +1072,11 @@ public static partial class RichSeedDueDiligence
     private static List<PlannedCustomer> Active(PeoplePlan people) =>
         people.Customers.Where(customer => !customer.Disabled).ToList();
 
-    private static string NumberOf(PlannedCustomer customer) =>
-        customer.Email.Split('@')[0].Replace("rich-customer-", "", StringComparison.Ordinal);
+    /// <summary>The number at the end of the name in the email, <c>01</c> of <c>rich-customer-01@localhost</c>.</summary>
+    private static string NumberOf(PlannedCustomer customer) => customer.Email.Split('@')[0].Split('-')[^1];
+
+    /// <summary>Rich-seed-fund-tax R4: one of the Customers numbered on their own, beside those of rich-demo-seed R10.</summary>
+    private static bool IsOfTheFund(PlannedCustomer customer) => customer.Email.StartsWith("rich-investor-", StringComparison.Ordinal);
 
     /// <summary>Due-diligence-identity-checks §9.1: the date of birth <see cref="Write"/> gives the Customer, so that the
     /// simulator's seed can hold records of the same invented people.</summary>
@@ -1067,7 +1084,7 @@ public static partial class RichSeedDueDiligence
         new DateOnly(1950, 1, 1).AddDays(Random(settings, customer).Next(365 * 50));
 
     private static Random Random(RichSeedSettings settings, PlannedCustomer customer) =>
-        RichSeedRandom.For(settings.Seed, "due-diligence", int.Parse(NumberOf(customer)));
+        RichSeedRandom.For(settings.Seed, IsOfTheFund(customer) ? "due-diligence-fund" : "due-diligence", int.Parse(NumberOf(customer)));
 
     /// <summary>The first word as the first name and the rest as the family name; a name of one word is a family
     /// name.</summary>

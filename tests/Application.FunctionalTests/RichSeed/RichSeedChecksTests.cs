@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Data.Entities;
 using MyWealthV2.Infrastructure.Data.RichSeeding;
@@ -136,6 +137,41 @@ public class RichSeedChecksTests : TestBase
 
         logs.ShouldContain(line => line.StartsWith("Rich seed: ") && line.Contains("no rate from JPY to USD"));
         logs.ShouldNotContain(line => line.Contains("no rate from USD to JPY"));
+    }
+
+    // rich-seed-fund-tax R2: with this treatment no income of the fund of the seed would be complete.
+    [Test]
+    public async Task AnInstrumentOfTheFund_WithATreatmentThatGivesNoCompleteIncome_Fails_NamingItAndTheTaxYear()
+    {
+        await SeedTheDevelopmentDatabaseAsync();
+        await UpdateAsync(db => db.InstrumentFifTreatments
+            .Where(row => db.Instruments.Any(instrument => instrument.Id == row.InstrumentId && instrument.Symbol == "AAPL"))
+            .ExecuteUpdateAsync(row => row.SetProperty(treatment => treatment.Treatment, FifTreatment.AttributingNoFdr)));
+
+        var logs = await RunAndExpectNothingWrittenAsync(isDevelopment: true);
+
+        foreach (var taxYear in new[] { TaxYear.OfDay(Today.AddDays(-120)), TaxYear.OfDay(Today) }.Distinct())
+        {
+            logs.ShouldContain(line => line.StartsWith("Rich seed: ") && line.Contains("AAPL") && line.Contains("AttributingNoFdr")
+                                       && line.Contains($"tax year {taxYear}"));
+        }
+
+        logs.ShouldNotContain(line => line.Contains("MSFT"));
+    }
+
+    [Test]
+    public async Task AnInstrumentOfTheFund_ThatNobodyClassified_Fails()
+    {
+        await SeedTheDevelopmentDatabaseAsync();
+        await UpdateAsync(db => db.InstrumentFifTreatments
+            .Where(row => db.Instruments.Any(instrument => instrument.Id == row.InstrumentId && instrument.Symbol == "MEL"))
+            .ExecuteDeleteAsync());
+
+        var result = await RichSeedChecks.RunAsync(
+            FunctionalTestSetup.WebApiServices, isDevelopment: true, Settings(null), Today, CancellationToken.None);
+
+        result.Passed.ShouldBeFalse();
+        result.Problems.ShouldContain(problem => problem.Contains("MEL") && problem.Contains("NotClassified"));
     }
 
     [Test]

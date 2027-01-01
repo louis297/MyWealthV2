@@ -43,10 +43,24 @@ public class RichSeedWholeRunTests : TestBase
         (await RunAsync()).ShouldBe(RichSeedResult.Seeded);
 
         await RichSeedManagedFundChecks.Run_WritesAManagedFund_WithItsAccountsAtTheBankAndTheCustodian_AndAFirmBankAccount();
-        await RichSeedManagedFundChecks.Run_GivesFiveAccountsUnitsByADealtApplication_AndASixthMoneyAndNoUnit();
+        await RichSeedManagedFundChecks.Run_GivesTwentyFiveAccountsUnitsByADealtApplication_AndOneMoneyAndNoUnit();
         await RichSeedManagedFundChecks.Run_SettlesTheApplications_AndGivesTheFundAHistoryOfItsOwn();
         await RichSeedManagedFundChecks.Run_ValuesAndPricesTheFundThroughTheLastFinalDay_AndLeavesNoPriceHeld();
         await RichSeedManagedFundChecks.Run_LeavesWorkInProgressOnTheFund_ByThePeopleTheFlowsName();
+
+        await RichSeedFundTaxChecks.Run_AddsTwentyCustomers_EachWithAnApprovedRecord_AndOneAccountOfTheFund();
+        await RichSeedFundTaxChecks.Run_GivesTheFundTwentyInvestorsOrMore_AndNoneAboveTwentyPercent();
+        await RichSeedFundTaxChecks.Run_StatesTheTaxSettingsOnTheSetUpDay_FromTheStartDay();
+        await RichSeedFundTaxChecks.Run_StoresTheTaxDetailsOfTheUnitHolders_ByTheirAdviser();
+        await RichSeedFundTaxChecks.Run_StatesATargetMixWithThreeRanges_ThatHoldsFromTheFirstDay();
+        await RichSeedFundTaxChecks.Run_StoresAnIncomeAnAttributionAndACheckOfTheLimits_ForEveryDayOfTheFund();
+        await RichSeedFundTaxChecks.Run_AppliesTheFirstQuarter_WithALineOfEachUnitHolder_AndLeavesItsPaymentDue();
+        await RichSeedFundTaxChecks.Run_OpensThreeBreachesInTheFirstDays_AndEndsEachWhenItIsBackInside();
+        await RichSeedFundTaxChecks.Run_CarriesTheTotalsOfAnAppliedQuarter_InItsLinesTheRegisterTheLedgerAndTheFundValuation();
+        await RichSeedFundTaxChecks.Run_WritesTheFundUpdateSettings_AndMakesTheReturnOfTheLatestAppliedQuarter();
+        await RichSeedFundTaxChecks.Run_AssessesTheCashBreachAsNotMaterial_AndLeavesARecordedMaterialBreachOpen();
+        await RichSeedFundTaxChecks.Run_LeavesAPricingErrorOfOneDayApproved_ByASecondPerson();
+        await RichSeedFundTaxChecks.Run_AsksForFourReportsOfTheFund_AndReleasesNoFundUpdate();
 
         await RichSeedPeopleChecks.Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo();
         await RichSeedPeopleChecks.Run_CustomersCanSignInWithTheDevelopmentPassword();
@@ -92,7 +106,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRunsChecks.Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin();
         await RichSeedRunsChecks.Run_StoresEveryPastDayOfEachRichCustodialAccount();
         await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
-        await RichSeedRunsChecks.Run_StartsTheValuationRunTwice_AndTheOtherRunsOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
+        await RichSeedRunsChecks.Run_StartsAValuationRunForEachQuarterEndAndTwoThroughTheLastFinalDay_AndTheOtherRunsOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
 
         await RichSeedRequestsChecks.Run_LeavesBankAccountChecksInEachStatus();
         await RichSeedRequestsChecks.Run_LeavesWithdrawalsInEachStatus_RequestedByAnAdviser_DecidedByTheTenantAdmin();
@@ -119,6 +133,9 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedFirmWorkChecks.Run_ClosesACustodialAccountWithAnAccountClosure();
         await RichSeedFirmWorkChecks.Run_ReconcilesEachClientMoneyAndSafekeepingAccount();
 
+        // Rich-seed-fund-tax R22: after the counts of the runs, because this is one run more.
+        await RichSeedFundTaxChecks.AFurtherRunThroughTheSameDay_StoresNothingOfTheFund(DevelopmentIdentitySeeder.SystemAdminEmail);
+
         // R5 (tenants R17): demo2 is untouched.
         (await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).ShouldBe(demo2);
 
@@ -129,12 +146,14 @@ public class RichSeedWholeRunTests : TestBase
         var adviceRecords = await RichSeedAdviceRecordChecks.CountsAsync();
         var disclosure = await RichSeedDisclosureChecks.CountsAsync();
         var managedFund = await RichSeedManagedFundChecks.CountsAsync();
+        var fundTax = await RichSeedFundTaxChecks.CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
         (await RichSeedAdviceChecks.CountsAsync()).ShouldBe(advice);
         (await RichSeedAdviceRecordChecks.CountsAsync()).ShouldBe(adviceRecords);
         (await RichSeedDisclosureChecks.CountsAsync()).ShouldBe(disclosure);
         (await RichSeedManagedFundChecks.CountsAsync()).ShouldBe(managedFund);
+        (await RichSeedFundTaxChecks.CountsAsync()).ShouldBe(fundTax);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
 
         // Due-diligence-screening §9.1: on a database the seed ran on before screening existed, the top-up run gives each

@@ -1,10 +1,10 @@
 ---
 title: "Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-29
-last_updated: 2026-12-29
+last_updated: 2027-01-02
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - rich-demo-seed.md
@@ -52,7 +52,7 @@ Each of the six Feature Specs says in its §9.1 that the portal spec of its item
 
 It changes the platform side of the full run of `webapi --seed-rich` and nothing else. It adds no route, table, script, permission, problem code, command of a host, AppHost resource or setting, and no standing account of the simulator. It changes no rule of the six Feature Specs.
 
-**Status is `review`** (2026-12-29). It is not a build contract. The sixteen points of "Points to confirm" in §11 wait for confirmation. It is built after the six Feature Specs, which have landed, and it needs none of the eight page specs: the seed writes through the commands and the runs, and a page only reads what they stored.
+**Status is `accepted`** (2027-01-02), landed 2027-01-02. Its sixteen points were confirmed as recommended ("Points confirmed" in §11). What building it found is in "Found while building" there. The six Feature Specs it is built on have landed, and it needs none of the eight page specs: the seed writes through the commands and the runs, and a page only reads what they stored.
 
 Nothing the seed writes says that the seeded fund is a registered scheme or a PIE, that a price was wrong in law, or that a breach is or is not material in law (roadmap P9). The fund, its people, its numbers and its texts are invented, and each text says so (roadmap P12).
 
@@ -137,7 +137,7 @@ What follows from it:
 - The check before the first write that rich-seed-outside-development R3 gains (R2)
 - The order of the runs of rich-demo-seed R30 (R12)
 - Tests: Application.UnitTests for the plan, Application.FunctionalTests for the whole run, and the whole run on a production-shaped database (§10)
-- The changes to the docs of §12, when this spec is accepted
+- The changes to the docs of §12
 
 **Out**
 
@@ -178,7 +178,7 @@ What follows from it:
 | ID | Rule |
 | --- | --- |
 | R4 | **Twenty Customers more, at every scale.** `rich-investor-01@localhost` to `rich-investor-20@localhost`, created with `CreateCustomer` by the demo TenantAdmin, each a Customer of the Adviser `rich-adviser-1@localhost`, Active, with the password of rich-seed-outside-development R2. Their names come from a second fixed list of twenty invented names in the seed; none is a name of rich-demo-seed R11. Each gets an approved due diligence record through the commands, as rich-demo-seed R32 writes one for a Customer of a Custodial account: the Adviser writes it with invented particulars, an invented passport and its verification, and submits; the demo TenantAdmin records an own search with no hit and approves it with the rating `Low`. The number does not follow `RichSeed:Scale`: the requirement that R6 reads is 20 at every scale. They are in no other part of the seed: no External account, no portfolio, no request, no review reason, no alert and no advice, and no rule of the top-up run of rich-demo-seed R4 reads them. |
-| R5 | **Their accounts and their units.** Each of the twenty gets one Custodial account in NZD, `Fund savings account`, by the method of step 6 of S2: opened by the Adviser with `CreateAccount`, its opening day moved back to before `S`, a deposit written as rich-demo-seed R20 writes one, and one application with the pricing day `S`, dealt at the launch price on the second day after `S`, written through the Domain factories with the clock of those days. The six accounts of R43 and every choice the generator makes for them stay as they are; the twenty take the next sequence numbers. So the fund has twenty-six accounts of Customers: twenty-five hold units and one, the sixth of R43, has money and no unit. The one dealing settlement of the applications of `S` (S2, step 7) names all twenty-five instructions, and its amount is their sum. The history of the fund's own accounts is planned from that money by the rules of step 7, so it is about five times as large and has the same shape. |
+| R5 | **Their accounts and their units.** Each of the twenty gets one Custodial account in NZD, `Fund savings account`, by the method of step 6 of S2: opened by the Adviser with `CreateAccount`, its opening day moved back to before `S`, a deposit written as rich-demo-seed R20 writes one, and one application with the pricing day `S`, dealt at the launch price on the second day after `S`, written through the Domain factories with the clock of those days. The five applications of R43 are entered from 01:00 UTC, five minutes apart; the twenty follow one minute apart, so that all are entered before the cut-off of 02:00. The six accounts of R43 and every choice the generator makes for them stay as they are; the twenty take the next sequence numbers. So the fund has twenty-six accounts of Customers: twenty-five hold units and one, the sixth of R43, has money and no unit. The one dealing settlement of the applications of `S` (S2, step 7) names all twenty-five instructions, and its amount is their sum. The history of the fund's own accounts is planned from that money by the rules of step 7, so it is about five times as large and has the same shape. |
 | R6 | **What the investor requirements then read.** An investor is a Customer, over every Account ([fund-limits.md](fund-limits.md) R3). The fund has the twenty Customers of R4 and the Customers of the five accounts of R43: five at scale 1, three at the scale of the tests, where a Customer has two of them. So 23 to 25 investors from the start day, against the 20 of the Act. The plan of step 6 of S2 gives each application 30% to 40% of a deposit of 80,000 to 110,000 NZD (read from the code; S2 says "between a fifth and a half"). A Customer with two accounts then holds 14% of the units at the most, so the largest investor is below 20% at every scale, and the two investor lines of every check read `Inside`. The margin is three investors or more, so that one redemption of all units by a visitor does not take the fund below 20. |
 
 ### 4.3 The tax settings, the numbers and the rates
@@ -187,7 +187,7 @@ What follows from it:
 | --- | --- |
 | R7 | **Tax settings from the start day, as a row.** The fund gets its fund tax settings with `multiRatePieFrom` = `S`, stated by the demo TenantAdmin on the set-up day of the fund, `S − 7`, at the time its management fee rate is written (S2, step 5). `POST /managed-funds/{id}/tax-settings` refuses a day that is not after today ([fund-income.md](fund-income.md) R5), so no command can write them for the past of a fund; the row is built by the Domain factory of the settings with the clock of the set-up day, which makes the checks of the command for that day: an Open fund in NZD, a day after the day of the statement and not before the start day. It is the method by which R43 writes the management fee rate and the pricing settings of a fund with a past. It keeps the invariant of fund-income R6: the fund itself, its past and the statement are written together, before any day of the fund is valued. The settings have no last PIE day. |
 | R8 | **The IRD number of the fund.** Right after the rows, the demo TenantAdmin stores it through `PUT /managed-funds/{id}/tax-settings/ird-number`: `136410132`, one of the example numbers that Inland Revenue publishes ([fund-tax-statements.md](fund-tax-statements.md) R8). |
-| R9 | **The tax details of the twenty.** Written by their Adviser through the commands, before the first run: the tax profile, then the IRD number, then the notice, by the table below. No RWT rate is chosen. A number is one of Inland Revenue's three other example numbers, `49091850`, `35901981` and `49098576`, taken in turn, so several Customers have the same one. The seed invents no IRD number: an invented number that passes the check digit could be the number of a real person. Each notice has `notifiedOn` = `S − 10`. Customer 09 gets a second notice, 17.5 with `notifiedOn` = `D − 5`: it holds from the first day of the quarter that `D − 5` is in, and changes no quarter that is worked out before it ([fund-tax.md](fund-tax.md) R6, R14). |
+| R9 | **The tax details of the twenty.** Written by their Adviser through the commands, before the first run: the tax profile, then the IRD number, then the notice, by the table below. No RWT rate is chosen. A number is one of Inland Revenue's three other example numbers, `49091850`, `35901981` and `49098576`, taken in turn, so several Customers have the same one. The seed invents no IRD number: an invented number that passes the check digit could be the number of a real person. Each notice has `notifiedOn` = `S − 10`. Customer 09 gets a second notice, 17.5 with `notifiedOn` = `D − 5`: it holds from the first day of the quarter that `D − 5` is in, and changes no quarter that ends before `D − 5` ([fund-tax.md](fund-tax.md) R6, R14). The seed records it before its first run, so a quarter that the seed works out and that ends on or after `D − 5` is taxed at 17.5 for that Customer: the second quarter of a run day from 2 to 5 January, April, July or October. |
 | R10 | **The first unit holder of R43.** `rich-customer-02@localhost` holds units at every scale: it is the first approved Customer of rich-demo-seed R19 after the one that the seed restricts, which is `rich-customer-01@localhost`. Its tax profile of rich-demo-seed R13 is of New Zealand with the IRD number held, at every scale. Its Adviser stores the number `49091850` and records a notice of 17.5 with `notifiedOn` = `S − 10`. It is the Customer to sign in as for the pages of [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md). The other unit holders of R43 keep the profile of R13 and get no notice: a fund tax quarter taxes each at 28%, with the basis that its profile gives. The seed stores an IRD number for no Customer whose tax profile a later step saves (§11, "Found while writing"). |
 
 The tax details of R9:
@@ -196,7 +196,7 @@ The tax details of R9:
 | --- | --- | --- | --- | --- | --- |
 | 01 to 04 | `NewZealand` | `true` | Yes | 10.5 | 10.5, `Notified` |
 | 05 to 08 | `NewZealand` | `true` | Yes | 17.5 | 17.5, `Notified` |
-| 09 to 12 | `NewZealand` | `true` | Yes | 28 | 28, `Notified` |
+| 09 to 12 | `NewZealand` | `true` | Yes | 28 | 28, `Notified`; for 09, 17.5 in a quarter that ends on or after `D − 5` (R9) |
 | 13 to 15 | `NewZealand` | `true` | Yes | None | 28, `NotNotified` |
 | 16, 17 | `NewZealand` | `true` | No | 17.5 | 17.5, `Notified` |
 | 18, 19 | `NewZealand` | `false` | No | None: not allowed | 28, `NoIrdNumber`. `irdNumberOverdue` from the 43rd day after `S` ([fund-tax.md](fund-tax.md) R8) |
@@ -226,7 +226,7 @@ Each through the commands, by the person the flow names (rich-demo-seed R24).
 | --- | --- |
 | R17 | **Fund update settings.** The demo TenantAdmin writes them once through `PUT /managed-funds/{id}/fund-update-settings`, by the table below. No risk category is stated, so a document prints what the platform worked out, which for a fund of four months is "not available" ([fund-update.md](fund-update.md) R26). `preparedUnderActStated` stays `false`. |
 | R18 | **One Inland Revenue file.** The demo TenantAdmin makes the `PeriodicReturn` of the latest applied quarter through `POST /managed-funds/{id}/inland-revenue-files`. The seed drops the bytes; the record of the making stays ([fund-tax-statements.md](fund-tax-statements.md) R39). |
-| R19 | **Breaches.** *Measured, by the runs.* In its first days the fund holds an amount it is owed and then cash, so the checks read `AustralasianEquities` and `InternationalEquities` below their `min` and `CashAndCashEquivalents` above its `max`. The run opens a breach for each and ends each with `BackInside` when the buys of the first two weeks bring the category inside (S2, step 7). The seed writes none of them. A breach that a later check opens, because prices moved a category outside its range, is what the platform measured, and the seed leaves it. *One assessment.* The demo TenantAdmin assesses the earliest measured breach of `CashAndCashEquivalents` as `NotMaterial`, with `awareOn` its first day, the cause `Sample data: the fund held its first money as cash while it bought its first investments.` and the reason `Sample data: an invented reason.` The other measured breaches stay not assessed. *One recorded breach.* The demo TenantAdmin records a breach of the group `InvestmentPolicy` with the first day `E1`, the first quarter end of the fund, the title `Example: more than 10% of the fund in one issuer` and the description `Sample data: an invented breach of a limit that the platform does not measure.`, and assesses it as `Material`: `awareOn` `E1 + 2`, `reportedOn` `E1 + 7`, the cause `Sample data: an invented cause.`, the reason `Sample data: an invented reason.`, the correction steps `Sample data: an invented step to end the breach.`, the prevention steps `Sample data: an invented step to prevent it.` and the timeframe `Sample data: an invented timeframe.` It stays `Open`. No breach of the group `PieRequirement` is measured (R6) and none is recorded: an open one would read as a failed requirement on every quarter end to come ([fund-limits.md](fund-limits.md) R21). |
+| R19 | **Breaches.** *Measured, by the runs.* In its first days the fund holds an amount it is owed, which is no cash in a mix ([fund-update.md](fund-update.md) R23), and then cash, so the checks read `AustralasianEquities` and `InternationalEquities` below their `min` from `S + 1`, and `CashAndCashEquivalents` above its `max` from `S + 2`. The run opens a breach for each and ends each with `BackInside` when the buys of the first two weeks bring the category inside (S2, step 7). The seed writes none of them. A breach that a later check opens, because prices moved a category outside its range, is what the platform measured, and the seed leaves it. *One assessment.* The demo TenantAdmin assesses the earliest measured breach of `CashAndCashEquivalents` as `NotMaterial`, with `awareOn` its first day, the cause `Sample data: the fund held its first money as cash while it bought its first investments.` and the reason `Sample data: an invented reason.` The other measured breaches stay not assessed. *One recorded breach.* The demo TenantAdmin records a breach of the group `InvestmentPolicy` with the first day `E1`, the first quarter end of the fund, the title `Example: more than 10% of the fund in one issuer` and the description `Sample data: an invented breach of a limit that the platform does not measure.`, and assesses it as `Material`: `awareOn` `E1 + 2`, `reportedOn` `E1 + 7`, the cause `Sample data: an invented cause.`, the reason `Sample data: an invented reason.`, the correction steps `Sample data: an invented step to end the breach.`, the prevention steps `Sample data: an invented step to prevent it.` and the timeframe `Sample data: an invented timeframe.` It stays `Open`. No breach of the group `PieRequirement` is measured (R6) and none is recorded: an open one would read as a failed requirement on every quarter end to come ([fund-limits.md](fund-limits.md) R21). |
 | R20 | **One pricing error.** The demo TenantAdmin records a pricing error of one day: the latest pricing day of the fund that is seven days or more before its `dealtThrough`, whose unit price is `Published` on the basis `NetAssetValue`, and that is the applied day of no fund tax quarter. `correctNetAssetValue` is the net asset value that the price of that day was worked out from, times 1.01, rounded to the cent: the published price was about 1% too low, which is above the 0.30% of the fund's settings. `foundOn` is `D`, the cause `Sample data: an invented error. The price of one holding was entered 1% too low.` and the notice text `Sample data: an invented notice.` The same person writes the follow-up, `correctedOn` `D` and `Sample data: an invented step.`, and proposes the outcome `Material` with the reason `Sample data: an invented reason.` The second demo TenantAdmin approves it. Nothing was dealt at the price of that day, so the error has no deal and no compensation line, and an understated day has no management fee excess: the firm pays nothing ([fund-pricing-errors.md](fund-pricing-errors.md) R14, R19, R20). The seed leaves it `Approved`. The first daily valuation run after the seed applies it in the dealing step of its first published pricing day, and it is then settled ([fund-pricing-errors.md](fund-pricing-errors.md) R25, R36), as the orders and the payments of the seed reach their later statuses when the worker runs (rich-demo-seed R25). |
 | R21 | **Four reports asked for, and none released.** The demo TenantAdmin asks for one execution of each, with the request command a person uses: the Fund Update of the fund for the latest quarter end whose figures are ready ([fund-update.md](fund-update.md) R16); the Limit Breach Report for `E1`; the Fund Tax Return Report for the tax year of the latest applied quarter; and the Pricing Error Report of the error of R20. Each is refused by nothing on any run day. The worker generates them after the seed, as it generates the three reports of rich-demo-seed §9. **The seed releases no fund update.** A release needs an execution that has `Succeeded` ([fund-update.md](fund-update.md) R40), and the seed does not wait for the worker (rich-demo-seed R5). So `GET /dealing-funds/{managedFundId}/fund-updates` gives an empty page, and an Adviser and a Customer read no fund update, until a TenantAdmin releases the document. The seed stores no schedule. |
 
@@ -346,7 +346,7 @@ None in this slice. What the data is for, by the page that reads it. The pages a
 - **The debt of each quarter stays.** Nobody records a payment on the showcase unless a person does (R15), so each quarter that the worker applies adds a debt to the fund valuation and to the reserved cash.
 - **The recorded breach stays open**, and its days grow, until a person ends it (R19).
 - **Several Customers have the same IRD number** (R9). It is masked on every read and is in full only in a Fund Tax Statement and in the certificates file.
-- **How much longer a full run takes is not measured.** The twenty Customers add twenty approved records at every scale: at scale 1 the seed approves about fifteen today, and at the scale of the tests about six.
+- **A full run takes longer.** At the scale of the tests the runs of the seed take about twice as long as before ("Found while building"). How long a full run takes at scale 1, and on the VPS, is not measured.
 - **The bank reconciliations of the fund differ by more.** The money between the two pools has no bank line, as today (S2, step 8), and it is five times as much.
 
 ---
@@ -355,15 +355,13 @@ None in this slice. What the data is for, by the page that reads it. The pages a
 
 | Where | What |
 | --- | --- |
-| `tests/Application.UnitTests/RichSeeding/RichSeedFundTaxPlanTests.cs` | R12: the quarter ends of a run day, one case for each row of §1.2 and one for a start day that a weekend moves. R9: the plan of the twenty, and that each example number passes `IrdNumber.IsValid`. R11: the target mix passes the shape of fund-limits R5 and adds up to 100. R7: the day of the settings is accepted with the clock of the set-up day and refused with the clock of the run day. R6: the largest investor of the plan holds less than 20% at the scale of the tests and at scale 1 |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedChecksTests.cs` | R2: check 6 on a database whose `AAPL` is `AttributingNoFdr`: code 1, the log names it, no row written |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedFundTaxChecks.cs`, called by `RichSeedWholeRunTests` | R4 to R21 and R23 on the one run at the small scale, each as a statement that holds on every run day: twenty-five accounts hold units; the settings are `InEffect` from the start day; `incomeThrough` and `attributedThrough` are the valued-through day and `limitsCheckedThrough` the dealt-through day; a quarter is `Applied`, and every applied quarter with a day after `S` has a tax line for each of the twenty-five accounts, each with the rate and the basis of R9 and R10; no quarter is `Held` and no price is held; every check has its two investor lines `Inside`; three measured breaches with a first day in the first three days after `S`, each ended with `BackInside`; the assessment, the recorded breach, the settings of the fund update, the file made, the pricing error `Approved` and the four executions. Then the four proofs of R22 |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedManagedFundChecks.cs` | The checks of R43 that change: twenty-five accounts with units, one settlement that names them all |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R25: with the marker and a fund that has no tax settings, a run writes no tax settings, no target mix, no Customer and no notice |
-| `tests/Application.FunctionalTests/ShowcaseSeed/ShowcaseSeedWholeRunTests.cs` | The same checks of `RichSeedFundTaxChecks` on the production-shaped database (rich-seed-outside-development §10.1) |
-| `tests/Simulator.Tests` | Nothing changes |
+| `tests/Application.UnitTests/RichSeeding/RichSeedFundTaxPlanTests.cs` | What the seed decides before it writes: the runs of each row of §1.2, the twenty with their tax details and notices, the example numbers, the target mix, the tax settings with the clock of the set-up day, and the accounts with the share of the largest investor |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedChecksTests.cs` | R2 |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedFundTaxChecks.cs` | R4 to R23 on a whole run, each as a statement that holds on every run day, and the proofs of R22. Called by `RichSeedWholeRunTests` in Development and by `ShowcaseSeed/ShowcaseSeedWholeRunTests` on the production-shaped database (rich-seed-outside-development §10.1) |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedManagedFundChecks.cs`, `RichSeedRunsChecks.cs` | The checks of rich-demo-seed R43 and R30 that changed: the accounts with units, and the runs by their last day |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R25 |
 
-The whole run in Development stays in the partition `RichSeed`. The fixture `ShowcaseSeed/` is no feature's partition: it runs only when Application.FunctionalTests runs in full, which is on CI, and it is run by name only in the commit that changes the fixture itself (`CLAUDE.md`; rich-seed-outside-development §10.1). A whole-run test reads the clock, so no check of it names a date or an amount: the calendar cases are unit tests of the plan.
+The partition is `RichSeed`. The fixture `ShowcaseSeed/` is no feature's partition: it runs only when Application.FunctionalTests runs in full, which is on CI, and it is run by name only in the commit that changes the fixture itself (`CLAUDE.md`). A whole-run test reads the clock, so no check of it names a date or an amount: the calendar cases are unit tests of the plan.
 
 ---
 
@@ -382,9 +380,9 @@ No new ADR.
 | Other seeds, the simulator side | Nothing |
 | Scripts, routes, permissions | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, which the rules above are written by, the reason and the alternative.
+All sixteen were confirmed as recommended on 2027-01-02, with the acceptance. Each point states the recommendation, which the rules above are written by, the reason and the alternative.
 
 1. **Twenty Customers more, at every scale** (R4 to R6). Recommended: roadmap P12 and fund-limits R36 name a register that meets the investor requirements, and the scale does not make it. An investor is a Customer, not an account; the plan has eleven Customers who could hold units at scale 1 and three at the scale of the tests. The cost is twenty approved due diligence records, twenty Custodial accounts and a longer run at every scale, the test runs among it (§9.2). Alternative A: keep the five accounts. Both investor lines then read `Outside` from the start day, the fund has two open breaches of the group `PieRequirement`, and its quarter ends read `Disregarded` while they start within six months and a day of the start day, then `FirstQuarter`, then `NotRemedied`, on a public showcase that the daily runs carry on. Alternative B: twenty at scale 1 and fewer below it, which gives the tests another fund than the showcase.
 2. **The tax settings are a row, in effect from the start day** (R7). Recommended: the command takes a day to come only, and with it the seed would show pending settings and no income, attribution, quarter or investor line. The row is built by the Domain factory with the clock of the set-up day, as the fee rate of R43 is. Alternative: through the command, from `D + 1`; the pages of MF8 to MF10 then have nothing on the day of the seed, and their first quarter after the next quarter end.
@@ -413,6 +411,16 @@ Each point states the recommendation, which the rules above are written by, the 
 - **`rich-customer-01@localhost` holds no unit** (point 15). rich-demo-seed §9 names it for the Customer Portal and, in the row of the fund, "the page of an account with units". The two do not contradict each other in words, and a reader who signs in as that Customer finds no units.
 - **The figures of §1.1 and §9.2 are estimates from the rules.** No amount of this file is a test figure: a whole-run test reads the clock and names none (§10).
 
+### Found while building
+
+No rule changed.
+
+- **The twenty accounts make the valuation runs of the seed about twice as long.** At the scale of the tests, on a development machine, the step "close and runs" took 98 seconds before them and about 190 after. The income, the attribution, the tax and the checks of the limits add nothing that can be told from that: a run values each of the twenty accounts on each day, and that is where the time goes.
+- **The checks were run on other run days.** A whole-run test sees the day it runs on. So every check of `RichSeedFundTaxChecks`, and those of the fund in `RichSeedManagedFundChecks` and of the runs, was also run once, with the clock of the test process moved and nothing of it kept in the repository, on 2027-01-02 (the second quarter is left `Ready`), 2027-01-03 (it is applied one day later, and the second notice of Customer 09 holds for it), 2027-01-28 (three runs, and a first quarter of one day with no line) and 2027-04-20 (three runs, two tax years, and a close inside the past of the fund). Nothing had to change for any of them.
+- **Each of the twenty also has the screening that the platform asks the provider for**, where a screening connection is configured, beside the own search of R4. It is the same for the Customers of rich-demo-seed R32.
+- **An account of R43 no longer holds just the units of its application.** The tax of the applied quarter cancels some. The check of it compares the holding with the register.
+- **R25 and the showcase have no failing run of their own**: no code was needed for them. Their tests were proved by breaking the seed on purpose: a target mix for the fund of a seeded database, and nothing of R17 to R21 outside Development.
+
 ### Still open
 
 - A dividend, with its credits, on a holding of the seeded fund. It needs a corporate action in the past of a fund account.
@@ -427,7 +435,7 @@ Each point states the recommendation, which the rules above are written by, the 
 
 ## 12. Changes to other docs
 
-A plan: each doc changes when this spec is accepted, and the rows marked "With the code" when it lands. None is changed now.
+Made when this spec was accepted (2027-01-02), and the row marked "With the code" when it landed. The notes of those docs that said "not landed" were changed then, and the known limit of [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) that said that the seeded fund has no target mix.
 
 | Doc | Change |
 | --- | --- |
@@ -435,7 +443,7 @@ A plan: each doc changes when this spec is accepted, and the rows marked "With t
 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | R3: check 6. §9: how much longer a run takes is not measured. §10.1: the checks of this file. History row |
 | [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md) | S2: a pointer here for the twenty accounts, the tax settings and the runs. Point 18 and "Still open": twenty unit holders are decided here. History row |
 | [fund-pricing-errors.md](fund-pricing-errors.md), [fund-income.md](fund-income.md), [fund-tax.md](fund-tax.md), [fund-tax-statements.md](fund-tax-statements.md), [fund-update.md](fund-update.md), [fund-limits.md](fund-limits.md) | §9.1 of each: the seed is this file. The rule "What later items rely on, and add" of each: answered here, and where the seed gives less than it named (fund-tax-statements R51, a tax year that is final; fund-update R48, a released update). History rows |
-| The eight page specs of §9 | None: each names this file already |
+| The eight page specs of §9 | No rule: each names this file already. The two that gave its status, [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) and [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md), follow it |
 | [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md) | P12: the larger register, as R4 to R6 decide it. §9.1: this file and its status |
 | [deployment.md](../deployment.md) | With the code. §12: the fund of the showcase needs a seed of an empty database |
 | [features/README.md](README.md), [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | The index row; "Current work" names this file as open while it is accepted and not landed |
@@ -444,24 +452,10 @@ A plan: each doc changes when this spec is accepted, and the rows marked "With t
 
 ---
 
-## 13. Suggested commits
-
-Each is one behaviour: a red commit, then a green commit. The tree compiles after each.
-
-1. The plan: the quarter ends of a run day, the tax details of the twenty, the target mix and the example numbers (R6, R9, R11, R12; unit tests)
-2. Check 6 before the first write (R2)
-3. The twenty Customers with their records, their accounts and their applications; the settlement that names twenty-five instructions; the checks of R43 that change (R4, R5)
-4. The tax settings as a row, the IRD number of the fund, and the tax details of the unit holders (R7 to R10)
-5. The target mix before the runs (R11)
-6. A valuation run for each quarter end, with the held price and the held quarter settled after each: the incomes, the attributions, the checks, the breaches and an applied quarter (R12 to R15), and the four proofs of R22
-7. After the runs: the fund update settings, the file, the assessment, the recorded breach, the pricing error and the four reports (R17 to R21)
-8. A run on a seeded database writes none of it (R25)
-9. The whole run on the production-shaped database, run by name for its red and its green; [deployment.md](../deployment.md); the draft pull request, and "Build and Test" green on CI
-
----
-
-## 14. History
+## 13. History
 
 | Date | Change |
 | --- | --- |
 | 2026-12-29 | Written, for review. Sixteen points wait for confirmation |
+| 2027-01-02 | Accepted. The sixteen points confirmed as recommended; "Changes to other docs" made. Three things made plain after a read of the code: when the twenty applications are entered (R5), the quarter that the second notice of Customer 09 holds for (R9), and the day each measured breach opens (R19) |
+| 2027-01-02 | Landed. "Found while building" added, and "Tests" names where they are. No rule changed |

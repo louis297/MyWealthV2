@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Broker;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Identity;
 
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
@@ -79,6 +80,8 @@ public static class RichSeedChecks
                 problems.Add(FormattableString.Invariant(
                     $"tenant {DemoCatalog.TenantCode} is closed through {closedThrough:yyyy-MM-dd}; the seed writes backdated entries into the open period only."));
             }
+
+            problems.AddRange(await FundInstrumentProblemsAsync(db, demo.Id, runDay, cancellationToken));
         }
 
         // 5. The conversions and every valuation need a rate to and from USD, stored before the run day.
@@ -103,5 +106,28 @@ public static class RichSeedChecks
         }
 
         return new RichSeedCheckResult(problems, password.Password);
+    }
+
+    /// <summary>Check 6 (rich-seed-fund-tax R2): the Instruments that the managed fund may hold, where they exist, have a FIF treatment
+    /// that the income of a fund is worked out under, for each tax year of its past. With another one no fund tax quarter is applied, and
+    /// the steps after the runs fail half-way.</summary>
+    private static async Task<IReadOnlyList<string>> FundInstrumentProblemsAsync(
+        ApplicationDbContext db, int tenantId, DateOnly runDay, CancellationToken cancellationToken)
+    {
+        var symbols = RichSeedManagedFund.InstrumentSymbols;
+        var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking().Include(row => row.FifTreatments)
+            .Where(row => row.TenantId == tenantId && symbols.Contains(row.Symbol))
+            .OrderBy(row => row.Symbol)
+            .ToListAsync(cancellationToken);
+        var taxYears = new[] { TaxYear.OfDay(runDay.AddDays(-RichSeedManagedFund.PastDays)), TaxYear.OfDay(runDay) }.Distinct();
+        return
+        [
+            .. from instrument in instruments
+               from taxYear in taxYears
+               let treatment = instrument.FifTreatmentFor(taxYear)
+               where treatment is not (FifTreatment.NotForeign or FifTreatment.ExemptAsxListed or FifTreatment.Attributing)
+               select FormattableString.Invariant(
+                   $"instrument {instrument.Symbol} of tenant {DemoCatalog.TenantCode} has the FIF treatment {treatment} for tax year {taxYear}; the income of the managed fund of the seed needs NotForeign, ExemptAsxListed or Attributing.")
+        ];
     }
 }

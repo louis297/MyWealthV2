@@ -3,7 +3,7 @@ title: Adviser Portal — Managed funds: the fund, its value and its price
 status: accepted
 language: en
 created: 2026-12-27
-updated: 2027-01-01
+updated: 2027-01-02
 related:
   - README.md
   - frontend-conventions.md
@@ -363,7 +363,7 @@ Test, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /managed-fund
 
 ### S2. A managed fund in the rich seed
 
-[rich-demo-seed.md](../features/rich-demo-seed.md) gains a rule, and [rich-seed-outside-development.md](../features/rich-seed-outside-development.md) R19 gains four standing accounts to check. On a full run the firm of the seed gets one managed fund with a past, unit holders, a price for every pricing day of its past, a management fee, and work in progress. Every name is invented and says that it is an example.
+[rich-demo-seed.md](../features/rich-demo-seed.md) gains a rule, and [rich-seed-outside-development.md](../features/rich-seed-outside-development.md) R19 gains four standing accounts to check. On a full run the firm of the seed gets one managed fund with a past, unit holders, a price for every pricing day of its past, a management fee, and work in progress. Every name is invented and says that it is an example. [rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) (accepted and landed 2027-01-02) adds to it: twenty accounts more that hold units (step 6), which the one settlement of step 7 names too; fund tax settings beside the rate of step 5; and, in the place of the first valuation run below, one run through each quarter end of the fund and then one through the last final day.
 
 **The simulator.** Four standing accounts more, in the AppHost and in `deploy/compose.yml`, beside the accounts of the demo Tenant: the bank accounts `SIM-DEMO-FUND-NZD` and `SIM-DEMO-FUND-USD`, and the custodian accounts `SIM-DEMO-FUND-CUSTODY-NZD` and `SIM-DEMO-FUND-CUSTODY-USD`. They open empty. The simulator side of the seed writes nothing on them. The simulator side checks before its first write that its configuration has the four accounts, beside those it writes on: this is the check of rich-seed-outside-development R19.
 
@@ -494,7 +494,7 @@ Each point states the recommendation, which the sections above are written by, a
 15. **`TestSeed` gets no fund.** Recommended: its database is the one the functional tests and a Development start share, its prices end on 2026-03-31, and a fund in it changes the lists and the counts that tests read. A person who wants a fund in Development runs the rich seed. This departs from roadmap P12, which names both seeds. Alternative: a fund with two accounts and no unit holder in `TestSeed`.
 16. **The seeded fund has a past, written as rows, and a database that was seeded before gets none.** Recommended: a fund that starts on the run day would show nothing for two days and then a price that never moves, because the seed cannot place the fund's orders after its money has arrived. The past cannot be added to a seeded database: the stored valuations of the unit holders' accounts exist and never change. The showcase gets its fund when its database is seeded again from empty. Alternative: on a top-up run, a second, plain fund that starts on the run day through the commands.
 17. **The seed leaves no price held.** Recommended: a held price stops the valuation of every account that holds units, and on a public showcase it would stay until a visitor settles it. The pages of a held price are proved with fixtures. Alternative: a second small fund with one unit holder and a held price.
-18. **Five unit holders at scale 1, not twenty.** Recommended: the investor tests of a PIE are read by MF12 and matter from MF9, and twenty unit holders need twenty Customers with a Custodial account in NZD and an approved due diligence record. This departs from roadmap P12; the item that checks the tests enlarges the seed. Alternative: twenty now.
+18. **Five unit holders at scale 1, not twenty.** Recommended: the investor tests of a PIE are read by MF12 and matter from MF9, and twenty unit holders need twenty Customers with a Custodial account in NZD and an approved due diligence record. This departs from roadmap P12; the item that checks the tests enlarges the seed. Alternative: twenty now. [rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) R4 to R6 enlarges it to twenty-five at every scale (accepted and landed 2027-01-02).
 
 ### Found at acceptance
 
@@ -537,7 +537,7 @@ Read from the code on 2026-12-27, before the build. Each changed a sentence abov
 - An email or another message outside the portal about a held price (point 9).
 - A filter on the list of funds for a held price (point 10).
 - A way for a firm to start its own valuation run (point 11).
-- Twenty unit holders in the seed (point 18), and a fund in a database that was seeded before (point 16).
+- A fund in a database that was seeded before (point 16). Twenty unit holders in the seed (point 18) are decided by [rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) (accepted and landed 2027-01-02).
 - A page of an Instrument in the Adviser Portal, for the tax attributes and the asset categories of a unit (fund-units R5). They are written through the API today.
 
 ---
@@ -582,3 +582,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2027-01-01 | [adviser-portal-fund-tax.md](adviser-portal-fund-tax.md) accepted: two kinds of line on a fund valuation (FU13), two reasons of a register line (FU27), and "Still open". Landed 2027-01-01 |
 | 2027-01-01 | [adviser-portal-fund-update.md](adviser-portal-fund-update.md) accepted: the row Fund updates on Overview, the link to the returns on the tab Unit prices, the current nav item on the fund updates of a fund, and "Still open". Landed 2027-01-01 |
 | 2027-01-01 | [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) accepted: the row Limits on Overview, the current nav item on the limits of a fund (FU1), and "Still open". Landed 2027-01-01 |
+| 2027-01-02 | [rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) accepted: S2, a pointer for the twenty accounts, the tax settings and the runs; point 18 and "Still open", the twenty unit holders. Landed 2027-01-02 |

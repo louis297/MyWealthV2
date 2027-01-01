@@ -576,7 +576,7 @@ All sixteen were confirmed as recommended on 2027-01-01, with the acceptance. Ea
 - **A ComplianceOfficer cannot ask for the Limit Breach Report.** `reports.tenant.create` is a TenantAdmin's. The role reads the breaches and the assessments on the pages.
 - **The read of the breaches takes several values for `group` and `source` too**, as for `status`. The filters of this cut send one.
 - **Two people can assess a breach at the same time.** The call takes no `rowVersion`; both rows are kept.
-- **The seeded fund has no target mix and no tax settings today.** Every check of it has no line, and it has no breach, until the seed of [rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) lands.
+- **The fund of a database that was seeded before 2027-01-02 has no target mix and no tax settings.** Every check of it has no line, and it has no breach. [rich-seed-fund-tax.md](../features/rich-seed-fund-tax.md) gives them to the fund of a new database only (R25).
 - **FU31 of the fund pages keeps the word "PIE" off the page of a fund.** So the row "Limits" on Overview does not show `pieRequirements`; the header of the limits page does.
 
 ### Found at acceptance

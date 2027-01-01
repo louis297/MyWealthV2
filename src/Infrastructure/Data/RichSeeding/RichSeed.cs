@@ -142,8 +142,15 @@ public static class RichSeed
             // Rich-demo-seed R43: on a full run only, after the portfolios, which none of its accounts gets, and before the firm
             // work, which reconciles the fund's accounts at the bank and at the custodian too.
             step = "managed fund";
+            await RichSeedFundTax.InvestorsAsync(services, settings, directory, checks.Password!, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: {Customers} Customers more, the unit holders of the managed fund, done, each with an approved record",
+                RichSeedFundTaxPlan.Investors.Count);
             var managedFund = await RichSeedManagedFund.RunAsync(services, settings, window, people, directory, cancellationToken);
-            logger.LogInformation("Rich seed: a managed fund with a past done, the ledger check agrees");
+            await RichSeedFundTax.TaxDetailsAsync(services, window, people, managedFund, directory, cancellationToken);
+            await RichSeedFundTax.TargetMixAsync(services, managedFund, directory, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: a managed fund with a past done, the ledger check agrees; the tax details of its unit holders and its target mix are stored");
 
             step = "firm work";
             await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, custodial, cancellationToken);
@@ -176,6 +183,12 @@ public static class RichSeed
             step = "work in progress of the managed fund";
             await RichSeedManagedFund.WorkInProgressAsync(services, settings, window, managedFund, directory, cancellationToken);
             logger.LogInformation("Rich seed: pending settings and rate, expenses, applications and a redemption of the managed fund done");
+
+            // Rich-seed-fund-tax R17 to R21: each reads what the runs stored.
+            step = "tax and limits of the managed fund";
+            await RichSeedFundTax.AfterTheRunsAsync(services, window, managedFund, directory, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: fund update settings, an Inland Revenue file, a recorded breach, a pricing error and four report requests of the managed fund done");
 
             // Account-monitoring §9.1: alerts in their states and a suspicion record, then checkedThrough at the end of the seed.
             step = "account monitoring";

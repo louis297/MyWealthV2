@@ -64,21 +64,22 @@ internal static class RichSeedManagedFundChecks
             .ShouldSatisfyAllConditions(rate => rate.EffectiveFrom.ShouldBe(StartDay), rate => rate.RatePercent.ShouldBe(1m));
     }
 
-    internal static async Task Run_GivesFiveAccountsUnitsByADealtApplication_AndASixthMoneyAndNoUnit()
+    internal static async Task Run_GivesTwentyFiveAccountsUnitsByADealtApplication_AndOneMoneyAndNoUnit()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var fund = await FundAsync(db);
         var dealt = await db.Set<DealingInstruction>().AsNoTracking()
             .Where(row => row.ManagedFundId == fund.Id && row.Status == DealingInstructionStatus.Dealt).OrderBy(row => row.Id).ToListAsync();
-        dealt.Count.ShouldBe(5);
-        dealt.Select(row => row.AccountId).Distinct().Count().ShouldBe(5);
+        dealt.Count.ShouldBe(25);
+        dealt.Select(row => row.AccountId).Distinct().Count().ShouldBe(25);
 
         var plan = RichSeedPeople.Plan(Small);
         var restricted = RichSeedDueDiligence.RestrictedCustomers(Small, plan).Restricted.Email;
         var accounts = await FundInvestorsAsync(db);
-        accounts.Count.ShouldBe(6);
+        accounts.Count.ShouldBe(26);
         var unit = await db.Instruments.AsNoTracking().SingleAsync(row => row.ManagedFundId == fund.Id);
+        var register = await db.Set<UnitRegisterLine>().AsNoTracking().Where(row => row.ManagedFundId == fund.Id).ToListAsync();
         foreach (var account in accounts)
         {
             (account.Currency.Trim(), account.CustodyMode, account.Status).ShouldBe(("NZD", CustodyMode.Custodial, AccountStatus.Open));
@@ -105,19 +106,24 @@ internal static class RichSeedManagedFundChecks
             instruction.EnteredAt.ShouldBeLessThan(instruction.CutOffAt);
             DateOnly.FromDateTime(instruction.DealtAt!.Value.UtcDateTime).ShouldBe(StartDay.AddDays(2));
             instruction.Amount!.Value.ShouldBeInRange(deposit.Amount / 5m, deposit.Amount / 2m);
+
+            // Rich-seed-fund-tax R15: the units of the application, without those that the tax of a quarter cancelled and with those it issued.
+            var moved = register.Where(row => row.AccountId == account.Id && row.Id != instruction.UnitRegisterLineId).ToList();
+            moved.ShouldAllBe(row => row.Reason == UnitRegisterLineReason.Tax || row.Reason == UnitRegisterLineReason.TaxCredit);
             held.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
-                holding => holding.InstrumentId.ShouldBe(unit.Id), holding => holding.Quantity.ShouldBe(instruction.Units!.Value));
+                holding => holding.InstrumentId.ShouldBe(unit.Id),
+                holding => holding.Quantity.ShouldBe(instruction.Units!.Value + moved.Sum(row => row.SignedUnits)));
             var issue = await db.Transactions.AsNoTracking().SingleAsync(row => row.Id == instruction.TransactionId);
             (issue.Type, issue.SourceKind, issue.SourcePublicId, issue.BookedAt).ShouldBe(
                 (TransactionType.UnitIssue, TransactionSourceKind.DealingInstruction, (Guid?)instruction.PublicId, instruction.DealtAt.Value));
-            var line = await db.Set<UnitRegisterLine>().AsNoTracking().SingleAsync(row => row.Id == instruction.UnitRegisterLineId);
+            var line = register.Single(row => row.Id == instruction.UnitRegisterLineId);
             (line.Kind, line.Reason, line.Date, line.Units, line.DealingInstructionId).ShouldBe(
                 (UnitRegisterLineKind.Issue, UnitRegisterLineReason.Application, StartDay, instruction.Units!.Value, (int?)instruction.Id));
         }
 
         var onIssue = dealt.Sum(row => row.Units!.Value);
-        (await db.Set<UnitRegisterLine>().AsNoTracking().Where(row => row.ManagedFundId == fund.Id).SumAsync(row => row.Units)).ShouldBe(onIssue);
-        dealt.ShouldAllBe(row => row.Units!.Value <= onIssue / 3m);
+        register.Where(row => row.Reason == UnitRegisterLineReason.Application).Sum(row => row.Units).ShouldBe(onIssue);
+        dealt.ShouldAllBe(row => row.Units!.Value <= onIssue / 5m);
         accounts.Count(account => dealt.All(row => row.AccountId != account.Id)).ShouldBe(1);
     }
 
@@ -255,11 +261,13 @@ internal static class RichSeedManagedFundChecks
     private static Task<ManagedFund> FundAsync(ApplicationDbContext db) =>
         db.ManagedFunds.AsNoTracking().SingleAsync(row => Demo(db).Contains(row.TenantId));
 
-    /// <summary>The six Custodial accounts the step opens; those of R19 are named "Managed …".</summary>
+    /// <summary>The twenty-six Custodial accounts the step opens, twenty of them of the Customers of rich-seed-fund-tax R4; those of R19 are
+    /// named "Managed …".</summary>
     private static Task<List<Account>> FundInvestorsAsync(ApplicationDbContext db) =>
         db.Accounts.AsNoTracking()
             .Where(account => account.CustodyMode == CustodyMode.Custodial && account.Name.StartsWith("Fund savings")
-                && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
+                && db.DomainUsers.Any(person => person.Id == account.CustomerId
+                    && (person.Email.StartsWith("rich-customer-") || person.Email.StartsWith("rich-investor-"))))
             .OrderBy(account => account.Id).ToListAsync();
 
     private static Task<int> PersonAsync(ApplicationDbContext db, string email) =>
