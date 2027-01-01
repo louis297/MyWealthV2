@@ -232,6 +232,42 @@ export type FundTaxYearSummary = {
   holdersWithoutIrdNumber: number;
 };
 
+/** fund-tax-statements R27 to R29, R46: an applied quarter under the names of Inland Revenue's periodic return. */
+export type QuarterReturn = {
+  fundTaxQuarterId: string;
+  fundIrdNumber: string | null;
+  taxYear: number;
+  quarter: number;
+  from: string;
+  periodEnd: string;
+  currency: string;
+  /** False when the quarter was held and released; `incompleteDays` are its days then. */
+  complete: boolean;
+  incompleteDays: string[];
+  totalInvestmentAssetValue: number;
+  grossIncome: number;
+  deductibleExpenses: number;
+  netIncome: number;
+  combinedIncome: number;
+  taxableIncome: number;
+  taxableLoss: number;
+  /** To the cent. `unattributedAmount` is the same with 8 decimals. */
+  incomeNotAttributed: number;
+  unattributedAmount: number;
+  incomeOfExitedInvestors: number;
+  totalIncomeToAttribute: number;
+  totalLossToAttribute: number;
+  attributed: Record<"zero" | "low" | "mid" | "top", { income: number; loss: number }>;
+  taxLiability: number;
+  exitedInvestorsTaxPayment: number;
+  netTaxLiability: number;
+  foreignTaxCredit: number;
+  imputationCredit: number;
+  taxPayable: number;
+  /** The last day of the month after the quarter: the day of its payment too. */
+  returnDueOn: string;
+};
+
 /** fund-tax-statements R11: what was taxed below the highest rate of a year. */
 export type TaxAtLowerRates = { attributedIncome: number; netTax: number; creditsAttributed: number };
 
@@ -392,6 +428,11 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${base(fundId)}/tax-years${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    // fund-tax-statements R46: only an applied quarter has one. Another answers 404.
+    getQuarterReturn: builder.query<QuarterReturn, { fundId: string; quarterId: string }>({
+      query: ({ fundId, quarterId }) => `${base(fundId)}/tax-quarters/${quarterId}/return`,
+      providesTags: ["ManagedFund"],
+    }),
     getFundTaxYear: builder.query<FundTaxYear, { fundId: string; taxYear: string }>({
       query: ({ fundId, taxYear }) => `${base(fundId)}/tax-years/${encodeURIComponent(taxYear)}`,
       providesTags: ["ManagedFund"],
@@ -448,6 +489,7 @@ export const {
   useGetFundTaxLinesQuery,
   useGetUnitHolderTaxQuery,
   useGetAccountFundTaxLinesQuery,
+  useGetQuarterReturnQuery,
   useGetFundTaxYearsQuery,
   useGetFundTaxYearQuery,
   useGetFundTaxYearUnitHoldersQuery,

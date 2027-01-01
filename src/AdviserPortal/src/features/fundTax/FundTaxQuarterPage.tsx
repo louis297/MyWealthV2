@@ -20,6 +20,7 @@ import {
 } from "@/features/fundTax/fundTaxText";
 import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
 import { QuarterNotFound } from "@/features/fundTax/QuarterNotFound";
+import { QuarterReturnFigures } from "@/features/fundTax/QuarterReturnFigures";
 import { FundDialog } from "@/features/managedFunds/FundDialog";
 import { formatUnitPrice, waitsClass } from "@/features/managedFunds/fundText";
 import { formatUnits } from "@/features/managedFunds/units";
@@ -271,6 +272,7 @@ function QuarterOfFund({ quarterId }: { quarterId: string }) {
       <WorkedOut quarter={data} />
       {data.status === "Applied" ? <Applied quarter={data} /> : null}
       <Payment quarter={data} actions={record} />
+      <QuarterReturnFigures quarter={data} />
       <FundTaxLines quarter={data} />
     </div>
   );
