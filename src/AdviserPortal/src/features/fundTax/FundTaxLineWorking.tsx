@@ -4,6 +4,7 @@ import { useAppSelector } from "@/app/hooks";
 import { Muted, recordLinkClass } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { ExitNotice } from "@/features/fundTax/ExitNotice";
 import type { FundTaxLine } from "@/features/fundTax/fundTaxApi";
 import { basisWords, centsText, incomeText, notAppliedYet, outcomeWords, unitsDone } from "@/features/fundTax/fundTaxText";
 import { formatUnitPrice } from "@/features/managedFunds/fundText";
@@ -140,6 +141,7 @@ export function TaxLineRows({
         <TableCell className="min-w-36 whitespace-normal">
           {line.outcome === null ? notAppliedYet : outcomeOf(line.outcome)}
           {units ? <span className={under}>{units}</span> : null}
+          <ExitNotice document={line.documents.exitNotice} />
         </TableCell>
         {withAmount ? <TableCell numeric>{line.amount === null ? null : centsText(line.amount)}</TableCell> : null}
         <TableCell>

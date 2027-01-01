@@ -1,3 +1,4 @@
+import type { TradeDocument } from "@/features/reports/reportsApi";
 import { query } from "@/features/managedFunds/managedFundsApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
@@ -185,6 +186,8 @@ export type FundTaxLine = {
   amount: number | null;
   transactionId: string | null;
   appliedAt: string | null;
+  /** fund-tax-statements R25: the Fund Exit Notice of a line that is `Exited`, or null. */
+  documents: { exitNotice: TradeDocument | null };
 };
 
 /** fund-tax R38: an Account that holds units, with what decides the rate of a quarter that ended today. */
@@ -457,6 +460,11 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/release`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
+    // fund-tax-statements R24. It asks for a run of the report for each line that has no notice; a notice shows on its line.
+    makeExitNotices: builder.mutation<void, { fundId: string; quarterId: string }>({
+      query: ({ fundId, quarterId }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/exit-notices`, method: "POST" }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
     // fund-tax R29. It posts a Transaction on the account of the fund and matches the line of the bank.
     recordFundTaxPayment: builder.mutation<void, { fundId: string; quarterId: string; body: { statementLineId: string; rowVersion: string } }>({
       query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/record-payment`, method: "POST", body }),
@@ -495,6 +503,7 @@ export const {
   useGetFundTaxYearUnitHoldersQuery,
   useGetInlandRevenueFilesQuery,
   useReleaseFundTaxQuarterMutation,
+  useMakeExitNoticesMutation,
   useRecordFundTaxPaymentMutation,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,

@@ -20,6 +20,8 @@ const outcomes = async () => within(await table()).getAllByRole("row").slice(1).
 const overTheLines =
   "A Fund Exit Notice is made for a unit holder who left when the quarter is applied. It is on the line, and in no list of reports. The platform stores it and sends it to nobody.";
 
+const left = "Left the fund: no tax for the quarter";
+
 describe("The exit notice of a tax line (adviser-portal-fund-tax-statements TS19, TS20)", () => {
   afterEach(() => void vi.restoreAllMocks());
 
@@ -29,11 +31,10 @@ describe("The exit notice of a tax line (adviser-portal-fund-tax-statements TS19
       exitedLine({ id: "l-4", ...withNotice("Failed") }), exitedLine({ id: "l-5" }), taxLine(),
     ]);
 
-    const left = "Left the fund";
     const cells = await outcomes();
     expect(cells.map((cell) => cell.textContent)).toEqual([
       `${left}Exit notice`, `${left}The exit notice is being made.`, `${left}The exit notice is being made.`, `${left}The exit notice could not be made.Make again`, left,
-      "Units issued40.3071 units issued",
+      "Units issued for a tax credit40.3071 issued",
     ]);
     expect(within(cells[3]).getByText("The exit notice could not be made.")).toHaveClass(waits);
   });
@@ -80,7 +81,7 @@ describe("The exit notice of a tax line (adviser-portal-fund-tax-statements TS19
     render([exitedLine({ id: "l-1", ...withNotice("Succeeded") }), exitedLine({ id: "l-4", ...withNotice("Failed") })], {}, officer());
 
     const cells = await outcomes();
-    expect(cells.map((cell) => cell.textContent)).toEqual(["Left the fundExit notice made", "Left the fundThe exit notice could not be made."]);
+    expect(cells.map((cell) => cell.textContent)).toEqual([`${left}Exit notice made`, `${left}The exit notice could not be made.`]);
     expect(cells.flatMap((cell) => within(cell).queryAllByRole("button"))).toEqual([]);
   });
 });
