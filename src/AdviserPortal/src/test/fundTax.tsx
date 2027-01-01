@@ -424,3 +424,16 @@ export const holderOfD = {
 export const holderOfNothing = { ...holderOfD, name: "Customer D", address: [] as string[], country: null, missing: ["IrdNumber", "Address", "DateOfBirth"] };
 export const yearHolder = (overrides: Record<string, unknown> = {}) => ({ ...taxSummary(), holder: holderOfB, ...overrides });
 export const untaxedHolder = (overrides: Record<string, unknown> = {}) => ({ ...untaxedSummary(), holder: holderOfD, ...overrides });
+
+export const returnCall = `${quarterCall}/return`;
+
+/** fund-tax-statements §8.1: the return figures of quarter 3. */
+export const returnFigures = (overrides: Record<string, unknown> = {}) => ({
+  fundTaxQuarterId: quarterId, managedFundId: fundId, fundIrdNumber: "049091850" as string | null, taxYear: 2028, quarter: 3, from: "2027-12-29",
+  periodEnd: "2027-12-31", currency: "NZD", complete: true, incompleteDays: [] as string[], totalInvestmentAssetValue: 833741.18, grossIncome: 5410.03,
+  deductibleExpenses: 910.03, netIncome: 4500, combinedIncome: 4500, taxableIncome: 4500, taxableLoss: 0, incomeNotAttributed: 0, unattributedAmount: 0,
+  incomeOfExitedInvestors: 840, totalIncomeToAttribute: 4500, totalLossToAttribute: 0,
+  attributed: { zero: { income: 1206, loss: 0 }, low: { income: 549, loss: 0 }, mid: { income: 915, loss: 0 }, top: { income: 1830, loss: 0 } },
+  taxLiability: 120.53, exitedInvestorsTaxPayment: 0, netTaxLiability: 120.53, foreignTaxCredit: 357.65, imputationCredit: 252, taxPayable: 120.53,
+  returnDueOn: "2028-01-31", ...overrides,
+});

@@ -16,7 +16,7 @@ const elsewhere = withoutComments(
     query: "?raw", import: "default", eager: true,
   }),
 );
-// The names of Inland Revenue's layout hold "PIE" (FI32) and stand in one source, which holds nothing else that a page says
+// The names of Inland Revenue's layout hold "PIE" (FI32) and "PIR" (FT39) and stand in one source, which holds nothing else that a page says
 // (adviser-portal-fund-tax-statements, point 5).
 const layout = "./inlandRevenuePositions.ts";
 const ownWords = sources.filter(([file]) => file !== layout);
@@ -85,8 +85,9 @@ describe("the pages of the tax of the unit holders (adviser-portal-fund-tax FT39
     expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b|new Date\(|toLocale\w*\(/g, all)).toEqual([]);
   });
 
-  it("says investor rate and no word for the rate of the law, and calls nothing late", () => {
-    expect(found(/\b(?:prescribed|PIR|payment due|overdue|late)\b/gi, all)).toEqual([]);
+  it("says investor rate and no word for the rate of the law but in the names of Inland Revenue's layout, and calls nothing late", () => {
+    expect(found(/\bPIR\b/gi, all.filter(([file]) => file !== layout))).toEqual([]);
+    expect(found(/\b(?:prescribed|payment due|overdue|late)\b/gi, all)).toEqual([]);
   });
 
   it("says of no rate and of no tax that it is right", () => {
