@@ -6,7 +6,7 @@ import { FieldMessages, isRefusal, noProblems, problemsOf } from "@/features/due
 import { Filter, TaxYearField } from "@/features/fundTax/filters";
 import { type FundAttributionSummary, useGetFundAttributionsQuery } from "@/features/fundTax/fundTaxApi";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
-import { centsText, incomeText } from "@/features/fundTax/fundTaxText";
+import { amountsIn, centsText, incomeText } from "@/features/fundTax/fundTaxText";
 import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
 import { OneAccount, useOneAccount } from "@/features/fundTax/OneAccount";
 import { waitsClass } from "@/features/managedFunds/fundText";
@@ -75,6 +75,7 @@ function AttributionByTheDay() {
           The income of a day is shared among the accounts on the unit register by the units each held at the end of the day before. An
           attribution is stored once and is never changed.
         </Muted>
+        <Muted>{amountsIn(fund.baseCurrency)}</Muted>
       </div>
       <FilterBar>
         <Filter messages={fields.From}>

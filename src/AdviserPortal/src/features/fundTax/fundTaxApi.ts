@@ -102,6 +102,26 @@ export type FundAttributionLine = {
   foreignTaxCredit: number;
 };
 
+/** fund-tax R40: a fund tax quarter as a list item has it. */
+export type FundTaxQuarterSummary = {
+  id: string;
+  taxYear: number;
+  quarter: number;
+  from: string;
+  to: string;
+  status: string;
+  complete: boolean;
+  lineCount: number;
+  attributedAmount: number;
+  /** Null until the quarter is applied. Below 0 for a refund. */
+  taxPayable: number | null;
+  appliedDay: string | null;
+  paymentStatus: string;
+  /** The last day of the month after the quarter, and of the second month after it. */
+  paymentDueOn: string;
+  adjustmentDueOn: string;
+};
+
 /** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
 type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
@@ -141,6 +161,13 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, date, ...args }) => `${base(fundId)}/attributions/${date}/lines${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundTaxQuarters: builder.query<
+      PagedList<FundTaxQuarterSummary>,
+      { fundId: string; status?: string; taxYear?: string; open?: boolean; page?: number; pageSize: number }
+    >({
+      query: ({ fundId, ...args }) => `${base(fundId)}/tax-quarters${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -163,6 +190,7 @@ export const {
   useGetFundAttributionsQuery,
   useGetFundAttributionQuery,
   useGetFundAttributionLinesQuery,
+  useGetFundTaxQuartersQuery,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,

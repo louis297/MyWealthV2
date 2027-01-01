@@ -11,7 +11,7 @@ import {
   useGetFundAttributionQuery,
 } from "@/features/fundTax/fundTaxApi";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
-import { centsText, incomeText } from "@/features/fundTax/fundTaxText";
+import { amountsIn, centsText, incomeText } from "@/features/fundTax/fundTaxText";
 import { NoTaxSettings } from "@/features/fundTax/NoTaxSettings";
 import { OneAccount, useOneAccount } from "@/features/fundTax/OneAccount";
 import { waitsClass } from "@/features/managedFunds/fundText";
@@ -70,7 +70,10 @@ function Head({ day }: { day: FundAttribution }) {
               {`Not attributed: ${incomeText(day.unattributedAmount)}. It is what the rounding of the shares left, or the amount of a day with no unit on issue. The platform works out no tax on it.`}
             </p>
           )}
-          <Muted>{`Tax year ${day.taxYear}`}</Muted>
+          <div>
+            <Muted>{`Tax year ${day.taxYear}`}</Muted>
+            <Muted>{amountsIn(fund.baseCurrency)}</Muted>
+          </div>
         </CardContent>
       </Card>
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

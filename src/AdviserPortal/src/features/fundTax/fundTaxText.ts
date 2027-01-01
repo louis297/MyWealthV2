@@ -58,3 +58,31 @@ export const treatmentWords: Record<string, string> = {
   Attributing: "Attributing interest",
   AttributingNoFdr: "Attributing interest, FDR not allowed",
 };
+
+// adviser-portal-fund-tax "Dates, amounts and words".
+
+/** Said once on a page whose cells name no currency. */
+export const amountsIn = (currency: string) => `Every amount is in ${currency}.`;
+
+/** The name of a quarter, and its days. */
+export const quarterName = ({ quarter, taxYear }: { quarter: number; taxYear: number }) => `Quarter ${quarter} of tax year ${taxYear}`;
+export const daysOf = ({ from, to }: { from: string; to: string }) => `${from} to ${to}`;
+
+export const quarterStatusWords: Record<string, string> = { Held: "Held", Ready: "Ready to apply", Applied: "Applied" };
+export const dayNotComplete = "A day is not complete";
+
+/** Where the payment of a quarter stands, and whether it waits for a person. Nothing is said before the quarter is applied. */
+export function paymentOf(quarter: { status: string; paymentStatus: string; taxPayable: number | null }): { words: string; waits: boolean } {
+  switch (quarter.paymentStatus) {
+    case "None":
+      return { words: quarter.status === "Applied" ? "Nothing to pay" : "", waits: false };
+    case "Due":
+      return { words: (quarter.taxPayable ?? 0) < 0 ? "A refund, not recorded" : "To pay, not recorded", waits: true };
+    default:
+      return { words: quarter.paymentStatus, waits: false };
+  }
+}
+
+/** Point 5: what the two days of a quarter are. The platform claims nothing about them. */
+export const twoDaysSentence =
+  "The platform works out the two days from the last day of the quarter: the last day of the month after it, and of the second month after it. It sends no reminder and stops nothing on either day.";
