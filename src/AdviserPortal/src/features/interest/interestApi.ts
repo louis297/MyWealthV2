@@ -1,4 +1,5 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import { isNotFound } from "@/features/dueDiligence/problems";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -81,6 +82,14 @@ export type InterestAccrual = {
   transactionId: string | null;
 };
 
+/** What is read again after a write of the IRD number of a Customer. */
+function afterIrdNumber(customerId: string, error: unknown) {
+  if (error) {
+    return isNotFound(error) ? [{ type: "Customer" as const, id: customerId }] : [];
+  }
+  return [{ type: "TaxProfile" as const, id: customerId }, "ManagedFund" as const];
+}
+
 export const interestApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getCustomerTaxProfile: builder.query<TaxProfile, string>({
@@ -90,6 +99,16 @@ export const interestApi = api.injectEndpoints({
     setCustomerTaxProfile: builder.mutation<void, { customerId: string; body: TaxProfileBody }>({
       query: ({ customerId, body }) => ({ url: `/users/customers/${customerId}/tax-profile`, method: "PUT", body }),
       invalidatesTags: (_result, error, { customerId }) => (error ? [] : [{ type: "TaxProfile", id: customerId }]),
+    }),
+    // fund-tax-statements R5. The store keeps the arguments of a query and not those of a mutation, so the number is nowhere once it is
+    // sent (TS27). A certificate of a fund names it, so what was read of a fund is read again. A 404 says that the Customer is gone.
+    storeCustomerIrdNumber: builder.mutation<void, { customerId: string; irdNumber: string }>({
+      query: ({ customerId, irdNumber }) => ({ url: `/users/customers/${customerId}/tax-profile/ird-number`, method: "PUT", body: { irdNumber } }),
+      invalidatesTags: (_result, error, { customerId }) => afterIrdNumber(customerId, error),
+    }),
+    removeCustomerIrdNumber: builder.mutation<void, string>({
+      query: (customerId) => ({ url: `/users/customers/${customerId}/tax-profile/ird-number`, method: "DELETE" }),
+      invalidatesTags: (_result, error, customerId) => afterIrdNumber(customerId, error),
     }),
     getInvestorRateNotices: builder.query<PagedList<InvestorRateNotice>, { customerId: string; page: number; pageSize: number }>({
       query: ({ customerId, page, pageSize }) => `/users/customers/${customerId}/tax-profile/investor-rate-notices?page=${page}&pageSize=${pageSize}`,
@@ -149,6 +168,8 @@ export const interestApi = api.injectEndpoints({
 export const {
   useGetCustomerTaxProfileQuery,
   useSetCustomerTaxProfileMutation,
+  useStoreCustomerIrdNumberMutation,
+  useRemoveCustomerIrdNumberMutation,
   useGetInvestorRateNoticesQuery,
   useRecordInvestorRateNoticeMutation,
   useGetAllInterestRateSchedulesQuery,

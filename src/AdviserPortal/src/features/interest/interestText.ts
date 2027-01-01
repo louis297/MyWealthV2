@@ -82,7 +82,9 @@ export const runsForbiddenSentence = "Only a firm administrator can see interest
 
 export const taxProfileConflictSentence = "Someone else changed these details.";
 
-export const irdNotStoredSentence = "We do not store the IRD number here.";
+/** adviser-portal-fund-tax-statements TS29: where the number is stored, said in the form that does not store it. */
+export const irdStoredBesideSentence = "The IRD number itself is stored and removed with the actions beside it, not with this form.";
+export const irdRemoveFirstSentence = "A number is stored. Remove it before you record that the firm does not hold it.";
 
 /** adviser-portal-page-pass "Tones": an interest rate in effect is done; one that starts on a later date is progress. */
 export function interestRateStateTone(inEffect: boolean): StatusTone {
