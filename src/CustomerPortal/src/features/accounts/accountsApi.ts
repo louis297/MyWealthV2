@@ -143,7 +143,12 @@ export type DealingFund = {
   symbol: string;
   /** The latest published unit price and its pricing day, or null before the first. */
   lastPrice: { date: string; price: number } | null;
+  /** fund-update R42: the latest quarter end whose fund update is released, or null. */
+  latestFundUpdate: string | null;
 };
+
+/** fund-update R42: a released fund update of a fund. */
+export type ReleasedFundUpdate = { quarterEnd: string; releasedAt: string };
 
 /** fund-dealing R41: an application or a redemption of the Customer. The units, the price and the amount are null until it is
  * dealt. */

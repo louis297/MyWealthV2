@@ -1,6 +1,6 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
-import type { Account, Activity, DealingFund, DealingInstruction, Holding } from "@/features/accounts/accountsApi";
+import type { Account, Activity, DealingFund, DealingInstruction, Holding, ReleasedFundUpdate } from "@/features/accounts/accountsApi";
 import type { MyTaxProfile } from "@/features/profile/profileApi";
 import { accountId, adviceWorld, me, renderAdvice } from "@/test/advice";
 
@@ -21,6 +21,7 @@ export function dealingFund(overrides: Partial<DealingFund> = {}) {
     instrumentId: unitId,
     symbol: "NBF",
     lastPrice: { date: "2027-02-16", price: 1.085 },
+    latestFundUpdate: null,
     heldDate: null,
     nextPricingDay: "2027-02-19",
     nextCutOffAt: "2027-02-19T02:00:00Z",
@@ -35,6 +36,12 @@ export function dealingFund(overrides: Partial<DealingFund> = {}) {
 
 export const unitHolding: Holding = { id: "h-unit", instrumentId: unitId, symbol: "NBF", name: "North Balanced Fund", quantity: 27654.3211 };
 export const shareHolding: Holding = { id: "h-share", instrumentId: shareId, symbol: "VTI", name: "Total market fund", quantity: 12 };
+
+/** A second fund of the firm, whose units the Customer may hold too. */
+export const southFundId = "9b7f2e14-6c3d-4a58-8e90-5d1c3b7a2f64";
+export const southFund = (overrides: Partial<DealingFund> = {}) =>
+  dealingFund({ managedFundId: southFundId, instrumentId: "i-south", name: "South Growth Fund", symbol: "SGF.X", ...overrides });
+export const southHolding: Holding = { id: "h-south", instrumentId: "i-south", symbol: "SGF.X", name: "South Growth Fund", quantity: 1500 };
 
 /** An item of `GET /dealing-instructions`: an application of 10,000.00 NZD that waits. */
 export function instruction(overrides: Partial<DealingInstruction> = {}) {
@@ -215,6 +222,8 @@ export type UnitWorld = {
   funds: Answer<DealingFund>;
   instructions: Answer<DealingInstruction>;
   activity: Activity[];
+  /** The answer of the read of the fund updates of each fund, by the id of the fund. */
+  fundUpdates: Record<string, Answer<ReleasedFundUpdate>>;
 };
 
 function list<T>(answer: Answer<T>) {
@@ -268,13 +277,14 @@ export async function renderTaxDetails(profile: Partial<MyTaxProfile> = {}, fund
 
 /** The page of the account, whose reads give a world. */
 export function renderUnits(world: Partial<UnitWorld> = {}) {
-  const { account, cash, holdings, funds, instructions, activity }: UnitWorld = {
+  const { account, cash, holdings, funds, instructions, activity, fundUpdates }: UnitWorld = {
     account: {},
     cash: {},
     holdings: [unitHolding],
     funds: [dealingFund()],
     instructions: [],
     activity: [],
+    fundUpdates: {},
     ...world,
   };
   const { store } = renderAdvice(
@@ -286,6 +296,9 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
       "/dealing-funds": list(funds),
       "/dealing-instructions": list(instructions),
       "/transactions": list(activity),
+      ...Object.fromEntries(Object.entries(fundUpdates).map(([id, answer]) => [`/dealing-funds/${id}/fund-updates`, list(answer)])),
+      [`/dealing-funds/${fundId}/fund-updates/2027-12-31/download`]: pdf,
+      [`/dealing-funds/${southFundId}/fund-updates/2027-12-31/download`]: pdf,
       "/reports/executions/e-unit/download": pdf,
       "/reports/executions/e-notice/download": pdf,
     },
