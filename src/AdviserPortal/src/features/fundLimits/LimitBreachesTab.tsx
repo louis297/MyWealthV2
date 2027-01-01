@@ -12,8 +12,9 @@ import {
   breachStatusWords,
   groupWords,
   limitWords,
-  measureText,
+  measuresText,
   notAssessed,
+  notEnded,
   outcomeWords,
   rangeWords,
   sourceWords,
@@ -33,13 +34,10 @@ const statusFilters = [
 ];
 
 function Measured({ breach }: { breach: LimitBreachSummary }) {
-  const { kind, firstMeasured, peakMeasured, lastMeasured } = breach;
-  if (firstMeasured === null || peakMeasured === null || lastMeasured === null) {
-    return null;
-  }
-  return (
+  const measures = measuresText(breach);
+  return measures === null ? null : (
     <>
-      {`First ${measureText(kind, firstMeasured)}, furthest ${measureText(kind, peakMeasured)}, last ${measureText(kind, lastMeasured)}`}
+      {measures}
       <span className="block text-xs text-muted-foreground">{`Range ${rangeWords(breach)}`}</span>
     </>
   );
@@ -70,7 +68,7 @@ function BreachRow({ breach }: { breach: LimitBreachSummary }) {
         <StatusBadge status={breachStatusWords[breach.status] ?? breach.status} tone={breachStatusTone(breach.status)} />
       </TableCell>
       <TableCell>{breach.firstDay}</TableCell>
-      <TableCell>{breach.lastDay ?? (breach.status === "Open" ? "Not ended" : null)}</TableCell>
+      <TableCell>{breach.lastDay ?? (breach.status === "Open" ? notEnded : null)}</TableCell>
       <TableCell numeric>{breach.days}</TableCell>
       <TableCell className="min-w-56 whitespace-normal"><Measured breach={breach} /></TableCell>
       <TableCell className="min-w-40 whitespace-normal"><Assessment breach={breach} /></TableCell>

@@ -55,6 +55,13 @@ export function measureText(kind: string | null, measured: number): string {
   }
 }
 
+/** The three measures of a measured breach in one line, or null for one that a person recorded. */
+export function measuresText({ kind, firstMeasured, peakMeasured, lastMeasured }: LimitBreachSummary): string | null {
+  return firstMeasured === null || peakMeasured === null || lastMeasured === null
+    ? null
+    : `First ${measureText(kind, firstMeasured)}, furthest ${measureText(kind, peakMeasured)}, last ${measureText(kind, lastMeasured)}`;
+}
+
 /** The range of a limit, by the ends it has. Point 11: no page says how far a measure is from it. */
 export function rangeWords({ min, max }: LimitRange): string {
   if (min !== null && max !== null) {
@@ -106,3 +113,5 @@ export function endReasonWords({ endReason, kind }: Pick<LimitBreachSummary, "en
 
 export const daysText = (days: number) => `${days} day(s)`;
 export const notStated = "Not stated";
+export const notEnded = "Not ended";
+export const notAvailable = "Not available";

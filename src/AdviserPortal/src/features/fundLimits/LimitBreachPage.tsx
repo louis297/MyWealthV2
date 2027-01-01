@@ -4,6 +4,7 @@ import { DetailGrid, DetailItem, Messages, Muted, recordLinkClass, Section, Stat
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { isNotFound } from "@/features/dueDiligence/problems";
+import { AllBreaches, BreachNotFound } from "@/features/fundLimits/BreachNotFound";
 import { FirmText } from "@/features/fundLimits/FirmText";
 import { useFundLimitsPage } from "@/features/fundLimits/FundLimitsOfFundPage";
 import {
@@ -20,6 +21,8 @@ import {
   groupWords,
   limitWords,
   measureText,
+  notAvailable,
+  notEnded,
   rangeWords,
   sourceWords,
 } from "@/features/fundLimits/fundLimitText";
@@ -31,11 +34,6 @@ import { utcDate } from "@/shared/time/days";
 import { cn } from "cn";
 
 const isMeasured = (breach: LimitBreach) => breach.source === "Measured";
-
-function AllBreaches() {
-  const { base } = useFundLimitsPage();
-  return <Link to={base} className={recordLinkClass}>All breaches</Link>;
-}
 
 /** A sentence inside the grid: a value of it breaks anywhere, as an id does. */
 function Words({ children, small = false }: { children: ReactNode; small?: boolean }) {
@@ -50,7 +48,7 @@ function DayOfBreach({ breach, day }: { breach: LimitBreach; day: string }) {
 
 function LastDay({ breach }: { breach: LimitBreach }) {
   if (breach.lastDay === null) {
-    return <>Not ended</>;
+    return <>{notEnded}</>;
   }
   return (
     <Words>
@@ -90,7 +88,7 @@ function BreachGrid({ breach }: { breach: LimitBreach }) {
             </Words>
           </DetailItem>
           <DetailItem label="Net asset value on the first day">
-            {breach.netAssetValueOnFirstDay === null ? "Not available" : money(breach.netAssetValueOnFirstDay, breach.currency)}
+            {breach.netAssetValueOnFirstDay === null ? notAvailable : money(breach.netAssetValueOnFirstDay, breach.currency)}
           </DetailItem>
           {isMeasured(breach) ? <DetailItem label="Range on the first day">{rangeWords(breach)}</DetailItem> : null}
           {firstMeasured !== null && peakMeasured !== null && lastMeasured !== null ? (
@@ -171,12 +169,7 @@ export function LimitBreachPage() {
   const [changed, setChanged] = useState(false);
 
   if (isNotFound(error)) {
-    return (
-      <div className="flex flex-col gap-2 text-sm">
-        <Muted>Not found</Muted>
-        <p><AllBreaches /></p>
-      </div>
-    );
+    return <BreachNotFound />;
   }
   if (!breach) {
     return <Muted>{error ? "The breach could not be read." : "Loading…"}</Muted>;
