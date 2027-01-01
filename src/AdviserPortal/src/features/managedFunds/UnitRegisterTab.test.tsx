@@ -105,6 +105,18 @@ describe("The lines of the register (adviser-portal-managed-funds FU27)", () => 
     expect(within(table).getByRole("link", { name: "Pricing error" })).toHaveAttribute("href", `${F}/pricing-errors/e-1`);
   });
 
+  it.each([["Tax", "Cancellation", "Tax of a quarter"], ["TaxCredit", "Issue", "Tax credit of a quarter"]])(
+    "name the reason %s, with the Transaction and no instruction (adviser-portal-fund-tax FT37)", async (reason, kind, words) => {
+      renderFund(path, { [register]: answer([holder()]), [lines]: page([line({ reason, kind, dealingInstructionId: null })]) });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Lines" }));
+
+      const table = await screen.findByRole("table", { name: "Lines of the register" });
+      const [, cells] = tableRows(table);
+      expect([cells[2], cells[6]]).toEqual([words, "Transaction"]);
+      expect(within(table).getByRole("link", { name: "Transaction" })).toHaveAttribute("href", "/transactions/t-1");
+    });
+
   it("have filters and a pager of their own", async () => {
     const { requests } = renderFund(path, { [register]: answer([holder()], 45), [lines]: page([line()], 45) });
 
