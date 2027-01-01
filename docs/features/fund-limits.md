@@ -553,7 +553,7 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 None in this slice. The pages are a portal spec of this item (roadmap §9): what R36 lists. The routes of this slice are called from Scalar and from tests.
 
-Pages that exist show what they already show. The form of a target investment mix, with the range of each row, is in [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) (UP30 to UP32; accepted 2027-01-01, not landed). The Reports page of the Adviser Portal lists the Limit Breach Report when it is granted, with "parameters not available in this version" and no form. The page of a fund ignores the new fields.
+Pages that exist show what they already show. The form of a target investment mix, with the range of each row, is in [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) (UP30 to UP32; accepted and landed 2027-01-01). The Reports page of the Adviser Portal lists the Limit Breach Report when it is granted, with "parameters not available in this version" and no form. The page of a fund ignores the new fields.
 
 ### 9.1 Seeds and hosting
 
@@ -773,4 +773,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless
 | 2026-12-29 | Written for review (managed fund roadmap MF12) |
 | 2026-12-29 | Accepted. The thirty-one points of §11 confirmed as recommended; the docs of §12 changed. "Found at acceptance" added to §11: R17, R24, R25, R30, R31, §6, §8.2 and §9.1 |
 | 2026-12-29 | Landed. "Found while building" added to §11. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |
-| 2027-01-01 | [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) accepted: §9, the form that writes `min` and `max`. No rule changed. Not landed |
+| 2027-01-01 | [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) accepted: §9, the form that writes `min` and `max`. No rule changed. Landed 2027-01-01 |
