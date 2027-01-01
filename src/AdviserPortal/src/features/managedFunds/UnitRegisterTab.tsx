@@ -19,8 +19,13 @@ import { Pager } from "@/shared/components/Pager";
 
 const kindWords: Record<string, string> = { Issue: "Issued", Cancellation: "Cancelled" };
 
-/** The reasons Application and Redemption are the words of the page (adviser-portal-fund-pricing-errors PE35). */
-const reasonWords: Record<string, string> = { PricingErrorCompensation: "Pricing error compensation" };
+/** The reasons Application and Redemption are the words of the page (adviser-portal-fund-pricing-errors PE35; adviser-portal-fund-tax
+ * FT37). */
+const reasonWords: Record<string, string> = {
+  PricingErrorCompensation: "Pricing error compensation",
+  Tax: "Tax of a quarter",
+  TaxCredit: "Tax credit of a quarter",
+};
 
 function CustomerLink({ row }: { row: Pick<UnitHolder, "customerId" | "customerName"> }) {
   return <Link to={`/customers/${row.customerId}`} className={recordLinkClass}>{row.customerName}</Link>;
