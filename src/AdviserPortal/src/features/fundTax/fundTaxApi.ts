@@ -335,6 +335,9 @@ export type UnitHolderTaxSummary = {
   lowerRates: TaxAtLowerRates | null;
 };
 
+/** fund-tax-statements R42: the part of the tax year read of a Customer that is of managed funds. */
+export type CustomerFundTaxYear = { summaries: UnitHolderTaxSummary[]; notices: { notice: string; managedFundId: string }[] };
+
 /** fund-tax-statements R12: a unit holder as a certificate names them, read now, with the IRD number masked. */
 export type CertificateHolder = {
   name: string;
@@ -463,6 +466,12 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, taxYear, ...args }) => `${base(fundId)}/tax-years/${taxYear}/unit-holders${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    // The read works out the whole tax year of the Customer, and the portal keeps the one part that it shows. It has no tag: it is sent
+    // when a person asks, and never because something else was written.
+    getCustomerFundTaxYear: builder.query<CustomerFundTaxYear, { customerId: string; taxYear: string }>({
+      query: ({ customerId, taxYear }) => `/users/customers/${customerId}/tax-years/${taxYear}`,
+      transformResponse: ({ managedFundTax }: { managedFundTax: CustomerFundTaxYear }) => managedFundTax,
+    }),
     // A tag of its own: a file that is made changes this list and nothing else of the fund.
     getInlandRevenueFiles: builder.query<
       PagedList<InlandRevenueFile>,
@@ -522,6 +531,7 @@ export const {
   useGetFundTaxYearsQuery,
   useGetFundTaxYearQuery,
   useGetFundTaxYearUnitHoldersQuery,
+  useLazyGetCustomerFundTaxYearQuery,
   useGetInlandRevenueFilesQuery,
   useReleaseFundTaxQuarterMutation,
   useMakeExitNoticesMutation,

@@ -1,3 +1,4 @@
+import { CustomerFundTaxYear } from "@/features/fundTax/CustomerFundTaxYear";
 import { InvestorRateSection } from "@/features/interest/InvestorRateSection";
 import { TaxDetailsSection } from "@/features/interest/TaxDetailsSection";
 import { useState } from "react";
@@ -231,13 +232,15 @@ export function CustomerAccountsTab() {
   );
 }
 
-/** PS16: the tab Tax details of the customer page, with the investor rate (adviser-portal-fund-tax FT26). */
+/** PS16: the tab Tax details of the customer page, with the investor rate (adviser-portal-fund-tax FT26) and the managed funds of a tax
+ * year (adviser-portal-fund-tax-statements TS30). */
 export function CustomerTaxTab() {
   const { id = "" } = useParams();
   return (
     <div className="flex flex-col gap-6">
       <TaxDetailsSection customerId={id} />
       <InvestorRateSection customerId={id} />
+      <CustomerFundTaxYear customerId={id} />
     </div>
   );
 }

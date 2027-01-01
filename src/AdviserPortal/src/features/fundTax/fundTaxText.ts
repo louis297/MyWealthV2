@@ -145,3 +145,11 @@ export const missingWords: Record<string, string> = { IrdNumber: "IRD number", A
 
 export const notSet = "Not set";
 export const rateChangedSentence = "The rate changed in the year.";
+
+/** What a net tax is for the unit holder, under its figure. Nothing for 0. */
+export function netTaxWords(netTax: number): string | null {
+  if (netTax === 0) {
+    return null;
+  }
+  return netTax > 0 ? "paid for the unit holder" : "credited to the unit holder";
+}
