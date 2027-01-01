@@ -1,7 +1,8 @@
 // adviser-portal-fund-update "Dates, amounts and words". Every figure is a field of a read: nothing is added or rounded here.
 
-import type { TargetMix } from "@/features/fundUpdates/fundUpdatesApi";
+import type { RiskIndicator, TargetMix } from "@/features/fundUpdates/fundUpdatesApi";
 import type { TargetMixRow } from "@/features/managedFunds/managedFundsApi";
+import { assetCategoryLabel } from "@/features/portfolios/assetCategories";
 import { formatAmount } from "@/shared/format/money";
 
 /** "-4.50%": a percentage with the decimals that the read has. */
@@ -67,3 +68,47 @@ export const mixOfToday = (mixes: TargetMix[]) => mixes.filter((mix) => mix.stat
 
 /** "35% to 55%": the two ends of the range of a row, which are given together. */
 export const rangeText = ({ min, max }: Pick<TargetMixRow, "min" | "max">) => (min === null || max === null ? "No range" : `${min}% to ${max}%`);
+
+/** The category of an asset, or what the figures have in its place. An asset in no category is "Unknown". */
+export const assetTypeWords = (type: string) => (type === "DiversifiedFund" ? "Interest in a diversified fund" : assetCategoryLabel(type));
+
+/** What the risk indicator rests on, or why there is none. */
+export function riskBasisWords({ basis, weeks, from, to }: RiskIndicator): string {
+  switch (basis) {
+    case "FundReturns":
+      return `From the weekly returns of the five years to ${to}.`;
+    case "FundReturnsShort":
+      return `From ${weeks} weekly returns, ${from} to ${to}: fewer than five years. No market index return fills the rest.`;
+    case "NotAvailable":
+      return `Not worked out: the fund has ${weeks} weekly returns, fewer than 52.`;
+    default:
+      return basis;
+  }
+}
+
+/**
+ * The notes of a document in short, each once: the document prints the full sentence of each, with the name of the firm (point 8). The
+ * server sends one note for each pricing error.
+ */
+export function noteLines(codes: string[], of: { quarterEnd: string; taxFrom: string | null; taxTo: string | null }): string[] {
+  const words: Record<string, string> = {
+    ReturnsFromUnitPrices: "Returns are worked out from the published unit prices.",
+    NoMarketIndex: "No market index return is shown.",
+    TaxFrom: `The fund's tax settings hold from ${of.taxFrom}. Returns after tax count no tax before that day.`,
+    TaxTo: `The fund's tax settings end on ${of.taxTo}. Returns after tax count no tax after that day.`,
+    NoTax: "The fund has no tax settings. No return after tax is worked out.",
+    TaxIncomplete: "The income of some days could not be worked out in full. The tax in the returns after tax leaves out what was missing.",
+    PricingError: "A pricing error is recorded for a unit price that the figures read. The returns use the published price.",
+    ValueIncomplete: `Some assets of the fund could not be valued on ${of.quarterEnd}. The total value, the mix and the largest assets leave them out.`,
+    ChargesEstimated: "The fund charges are an estimate: the fund has not existed for a whole year to 31 March.",
+    ChargesIncomplete: "On some days of the period the value of the fund left an asset out.",
+    ChargesOfUnderlyingFunds: "The fund charges leave out the charges inside a fund that this fund invests in.",
+    RiskShortHistory: "The risk indicator rests on fewer than five years of returns.",
+    RiskNotAvailable: "No risk indicator is worked out: the fund has less than one year of weekly returns.",
+    RiskStated: "Your firm states the risk category itself.",
+    MixUnknown: '"Unknown" is an asset that nobody has put into an asset category.',
+    MixOther: 'The document says what "Other" is.',
+    Country: "The country of an asset is where its issuer is resident for tax, as your firm recorded it.",
+  };
+  return [...new Set(codes)].map((code) => words[code] ?? code);
+}

@@ -4,6 +4,7 @@ import { isNotFound, isRefusal } from "@/features/dueDiligence/problems";
 import { type FundUpdateQuarter, useGetFundUpdateQuarterQuery } from "@/features/fundUpdates/fundUpdatesApi";
 import { useFundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
 import { missingWords, notReadyWords, printsNotStated, readyWords } from "@/features/fundUpdates/fundUpdateText";
+import { QuarterEndAssets } from "@/features/fundUpdates/QuarterEndAssets";
 import { QuarterEndReturns } from "@/features/fundUpdates/QuarterEndReturns";
 
 function Head({ quarter }: { quarter: FundUpdateQuarter }) {
@@ -71,6 +72,7 @@ export function QuarterEndPage() {
           {quarter.missing.length > 0 ? <Missing missing={quarter.missing} quarterEnd={quarter.quarterEnd} /> : null}
           <Muted>Worked out now, from what the platform stored. A document prints these figures as they are when it is made.</Muted>
           <QuarterEndReturns figures={quarter} quarterEnd={quarter.quarterEnd} />
+          <QuarterEndAssets figures={quarter} quarterEnd={quarter.quarterEnd} />
         </>
       ) : null}
     </div>

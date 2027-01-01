@@ -101,6 +101,17 @@ export type TargetMixBody = { effectiveFrom?: string | null; rows: TargetMixRow[
 /** fund-update R19, R20: a return a year over whole years. `afterTaxPercent` is null when the return after tax has no figure. */
 export type PeriodReturn = { from: string; to: string; afterTaxPercent: number | null; beforeTaxPercent: number };
 
+/** fund-update R26, R27: what the platform worked out, and what the firm states in its place. */
+export type RiskIndicator = {
+  category: number | null;
+  annualisedStandardDeviationPercent: number | null;
+  weeks: number;
+  from: string;
+  to: string;
+  basis: string;
+  stated: { category: number; basis: string } | null;
+};
+
 /** fund-update R17 to R29: the figures of a quarter end that is ready. */
 export type FundUpdateFigures = {
   currency: string;
@@ -131,6 +142,33 @@ export type FundUpdateFigures = {
     otherManagementAndAdministrationPercent: number | null;
     performanceBasedFeesPercent: number | null;
   };
+  example: {
+    amount: number;
+    from: string;
+    to: string;
+    returnAfterCharges: number;
+    returnPercent: number;
+    otherCharges: number;
+    returnAfterTax: number | null;
+  };
+  /** A share is null when there is nothing to share. */
+  actualMix: { total: number; complete: boolean; categories: { category: string; value: number; percent: number | null }[] };
+  targetMix: { id: string; effectiveFrom: string | null; rows: TargetMixRow[] } | null;
+  topAssets: {
+    totalPercent: number | null;
+    items: {
+      name: string;
+      symbol: string | null;
+      instrumentId: string | null;
+      country: string | null;
+      type: string;
+      value: number;
+      percentOfNetAssetValue: number | null;
+    }[];
+  };
+  riskIndicator: RiskIndicator;
+  pricingErrors: ReturnPricingError[];
+  notes: string[];
   missing: string[];
 };
 
