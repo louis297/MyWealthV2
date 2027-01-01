@@ -8,12 +8,17 @@ import { type ManagedFund, useGetManagedFundsQuery } from "@/features/managedFun
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
 
-/** What the firm states of the fund, in two days. The platform says of no fund that it is one. */
-function statedDays({ multiRatePieFrom, multiRatePieTo }: ManagedFund): string {
+/** What the firm states of the fund, in two days, neither of which breaks at a hyphen. The platform says of no fund that it is one. */
+function StatedDays({ fund: { multiRatePieFrom, multiRatePieTo } }: { fund: ManagedFund }) {
   if (multiRatePieFrom === null) {
-    return noTaxSettings;
+    return <>{noTaxSettings}</>;
   }
-  return multiRatePieTo === null ? `From ${multiRatePieFrom}` : `From ${multiRatePieFrom} through ${multiRatePieTo}`;
+  return (
+    <>
+      <span className="whitespace-nowrap">{`From ${multiRatePieFrom}`}</span>
+      {multiRatePieTo === null ? null : <>{" "}<span className="whitespace-nowrap">{`through ${multiRatePieTo}`}</span></>}
+    </>
+  );
 }
 
 function FundRow({ fund }: { fund: ManagedFund }) {
@@ -35,7 +40,7 @@ function FundRow({ fund }: { fund: ManagedFund }) {
           fund.unassessedLimitBreaches
         )}
       </TableCell>
-      <TableCell className="min-w-40 whitespace-normal">{statedDays(fund)}</TableCell>
+      <TableCell className="whitespace-normal"><StatedDays fund={fund} /></TableCell>
     </TableRow>
   );
 }

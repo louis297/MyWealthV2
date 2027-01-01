@@ -50,7 +50,7 @@ function Assessment({ breach }: { breach: LimitBreachSummary }) {
   return (
     <>
       <span>{outcomeWords[breach.outcome] ?? breach.outcome}</span>
-      <span className="block text-xs text-muted-foreground">{`aware on ${breach.awareOn}`}</span>
+      <span className="block text-xs whitespace-nowrap text-muted-foreground">{`aware on ${breach.awareOn}`}</span>
     </>
   );
 }
@@ -70,8 +70,8 @@ function BreachRow({ breach }: { breach: LimitBreachSummary }) {
       <TableCell>{breach.firstDay}</TableCell>
       <TableCell>{breach.lastDay ?? (breach.status === "Open" ? notEnded : null)}</TableCell>
       <TableCell numeric>{breach.days}</TableCell>
-      <TableCell className="min-w-56 whitespace-normal"><Measured breach={breach} /></TableCell>
-      <TableCell className="min-w-40 whitespace-normal"><Assessment breach={breach} /></TableCell>
+      <TableCell className="min-w-44 whitespace-normal"><Measured breach={breach} /></TableCell>
+      <TableCell className="min-w-36 whitespace-normal"><Assessment breach={breach} /></TableCell>
     </TableRow>
   );
 }
