@@ -87,3 +87,22 @@ export const requirementStateWords: Record<string, string> = {
 
 /** Whether a state is a failure that counts. */
 export const isFailureThatCounts = (state: string) => state === "FirstQuarter" || state === "NotRemedied";
+
+/** Why a breach ended. A limit goes away with its range, or for the two limits of the investors with the last PIE day. */
+export function endReasonWords({ endReason, kind }: Pick<LimitBreachSummary, "endReason" | "kind">): string | null {
+  switch (endReason) {
+    case "BackInside":
+      return "A check read the limit inside its range again.";
+    case "LimitRemoved":
+      return kind === "MixRange"
+        ? "The target investment mix has no range for this category any more."
+        : "The fund is not checked against this requirement any more: its last PIE day has passed.";
+    case "ByPerson":
+      return "Ended by a person.";
+    default:
+      return endReason;
+  }
+}
+
+export const daysText = (days: number) => `${days} day(s)`;
+export const notStated = "Not stated";
