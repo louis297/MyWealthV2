@@ -64,6 +64,12 @@ public class FundTaxTextTests
         FundTaxText.LatestFundUpdate(Fund).ShouldBe("None released");
     }
 
+    /// <summary>BO-T6.</summary>
+    [Test]
+    public void TheIncomeThatWaits_NamesItsDay() =>
+        FundTaxText.IncomeWaits(new FundIncomeWaitItem(new DateOnly(2028, 4, 1), [])).ShouldBe(
+            "The income of this fund waits at 2028-04-01. These Instruments have no FIF treatment for the tax year of that day. The platform works out no income of that day or of a later day until each has one. The fund is valued, priced and dealt in as before.");
+
     /// <summary>BO-T3.</summary>
     [Test]
     public void TheIncomeThatWaited_IsThatOfTheNewestRun()

@@ -207,6 +207,44 @@ public partial class BackOfficePageTests
         AssertTheRestOfTheFund(body);
     }
 
+    /// <summary>BO-T6: the day, the Instruments in the order of the read with a link to each, and where the treatment is written.</summary>
+    [Test]
+    public async Task ManagedFund_WhoseIncomeWaits_NamesTheInstruments_UnderItsState()
+    {
+        var state = StateSection(await GetLedgerPageAsync($"/tenants/{TaxTenantId}/managed-funds/{GrowthFundId}"));
+
+        const string over =
+            "The income of this fund waits at 2028-04-01. These Instruments have no FIF treatment for the tax year of that day. The platform works out no income of that day or of a later day until each has one. The fund is valued, priced and dealt in as before.";
+        const string under =
+            "Open an Instrument and add a line under \"FIF treatment\" for that tax year. The firm says which treatment applies; this page suggests none. The next valuation run takes the income up from that day.";
+        Regex.IsMatch(state, $"mud-warning-text[^>]*>{Regex.Escape(over)}<").ShouldBeTrue("the sentence is in the warning colour");
+        var waiting = state[state.IndexOf(over, StringComparison.Ordinal)..];
+        Headers(waiting).ShouldBe(["Symbol", "Name"]);
+        Cells(waiting, $"data-waiting-instrument=\"{SecondInstrumentId}\"").ShouldBe(["WDS", "Woodside Energy Group"]);
+        Cells(waiting, $"data-waiting-instrument=\"{InstrumentId}\"").ShouldBe(["CBA", "Commonwealth Bank of Australia"]);
+        Regex.Matches(waiting, "<a[^>]*href=\"([^\"]*)\"[^>]*>([^<]*)<").Select(link => (link.Groups[1].Value, link.Groups[2].Value)).ShouldBe(
+            [($"/instruments/{SecondInstrumentId}", "WDS"), ($"/instruments/{InstrumentId}", "CBA")]);
+        waiting.IndexOf(under, StringComparison.Ordinal).ShouldBeGreaterThan(waiting.IndexOf("</table>", StringComparison.Ordinal));
+        state.IndexOf(over, StringComparison.Ordinal).ShouldBeGreaterThan(state.IndexOf(">Latest fund update released<", StringComparison.Ordinal));
+    }
+
+    /// <summary>BO-T6: an income that waits for nothing, settings that could not be read, and a fund with none.</summary>
+    [Test]
+    public async Task ManagedFund_WhoseIncomeDoesNotWait_SaysNothingOfIt()
+    {
+        var upToDate = await GetLedgerPageAsync($"/tenants/{TaxTenantId}/managed-funds/{EndedFundId}");
+        var failed = await GetFundWithRefusedTaxSettingsAsync(new PlatformApiException(500, """{"title":"An error occurred."}"""));
+        var none = await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{CashFundId}");
+
+        foreach (var body in new[] { upToDate, failed, none })
+        {
+            body.ShouldContain(">State<");
+            body.ShouldNotContain("The income of this fund waits");
+            body.ShouldNotContain("data-waiting-instrument");
+            body.ShouldNotContain("The firm says which treatment applies");
+        }
+    }
+
     private async Task<string> GetFundWithRefusedTaxSettingsAsync(PlatformApiException refusal)
     {
         _api.FundTaxSettingsRefusal = refusal;
@@ -260,8 +298,16 @@ public partial class BackOfficePageTests
             FundTaxSettingsReads.Add(fundId);
             return FundTaxSettingsRefusal is not null
                 ? throw FundTaxSettingsRefusal
-                : Task.FromResult(new FundTaxSettingsItem(fundId == PendingFundId ? "Pending" : "InEffect", fundId == EndedFundId, null));
+                : Task.FromResult(new FundTaxSettingsItem(
+                    fundId == PendingFundId ? "Pending" : "InEffect", fundId == EndedFundId, fundId == GrowthFundId ? IncomeWait : null));
         }
+
+        /// <summary>The Instruments in an order that is neither that of their symbols nor that of their ids.</summary>
+        private static readonly FundIncomeWaitItem IncomeWait = new(new DateOnly(2028, 4, 1),
+        [
+            new FundIncomeInstrumentItem(SecondInstrumentId, "WDS", "Woodside Energy Group"),
+            new FundIncomeInstrumentItem(InstrumentId, "CBA", "Commonwealth Bank of Australia")
+        ]);
 
         private static readonly ManagedFundItem GrowthFund = new(
             GrowthFundId, TaxTenantId, "North Growth Fund", "NZD", new DateOnly(2027, 2, 1), "Harbour Supervisors Limited",

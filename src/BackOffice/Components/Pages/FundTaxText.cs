@@ -44,6 +44,13 @@ public static class FundTaxText
         _ => settings.State
     };
 
+    /// <summary>BO-T6: over the Instruments that the income of a fund waits for.</summary>
+    public static string IncomeWaits(FundIncomeWaitItem waiting) => "";
+
+    /// <summary>BO-T6: under them. The firm says which treatment applies (BO-I10).</summary>
+    public const string IncomeWaitsForATreatment =
+        "Open an Instrument and add a line under \"FIF treatment\" for that tax year. The firm says which treatment applies; this page suggests none. The next valuation run takes the income up from that day.";
+
     public static string IncomeThrough(ManagedFundItem fund) =>
         fund.IncomeThrough is { } day ? LedgerText.Date(day) : "No income worked out yet";
 
