@@ -36,6 +36,8 @@ public static class RichSeedManagedFund
     private const string Base = "NZD";
     private const string Foreign = "USD";
     private const string InvestorAccountName = "Fund savings account";
+
+    /// <summary>The accounts of the Customers of the seed that hold units; the account after them has money and no unit.</summary>
     private const int UnitHolders = 5;
 
     /// <summary>The part of the fund that stays as cash in its base currency, and the part of its cash in USD.</summary>
@@ -53,8 +55,8 @@ public static class RichSeedManagedFund
     /// <summary>The Instruments of the demo catalog that the fund may hold.</summary>
     public static IReadOnlyList<string> InstrumentSymbols { get; } = [.. Symbols.Values.SelectMany(symbols => symbols)];
 
-    /// <summary>The fund the seed wrote and the six accounts of its investors: the five that hold units, then the one that has
-    /// money and no unit.</summary>
+    /// <summary>The fund the seed wrote and the accounts of its investors: the five of rich-demo-seed R43 that hold units, the one that has
+    /// money and no unit, and then the twenty of rich-seed-fund-tax R5, which hold units too.</summary>
     public sealed record SeededFund(Guid Id, IReadOnlyList<Investor> Investors);
 
     /// <summary><paramref name="Application"/>: for the start day; none for the account that holds no unit.</summary>
@@ -260,7 +262,7 @@ public static class RichSeedManagedFund
     {
         var actor = services.GetRequiredService<IRichSeedActor>();
         var investors = new List<Investor>();
-        foreach (var planned in PlanAccounts(settings, people).Take(UnitHolders + 1))
+        foreach (var planned in PlanAccounts(settings, people))
         {
             var id = await actor.SendAsync(directory[planned.Customer.AdviserEmail], new CreateAccountCommand
             {
@@ -338,7 +340,7 @@ public static class RichSeedManagedFund
             var adviserId = directory[investor.AdviserEmail];
             var byUserId = await db.DomainUsers.Where(person => person.PublicId == adviserId).Select(person => person.Id).SingleAsync(cancellationToken);
             var amount = investor.Application!.Value;
-            var enteredAt = Time(start, 1, 5 * instructions.Count);
+            var enteredAt = EnteredAt(start, instructions.Count);
             var instruction = DealingInstruction.EnterApplication(
                 fund, account, amount, DealingRules.PricingDayFor(enteredAt, start, [world.Settings]), null, byUserId, enteredAt);
             await SaveAsync(db, enteredAt, [instruction], cancellationToken);
@@ -380,6 +382,11 @@ public static class RichSeedManagedFund
         await db.SaveChangesAsync(cancellationToken);
         return received;
     }
+
+    /// <summary>The first five are entered five minutes apart and the others one minute apart, so that all are before the cut-off of
+    /// 02:00.</summary>
+    private static DateTimeOffset EnteredAt(DateOnly start, int index) =>
+        Time(start, 1, index < UnitHolders ? 5 * index : 4 * (UnitHolders - 1) + index);
 
     /// <summary>What the fund did with the money, as the Custodial accounts of R20 are written: a conversion of about 40% into
     /// USD, buys of four to six Instruments over two weeks with about 10% left in cash, then a sale or a buy each month.</summary>

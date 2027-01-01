@@ -47,9 +47,11 @@ internal static class RichSeedFundTaxChecks
             (await db.IdentityDocuments.AsNoTracking().Where(row => row.PartyId == party).Select(row => row.Type).ToListAsync())
                 .ShouldBe([IdentityDocumentType.Passport]);
             (await db.IdentityVerifications.AsNoTracking().CountAsync(row => row.PartyId == party)).ShouldBe(1);
-            var screening = (await db.DueDiligenceScreenings.AsNoTracking().Where(row => row.RecordId == record.Id).ToListAsync()).ShouldHaveSingleItem();
-            (screening.Kind, screening.Searched, screening.Covers(approved.ParticularsOf(record.CustomerParty)))
-                .ShouldBe((ScreeningKind.OwnSearch, RichSeedDueDiligence.OwnSearchText, true));
+            // Beside the screening that the platform asks the provider for.
+            var search = (await db.DueDiligenceScreenings.AsNoTracking()
+                .Where(row => row.RecordId == record.Id && row.Kind == ScreeningKind.OwnSearch).ToListAsync()).ShouldHaveSingleItem();
+            (search.Searched, search.Covers(approved.ParticularsOf(record.CustomerParty))).ShouldBe((RichSeedDueDiligence.OwnSearchText, true));
+            (await db.ScreeningHits.AnyAsync(row => row.RecordId == record.Id)).ShouldBeFalse();
         }
 
         // One account each, of the fund only, and no other part of the seed.

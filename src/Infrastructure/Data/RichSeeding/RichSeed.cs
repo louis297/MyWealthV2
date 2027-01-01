@@ -142,6 +142,10 @@ public static class RichSeed
             // Rich-demo-seed R43: on a full run only, after the portfolios, which none of its accounts gets, and before the firm
             // work, which reconciles the fund's accounts at the bank and at the custodian too.
             step = "managed fund";
+            await RichSeedFundTax.InvestorsAsync(services, settings, directory, checks.Password!, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: {Customers} Customers more, the unit holders of the managed fund, done, each with an approved record",
+                RichSeedFundTaxPlan.Investors.Count);
             var managedFund = await RichSeedManagedFund.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: a managed fund with a past done, the ledger check agrees");
 
