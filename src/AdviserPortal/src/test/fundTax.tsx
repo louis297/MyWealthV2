@@ -287,3 +287,15 @@ export const unitHolder = (overrides: Record<string, unknown> = {}) => ({
   irdNumberDueBy: "2028-02-08", irdNumberOverdue: false, investorRate: { ratePercent: 10.5, notifiedOn: "2027-12-30" },
   fundTaxRate: { ratePercent: 10.5, basis: "Notified" }, rateNotifiedInTaxYear: true, rateLastNotifiedOn: "2027-12-30", irdNumberStored: true, ...overrides,
 });
+
+/** interest-run R8 with fund-tax R37: the tax profile of C, who notified a rate. */
+export const investorProfile = (overrides: Record<string, unknown> = {}) => ({
+  taxResidency: "NewZealand", irdNumberHeld: true, irdNumber: null, rwtRatePercent: 17.5, rwtRates: [10.5, 17.5, 30, 33, 39],
+  withholding: { kind: "Rwt", ratePercent: 17.5, basis: "Elected" }, investorRate: { ratePercent: 10.5, notifiedOn: "2027-12-30" }, investorRates: [10.5, 17.5, 28],
+  fundTaxRate: { ratePercent: 10.5, basis: "Notified" }, updatedBy: null, updatedAt: null, rowVersion: "AAAX", ...overrides,
+});
+
+/** fund-tax R37: an investor rate notice of C. */
+export const rateNotice = (overrides: Record<string, unknown> = {}) => ({
+  id: "n-1", ratePercent: 10.5, notifiedOn: "2027-12-30", recordedBy: { id: "u-3", name: "Sam Reed" }, recordedAt: "2027-12-30T02:15:00Z", ...overrides,
+});

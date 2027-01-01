@@ -23,6 +23,7 @@ import { appRoutes } from "@/app/router";
 import * as officerWorld from "@/test/complianceOfficer";
 import { renderPortal } from "@/test/dueDiligence";
 import { feeUser } from "@/test/fees";
+import { investorProfile } from "@/test/fundTax";
 
 const startLogin = vi.fn();
 
@@ -221,7 +222,7 @@ describe("CustomerDetailPage", () => {
         return json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
       }
       if (url.includes(`/users/customers/${customerId}/tax-profile`)) {
-        return json({ customerId, residency: "Resident", rate: 0.105, withholding: true, rowVersion: "AAAA" });
+        return json(url.includes("investor-rate-notices") ? { items: [], page: 1, pageSize: 20, totalCount: 0 } : investorProfile());
       }
       if (url.includes(`/users/customers/${customerId}/performance`)) {
         return json(exampleCustomerPerformance(customerId));
@@ -296,7 +297,11 @@ describe("CustomerDetailPage", () => {
         .getAllByRole("link")
         .filter((link) => link.getAttribute("aria-current") === "page");
       expect(current.map((link) => link.textContent)).toEqual([tab]);
+      // adviser-portal-fund-tax FT26: the tab Tax details has a second block.
       const blocks = ["Accounts", "Value and return", "Tax details", "Bank accounts", "Schedules"];
+      if (heading === "Tax details") {
+        expect(await screen.findByRole("heading", { level: 2, name: "Investor rate for managed funds" })).toBeInTheDocument();
+      }
       for (const other of blocks.filter((block) => block !== heading)) {
         expect(screen.queryByRole("heading", { name: other })).not.toBeInTheDocument();
       }
