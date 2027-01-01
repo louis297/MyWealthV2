@@ -437,3 +437,6 @@ export const returnFigures = (overrides: Record<string, unknown> = {}) => ({
   taxLiability: 120.53, exitedInvestorsTaxPayment: 0, netTaxLiability: 120.53, foreignTaxCredit: 357.65, imputationCredit: 252, taxPayable: 120.53,
   returnDueOn: "2028-01-31", ...overrides,
 });
+
+/** fund-tax-statements R25: the exit notice of a line, by its status. */
+export const withNotice = (status: string) => ({ documents: { exitNotice: { executionId: `x-${status}`, status } } });
