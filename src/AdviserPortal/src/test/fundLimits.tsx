@@ -57,3 +57,26 @@ export const recordedBreach = (overrides: Record<string, unknown> = {}) =>
     title: "Shareholding in KORU Limited above 20%", ...open, firstDay: "2028-05-02", lastDay: null, days: 15, firstMeasured: null, lastMeasured: null,
     peakMeasured: null, min: null, max: null, foundAt: "2028-05-16T01:20:00Z", ...overrides,
   });
+
+/** fund-limits §8.1: the assessment of the worked example. */
+export const assessment = (overrides: Record<string, unknown> = {}) => ({
+  id: "a1a1a1a1-0000-4000-8000-000000000001", outcome: "Material", awareOn: "2028-05-10", cause: "KORU rose by 3.5% in four days.",
+  reason: "The fund was above its range for Australasian equities for four days.", correctionSteps: "2,000 KORU shares were sold on 12 May 2028." as string | null,
+  preventionSteps: "The holding is reviewed when it is within one percentage point of the range." as string | null, timeframe: null as string | null,
+  reportedOn: null as string | null, by: { id: "u-1", name: "Alex Admin" }, at: "2028-05-15T01:12:40Z", current: true, ...overrides,
+});
+
+/** fund-limits §8.1: a breach read by itself. `row` is the breach as the list has it. */
+export const breachOf = (row: { id: string }, overrides: Record<string, unknown> = {}) => ({
+  ...row, description: null as string | null, netAssetValueOnFirstDay: 871159.75 as number | null, currency: "NZD", recordedBy: null as unknown,
+  withdrawn: null as unknown, assessments: [] as unknown[], rowVersion: "AAAB", ...overrides,
+});
+export const endedBreach = (overrides: Record<string, unknown> = {}) => breachOf(breachRow(), { assessments: [assessment()], ...overrides });
+export const openRecorded = (overrides: Record<string, unknown> = {}) =>
+  breachOf(recordedBreach(), {
+    description: "The fund holds 21% of the shares of KORU Limited.", recordedBy: { id: "u-1", name: "Alex Admin" }, ...overrides,
+  });
+
+/** The call and the route of a breach. */
+export const breachCall = (breach: { id: string }) => `${breachesCall}/${breach.id}`;
+export const breachPath = (breach: { id: string }) => `${L}/breaches/${breach.id}`;

@@ -71,7 +71,20 @@ export const fundLimitsApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${base(fundId)}/limit-breaches${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getLimitBreach: builder.query<LimitBreach, { fundId: string; breachId: string }>({
+      query: ({ fundId, breachId }) => `${base(fundId)}/limit-breaches/${breachId}`,
+      providesTags: ["ManagedFund"],
+    }),
+    // fund-limits R17: what a person does to a breach that a person recorded.
+    endLimitBreach: builder.mutation<void, { fundId: string; breachId: string; body: { lastDay: string; rowVersion: string } }>({
+      query: ({ fundId, breachId, body }) => ({ url: `${base(fundId)}/limit-breaches/${breachId}/end`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
+    withdrawLimitBreach: builder.mutation<void, { fundId: string; breachId: string; body: { reason: string; rowVersion: string } }>({
+      query: ({ fundId, breachId, body }) => ({ url: `${base(fundId)}/limit-breaches/${breachId}/withdraw`, method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
   }),
 });
 
-export const { useGetLimitBreachesQuery } = fundLimitsApi;
+export const { useGetLimitBreachesQuery, useGetLimitBreachQuery, useEndLimitBreachMutation, useWithdrawLimitBreachMutation } = fundLimitsApi;
