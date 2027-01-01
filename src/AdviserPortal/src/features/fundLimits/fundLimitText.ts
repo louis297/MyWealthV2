@@ -43,15 +43,19 @@ export function kindWords(kind: string, category: string | null): string {
 export const limitWords = ({ kind, category, title }: Pick<LimitBreachSummary, "kind" | "category" | "title">) =>
   kind === null ? (title ?? "") : kindWords(kind, category);
 
-/** A measure as the server sent it, with the decimals of its kind: a share of the assets 2, a number of investors none, a share of the units 4. */
+/** A share of the assets has 2 decimals, and a share of the units 4, as the server sends them. */
+export const assetShareText = (percent: number) => `${formatAmount(percent, 2)}%`;
+export const unitShareText = (percent: number) => `${formatAmount(percent, 4)}%`;
+
+/** A measure as the server sent it, by the kind of its limit. */
 export function measureText(kind: string | null, measured: number): string {
   switch (kind) {
     case "MixRange":
-      return `${formatAmount(measured, 2)}%`;
+      return assetShareText(measured);
     case "MinimumInvestors":
       return formatAmount(measured);
     default:
-      return `${formatAmount(measured, 4)}%`;
+      return unitShareText(measured);
   }
 }
 
