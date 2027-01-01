@@ -41,6 +41,12 @@ export function adjustmentReasonLabel(reason: string) {
   }
 }
 
+/** adviser-portal-fund-tax FT35: the two Transactions of the tax of a fund, by what they are for. */
+const fundTaxTypeWords: Record<string, string> = {
+  UnitCancellation: "Units cancelled for tax",
+  UnitIssue: "Units issued for a tax credit",
+};
+
 /** D57: the type of a transaction; the remainder write-off of an account closure reads as rounding. D68: an
  * entitlement posting reads as its corporate action, for example "Share split 2 for 1". */
 export function transactionTypeLabel(item: {
@@ -54,6 +60,9 @@ export function transactionTypeLabel(item: {
   // adviser-portal-advisory-fees FA26: an advisory fee collection; another standalone fee keeps its type.
   if (item.advisoryFee) {
     return "Advisory fee";
+  }
+  if (item.fundTax && fundTaxTypeWords[item.type]) {
+    return fundTaxTypeWords[item.type];
   }
   // dividends D100: "Dividend <symbol>".
   if (item.dividend) {
@@ -106,6 +115,11 @@ export function sourceLabel(kind: string | undefined) {
       return "Pricing error compensation";
     case "PricingErrorPayment":
       return "Firm's payment for a pricing error";
+    // adviser-portal-fund-tax FT35.
+    case "FundTax":
+      return "Tax of a managed fund";
+    case "FundTaxPayment":
+      return "Tax payment of a managed fund";
     default:
       return kind;
   }

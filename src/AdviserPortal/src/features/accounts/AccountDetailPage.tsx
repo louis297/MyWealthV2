@@ -701,7 +701,7 @@ export function AccountActivityTab() {
                   <TableCell>
                     {/* names-not-ids Decision 6: a Transaction is linked by its type. */}
                     <Link to={`/transactions/${item.id}`} className={recordLinkClass}>
-                      {item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : typeWords(item.type)}
+                      {item.corporateAction || item.advisoryFee || item.fundTax ? transactionTypeLabel(item) : typeWords(item.type)}
                     </Link>
                   </TableCell>
                   <TableCell>
