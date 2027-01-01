@@ -112,6 +112,22 @@ export type LimitCheck = Omit<LimitCheckSummary, "lineCount" | "outsideCount" | 
   largeInvestors: { customerId: string; customerName: string; kind: string | null; units: number; percent: number }[];
 };
 
+/** fund-limits R21, R33: a requirement on a quarter end. `kind`, `status` and the measures are null for a breach that a person recorded, which
+ * has a `title`. `remedyBy` is the next quarter end, on the state `FirstQuarter` only. */
+export type PieRequirement = LimitRange & {
+  kind: string | null;
+  breachId: string | null;
+  title: string | null;
+  status: string | null;
+  measured: number | null;
+  outcome: string | null;
+  state: string;
+  remedyBy: string | null;
+};
+
+/** fund-limits R33: a quarter end of a fund that is stated as a multi-rate PIE. */
+export type PieQuarterEnd = { quarterEnd: string; quarterStart: string; disregarded: boolean; state: string; requirements: PieRequirement[] };
+
 /** The filters of the list of breaches. An empty one is not sent. */
 type BreachFilters = { status?: string; group?: string; source?: string; assessed?: string; from?: string; to?: string };
 
@@ -129,6 +145,10 @@ export const fundLimitsApi = api.injectEndpoints({
     }),
     getLimitCheck: builder.query<LimitCheck, { fundId: string; date: string }>({
       query: ({ fundId, date }) => `${base(fundId)}/limit-checks/${date}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getPieRequirements: builder.query<PagedList<PieQuarterEnd>, { fundId: string; page: number; pageSize: number }>({
+      query: ({ fundId, ...args }) => `${base(fundId)}/pie-requirements${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
     getLimitBreaches: builder.query<PagedList<LimitBreachSummary>, { fundId: string; page: number; pageSize: number } & BreachFilters>({
@@ -163,6 +183,7 @@ export const fundLimitsApi = api.injectEndpoints({
 export const {
   useGetLimitChecksQuery,
   useGetLimitCheckQuery,
+  useGetPieRequirementsQuery,
   useGetLimitBreachesQuery,
   useGetLimitBreachQuery,
   useRecordLimitBreachMutation,

@@ -123,3 +123,24 @@ export const limitCheck = (overrides: Record<string, unknown> = {}) => ({
   ] as unknown[],
   ...overrides,
 });
+
+/** The list of the quarter ends of the fund. */
+export const quarterEndsCall = `${F}/pie-requirements`;
+
+/** fund-limits R33: a requirement on a quarter end. */
+export const requirement = (overrides: Record<string, unknown> = {}) => ({
+  kind: "MinimumInvestors" as string | null, breachId: null as string | null, title: null as string | null, status: "Inside" as string | null,
+  measured: 22 as number | null, min: 20 as number | null, max: null as number | null, outcome: null as string | null, state: "Met",
+  remedyBy: null as string | null, ...overrides,
+});
+export const largestShare = (overrides: Record<string, unknown> = {}) =>
+  requirement({
+    kind: "MaximumInvestorInterest", breachId: largeInvestor().id, status: "Outside", measured: 21.4054, min: null, max: 20, state: "FirstQuarter",
+    remedyBy: "2028-12-31", ...overrides,
+  });
+
+/** fund-limits §8.1: the quarter end 2028-09-30 of the worked example. */
+export const quarterEnd = (overrides: Record<string, unknown> = {}) => ({
+  quarterEnd: "2028-09-30", quarterStart: "2028-07-01", disregarded: false, state: "FirstQuarter", requirements: [requirement(), largestShare()] as unknown[],
+  ...overrides,
+});
