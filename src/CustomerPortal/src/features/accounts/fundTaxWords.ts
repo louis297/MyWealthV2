@@ -1,0 +1,24 @@
+import type { FundTaxSummary } from "@/features/accounts/accountsApi";
+import { formatUnits } from "@/features/accounts/unitFormat";
+import { formatMoney } from "@/shared/format/money";
+
+// customer-portal-fund-tax "Dates, amounts and words": the words of the Fund Tax Statement, so that a page and a PDF name a thing
+// alike.
+
+/** A figure of the tax of a fund. The reads name no currency: each is in NZD (fund-tax-statements R10). */
+export const inNzd = (amount: number) => formatMoney(amount, "NZD");
+
+/** A figure whose label names its sign: a loss, or a tax that was credited. */
+export const unsigned = (amount: number) => inNzd(Math.abs(amount));
+
+export const incomeLabel = (income: number) => (income < 0 ? "Tax loss" : "Taxable income");
+
+/** How the tax of a year was taken, by the units that it moved. */
+export function takenByUnits({ unitsCancelled, unitsIssued }: Pick<FundTaxSummary, "unitsCancelled" | "unitsIssued">) {
+  const cancelled = `cancelling ${formatUnits(unitsCancelled)} units`;
+  const issued = `issuing ${formatUnits(unitsIssued)} units`;
+  if (unitsCancelled > 0) {
+    return unitsIssued > 0 ? `By ${cancelled} and ${issued}.` : `By ${cancelled}.`;
+  }
+  return unitsIssued > 0 ? `By ${issued}.` : "No unit was cancelled or issued.";
+}

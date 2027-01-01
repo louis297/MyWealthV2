@@ -484,6 +484,10 @@ export const accountsApi = api.injectEndpoints({
         return { data: Object.fromEntries(lists.flatMap(([id, list]) => (list ? [[id, list]] : []))) };
       },
     }),
+    /** customer-portal-fund-tax C164: the tax of an own account, the latest tax year first. */
+    getFundTaxSummaries: builder.query<PagedList<FundTaxSummary>, string>({
+      query: (id) => `/accounts/${id}/fund-tax-summaries?pageSize=20`,
+    }),
     /** customer-portal-fund-units C144: the newest 20 applications and redemptions on one account. */
     getAccountDealingInstructions: builder.query<PagedList<DealingInstruction>, string>({
       query: (accountId) => `/dealing-instructions?accountId=${encodeURIComponent(accountId)}&pageSize=20`,
@@ -511,6 +515,7 @@ export const {
   useGetHoldingsQuery,
   useGetDealingFundsQuery,
   useGetReleasedFundUpdatesQuery,
+  useGetFundTaxSummariesQuery,
   useGetAccountDealingInstructionsQuery,
   useGetActivityQuery,
   useGetAdvisoryFeeScheduleQuery,

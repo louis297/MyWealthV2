@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { accountId } from "@/test/advice";
-import { chooseOption, openSelect } from "@/test/chooseOption";
+import { openSelect, pickOption } from "@/test/chooseOption";
 import { renderUnits, southFundId, taxSummary, type UnitWorld } from "@/test/units";
 
 // customer-portal-fund-tax "Fund tax" (C164 to C170), with the unit holder B of fund-tax-statements §1.1.
@@ -65,7 +65,7 @@ describe("the section Fund tax (C164)", () => {
 
     await openSelect("Tax year");
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([year2029, year2028]);
-    await chooseOption("Tax year", year2028);
+    await pickOption(year2028);
     expect(headings(3, section())).toEqual(["North Balanced Fund (NBF)", "South Growth Fund (SGF)"]);
     expect(block()).toHaveTextContent("J8N3R5TWD-2028");
   });
