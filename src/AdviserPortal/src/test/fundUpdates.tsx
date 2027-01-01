@@ -70,3 +70,28 @@ export const fundReturn = (overrides: Record<string, unknown> = {}) => ({
 /** fund-update R44: a fund with no return yet. */
 export const noReturn = (overrides: Record<string, unknown> = {}) =>
   fundReturn({ status: "NoPrice", from: null, to: null, dayCount: null, opening: null, closing: null, beforeTax: null, afterTax: null, ...overrides });
+
+export const textsCall = `${F}/fund-update-settings`;
+
+/** fund-update R6: the two people of §8.1. */
+export const people = [
+  {
+    name: "Rua Example", position: "Chief investment officer", positionSince: "2026-10-01",
+    otherPosition: { title: "Portfolio manager", organisation: "Sample Asset Management Limited", months: 52, current: false },
+  },
+  { name: "Kit Example", position: "Senior investment analyst", positionSince: "2027-02-01", otherPosition: null },
+];
+
+/** fund-update §8.1: the texts of the worked example, as they are read. */
+export const updateTexts = (overrides: Record<string, unknown> = {}) => ({
+  schemeName: "Demo Wealth Investment Funds", description: "The fund invests in a mix of shares, listed property and cash.",
+  riskProfileUrl: "https://demowealth.example.test/risk-profile", offerRegisterUrl: "https://disclose-register.example.test/offers/NBF",
+  currencyHedging: null as string | null, notes: null as string | null, keyPersonnel: people as unknown[], statedRiskCategory: null as unknown,
+  preparedUnderActStated: false, updatedBy: { id: "u-1", name: "Alex Admin" }, updatedAt: "2028-03-02T01:15:00Z", rowVersion: "AAAX", ...overrides,
+});
+
+/** fund-update R46: a fund with no record. */
+export const noTexts = () =>
+  updateTexts({
+    schemeName: null, description: null, riskProfileUrl: null, offerRegisterUrl: null, keyPersonnel: [], updatedBy: null, updatedAt: null, rowVersion: null,
+  });
