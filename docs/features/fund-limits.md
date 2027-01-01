@@ -552,7 +552,7 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 ## 9. UI
 
-None in this slice. The pages are [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) (accepted and landed 2027-01-01), a portal spec of this item (roadmap §9.1): what R36 lists. With that file the Reports page has the form of the Limit Breach Report and the page of a fund reads the new fields. What a SystemAdmin reads, the three counts of a valuation run and the open and the unassessed limit breaches of a fund, is [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) (accepted 2027-01-02, not landed).
+None in this slice. The pages are [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) (accepted and landed 2027-01-01), a portal spec of this item (roadmap §9.1): what R36 lists. With that file the Reports page has the form of the Limit Breach Report and the page of a fund reads the new fields. What a SystemAdmin reads, the three counts of a valuation run and the open and the unassessed limit breaches of a fund, is [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) (accepted and landed 2027-01-02).
 
 Pages that exist show what they already show. The form of a target investment mix, with the range of each row, is in [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) (UP30 to UP32; accepted and landed 2027-01-01). The Reports page of the Adviser Portal lists the Limit Breach Report when it is granted, with "parameters not available in this version" and no form. The page of a fund ignores the new fields.
 
@@ -776,4 +776,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/` unless
 | 2026-12-29 | Landed. "Found while building" added to §11. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |
 | 2027-01-01 | [adviser-portal-fund-update.md](../adviser-portal/adviser-portal-fund-update.md) accepted: §9, the form that writes `min` and `max`. No rule changed. Landed 2027-01-01 |
 | 2027-01-01 | [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) accepted: R36, §8 and §9, the pages are that file. No rule changed. Landed 2027-01-01 |
-| 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) accepted: §9, what a SystemAdmin reads is that file. No rule changed. Not landed |
+| 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) accepted: §9, what a SystemAdmin reads is that file. No rule changed. Landed 2027-01-02 |

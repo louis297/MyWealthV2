@@ -478,7 +478,7 @@ Page contract: [back-office.md](../backoffice/back-office.md) (BO34, BO35), amen
 
 | ID | Behaviour |
 | --- | --- |
-| BO34 | `/tenants/{id}/config` gains a "Valuation runs" section: the newest ten runs from `GET /valuation-runs?tenantId=` with Through, Trigger (Scheduled "Daily run", Manual "Run by the platform team"), Accounts, Failed (in red when above 0), Days stored and Incomplete. For a Tenant that has a managed fund the table has nine columns more: [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) BO-F8 (accepted and landed 2026-12-27) and [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) BO-T1 to BO-T3 (accepted 2027-01-02, not landed). |
+| BO34 | `/tenants/{id}/config` gains a "Valuation runs" section: the newest ten runs from `GET /valuation-runs?tenantId=` with Through, Trigger (Scheduled "Daily run", Manual "Run by the platform team"), Accounts, Failed (in red when above 0), Days stored and Incomplete. For a Tenant that has a managed fund the table has nine columns more: [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) BO-F8 (accepted and landed 2026-12-27) and [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) BO-T1 to BO-T3 (accepted and landed 2027-01-02). |
 | BO35 | A "Run through a date" form in that section: a through date (default the last final day: today minus two days, UTC) and Run, which posts `POST /valuation-runs` and reloads the table. A 400 `errors.ThroughDate` is shown at the date. Under the form: "Runs every day by itself. Use this after a missed run. A day already stored is never valued again, and the last two days cannot be stored yet." |
 
 ### 9.1 Seeds and hosting
@@ -596,4 +596,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-27 | [fund-income.md](fund-income.md) | R13: the income step at the end of step 2, and three counts more. R22: the counts on the run item. Accepted 2026-12-27, landed 2026-12-28 |
 | 2026-12-28 | [fund-tax.md](fund-tax.md) | R13: the tax step inside the dealing step, the attribution step at the end of step 2, and four counts more. R22: the counts on the run item. Accepted 2026-12-28, landed 2026-12-28 |
 | 2026-12-29 | [fund-limits.md](fund-limits.md) | R13: the limit step, last in the step of the managed funds, and three counts more. R22: the counts on the run item. Accepted 2026-12-29, landed 2026-12-29 |
-| 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) | §9, BO34: the columns of a run that are about funds. No rule changed. Accepted, not landed |
+| 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) | §9, BO34: the columns of a run that are about funds. No rule changed. Accepted, landed 2027-01-02 |

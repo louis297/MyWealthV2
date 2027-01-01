@@ -507,7 +507,7 @@ Cross-tenant or wrong-collection id → **404**, not 403.
 
 ## 9. UI
 
-The pages for the tax settings, the income of a day and a fund whose income waits are [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) (accepted and landed 2027-01-01). What a SystemAdmin reads, the three counts of a valuation run and the Instruments that the income of a fund waits for, is [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) (accepted 2027-01-02, not landed). What follows is what this slice did.
+The pages for the tax settings, the income of a day and a fund whose income waits are [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) (accepted and landed 2027-01-01). What a SystemAdmin reads, the three counts of a valuation run and the Instruments that the income of a fund waits for, is [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) (accepted and landed 2027-01-02). What follows is what this slice did.
 
 Pages that exist show what they already show. With this slice alone the page of a managed fund ignores the two new fields, and the table of the valuation runs in the Back Office the three new counts.
 
@@ -703,4 +703,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-29 | [fund-limits.md](fund-limits.md) accepted: R4, R5, `multiRatePieTo` and its route. R7, R9, R26, no income after it. R28, the new fields. R32, answered. Accepted 2026-12-29, landed 2026-12-29 |
 | 2027-01-01 | [adviser-portal-fund-income.md](../adviser-portal/adviser-portal-fund-income.md) accepted: §8, §8.2, §9 and §9.1, the pages of the Adviser Portal are that file and the seed is rich-seed-fund-tax. No rule changed. Landed 2027-01-01 |
 | 2027-01-01 | [adviser-portal-fund-limits.md](../adviser-portal/adviser-portal-fund-limits.md) accepted: R5, a pointer to the page of the last PIE day. No rule changed. Landed 2027-01-01 |
-| 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) accepted: §9, what a SystemAdmin reads is that file. No rule changed. Not landed |
+| 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) accepted: §9, what a SystemAdmin reads is that file. No rule changed. Landed 2027-01-02 |

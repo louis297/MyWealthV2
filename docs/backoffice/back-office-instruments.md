@@ -108,7 +108,7 @@ Consumes existing endpoints. Field rules and validation live in `features/instru
 - Enable: `POST /instruments/{id}/enable` with `{ rowVersion }` when `isActive` is false.
 - Already-disabled + disable, or already-enabled + enable, is 204 (idempotent). The UI may hide the irrelevant action.
 - Conflict: 409 on stale `rowVersion` → reload the item and show a short conflict message.
-- Tax attributes: the section of BO-I9 to BO-I11, under the rename form. The page of a managed fund links here for each Instrument that the income of the fund waits for, because it has no FIF treatment for a tax year ([back-office-fund-tax.md](back-office-fund-tax.md) BO-T6; accepted 2027-01-02, not landed). This page does not change.
+- Tax attributes: the section of BO-I9 to BO-I11, under the rename form. The page of a managed fund links here for each Instrument that the income of the fund waits for, because it has no FIF treatment for a tax year ([back-office-fund-tax.md](back-office-fund-tax.md) BO-T6; accepted and landed 2027-01-02). This page does not change.
 - Asset categories: the section of BO-I13 to BO-I15, under the tax attributes.
 - No price column. No “view holdings” action in this slice (ledger inspection is separate).
 
@@ -194,4 +194,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, List, Detail, Asset categories (BO-I13 to BO-I16). Accepted, not landed |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |
 | 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | List, Detail: a unit of a managed fund, with its fund in the place of the market data connection and no change, Disable or Enable (its BO-F12). Accepted, landed 2026-12-27 |
-| 2027-01-02 | [back-office-fund-tax.md](back-office-fund-tax.md) | Detail: the page of a fund links to the page of an Instrument that the income of the fund waits for. Nothing of this file changes. Accepted, not landed |
+| 2027-01-02 | [back-office-fund-tax.md](back-office-fund-tax.md) | Detail: the page of a fund links to the page of an Instrument that the income of the fund waits for. Nothing of this file changes. Accepted, landed 2027-01-02 |
