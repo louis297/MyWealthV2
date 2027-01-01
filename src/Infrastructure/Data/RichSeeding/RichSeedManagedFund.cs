@@ -313,7 +313,12 @@ public static class RichSeedManagedFund
         var unit = Instrument.CreateUnit(fund, UnitSymbol, TaxYear.Of(Time(start, 0, 0)));
         var settings = UnitPricingSettings.First(fund, Terms);
         var rate = ManagementFeeRate.From(fund, start, 1m, setUpDay);
-        await SaveAsync(db, setUpAt, [.. bankAccounts.Values, .. safekeeping, firm, unit, .. unit.FifTreatments, settings, rate], cancellationToken);
+        // Rich-seed-fund-tax R7: no command takes a day that is not after today.
+        var statedBy = await db.DomainUsers.Where(person => person.TenantId == tenant.Id && person.Email == DevelopmentIdentitySeeder.TenantAdminEmail)
+            .Select(person => person.Id).SingleAsync(cancellationToken);
+        var tax = RichSeedFundTaxPlan.SettingsOf(fund, statedBy);
+        await SaveAsync(
+            db, setUpAt, [.. bankAccounts.Values, .. safekeeping, firm, unit, .. unit.FifTreatments, settings, rate, tax], cancellationToken);
 
         // Before the first instruction, and before the cut-off of the start day.
         var accounts = Currencies.ToDictionary(
@@ -543,7 +548,7 @@ public static class RichSeedManagedFund
         return document.RootElement.GetProperty("id").GetGuid();
     }
 
-    private static async Task<string> RowVersionAsync(
+    internal static async Task<string> RowVersionAsync(
         IServiceProvider services, Func<ApplicationDbContext, IQueryable<byte[]>> query, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();

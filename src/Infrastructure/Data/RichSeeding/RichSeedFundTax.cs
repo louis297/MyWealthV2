@@ -1,5 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.Interest.TaxProfiles;
+using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Application.Users.Commands.CreateCustomer;
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Identity;
 
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
@@ -28,6 +32,59 @@ public static class RichSeedFundTax
                 AdviserId = directory[customer.AdviserEmail]
             }, cancellationToken));
             await RichSeedDueDiligence.ApproveAsync(services, settings, directory, customer, cancellationToken);
+        }
+    }
+
+    /// <summary>R8 to R10: the IRD number of the fund, by the demo TenantAdmin, and the tax details of its unit holders, each by the
+    /// Customer's Adviser. Before the runs: a fund tax quarter reads the profiles and the notices once, when it is worked out.</summary>
+    public static async Task TaxDetailsAsync(
+        IServiceProvider services, SeedWindow window, PeoplePlan people, RichSeedManagedFund.SeededFund fund, RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var start = RichSeedManagedFund.StartDay(window.RunDay);
+        await actor.SendAsync(directory[DevelopmentIdentitySeeder.TenantAdminEmail], new SetFundIrdNumberCommand
+        {
+            FundId = fund.Id,
+            IrdNumber = RichSeedFundTaxPlan.FundIrdNumber,
+            RowVersion = await RichSeedManagedFund.RowVersionAsync(
+                services,
+                db => db.FundTaxSettings.Where(row => db.ManagedFunds.Any(own => own.Id == row.ManagedFundId && own.PublicId == fund.Id)).Select(row => row.RowVersion),
+                cancellationToken)
+        }, cancellationToken);
+
+        foreach (var investor in RichSeedFundTaxPlan.Investors)
+        {
+            var profile = investor.Customer.TaxProfile!;
+            await actor.SendAsync(directory[investor.Customer.AdviserEmail], new SetCustomerTaxProfileCommand
+            {
+                Path = directory[investor.Customer.Email],
+                TaxResidency = profile.Residency.ToString(),
+                IrdNumberHeld = profile.IrdNumberHeld,
+                RwtRatePercent = profile.RwtRatePercent
+            }, cancellationToken);
+            await WriteAsync(investor.Customer, investor.IrdNumber, RichSeedFundTaxPlan.NoticesOf(investor, start, window.RunDay));
+        }
+
+        // R10: the Customer to sign in as, who has a tax profile of rich-demo-seed R13.
+        await WriteAsync(
+            people.Customers.Single(customer => customer.Email == RichSeedFundTaxPlan.SignInEmail), RichSeedFundTaxPlan.CustomerIrdNumbers[0],
+            [new PlannedRateNotice(PrescribedInvestorRates.Mid, RichSeedFundTaxPlan.FirstNoticeDay(start))]);
+
+        async Task WriteAsync(PlannedCustomer customer, string? irdNumber, IReadOnlyList<PlannedRateNotice> notices)
+        {
+            var (adviser, id) = (directory[customer.AdviserEmail], directory[customer.Email]);
+            if (irdNumber is not null)
+            {
+                await actor.SendAsync(adviser, new StoreCustomerIrdNumberCommand { Path = id, IrdNumber = irdNumber }, cancellationToken);
+            }
+
+            foreach (var notice in notices)
+            {
+                await actor.SendAsync(
+                    adviser, new RecordInvestorRateNoticeCommand { Path = id, RatePercent = notice.RatePercent, NotifiedOn = notice.NotifiedOn },
+                    cancellationToken);
+            }
         }
     }
 }

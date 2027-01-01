@@ -25,6 +25,9 @@ public static class RichSeedFundTaxPlan
     /// <summary>The fund is set up this many days before it starts (adviser-portal-managed-funds S2).</summary>
     public const int SetUpDaysBeforeStart = 7;
 
+    /// <summary>R10: the Customer of rich-demo-seed R10 to sign in as, who holds units at every scale.</summary>
+    public const string SignInEmail = "rich-customer-02@localhost";
+
     private const int NoticeDaysBeforeStart = 10;
     private const int SecondNoticeDaysBeforeRun = 5;
 
