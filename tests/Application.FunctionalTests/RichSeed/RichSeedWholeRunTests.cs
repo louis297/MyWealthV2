@@ -50,6 +50,8 @@ public class RichSeedWholeRunTests : TestBase
 
         await RichSeedFundTaxChecks.Run_AddsTwentyCustomers_EachWithAnApprovedRecord_AndOneAccountOfTheFund();
         await RichSeedFundTaxChecks.Run_GivesTheFundTwentyInvestorsOrMore_AndNoneAboveTwentyPercent();
+        await RichSeedFundTaxChecks.Run_StatesTheTaxSettingsOnTheSetUpDay_FromTheStartDay();
+        await RichSeedFundTaxChecks.Run_StoresTheTaxDetailsOfTheUnitHolders_ByTheirAdviser();
 
         await RichSeedPeopleChecks.Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo();
         await RichSeedPeopleChecks.Run_CustomersCanSignInWithTheDevelopmentPassword();

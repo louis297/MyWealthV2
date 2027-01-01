@@ -1,8 +1,12 @@
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.ManagedFunds.Tax;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Data.RichSeeding;
 using MyWealthV2.Infrastructure.Identity;
@@ -84,6 +88,77 @@ internal static class RichSeedFundTaxChecks
         var investors = held.GroupBy(row => row.CustomerId, row => row.Units).Select(units => units.Sum()).ToList();
         investors.Count.ShouldBeGreaterThanOrEqualTo(23);
         investors.ShouldAllBe(units => units > 0m && units * 100m < PieRequirements.MaximumInvestorInterestPercent * held.Sum(row => row.Units));
+    }
+
+    // R7, R8: a row, as the command would have stored it on the set-up day of the fund; the number of the fund after it.
+    internal static async Task Run_StatesTheTaxSettingsOnTheSetUpDay_FromTheStartDay()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        (await db.FundTaxSettings.CountAsync(row => row.ManagedFundId == fund.Id)).ShouldBe(1);
+
+        var settings = await AsTenantAdminAsync(new GetFundTaxSettingsQuery(fund.PublicId));
+
+        (settings.State, settings.MultiRatePieFrom, settings.MultiRatePieTo, settings.Ended, settings.WaitingFor)
+            .ShouldBe(("InEffect", fund.StartDate, null, false, null));
+        settings.StatedBy.Id.ShouldBe((await TenantAdminAsync(db)).PublicId);
+        var rate = await db.ManagementFeeRates.AsNoTracking().SingleAsync(row => row.ManagedFundId == fund.Id && row.EffectiveFrom == fund.StartDate);
+        settings.StatedAt.ShouldBe(rate.Created);
+        DateOnly.FromDateTime(settings.StatedAt.UtcDateTime).ShouldBe(fund.StartDate.AddDays(-7));
+        settings.IrdNumber.ShouldBe(RichSeedFundTaxPlan.FundIrdNumber);
+    }
+
+    // R9, R10.
+    internal static async Task Run_StoresTheTaxDetailsOfTheUnitHolders_ByTheirAdviser()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await FundAsync(db);
+        var people = await db.DomainUsers.AsNoTracking()
+            .Where(person => person.Email.StartsWith("rich-investor-") || person.Email.StartsWith("rich-customer-"))
+            .ToDictionaryAsync(person => person.Email);
+        var profiles = await db.CustomerTaxProfiles.AsNoTracking().ToDictionaryAsync(row => row.UserId);
+        var notices = (await db.InvestorRateNotices.AsNoTracking().OrderBy(row => row.NotifiedOn).ToListAsync()).ToLookup(row => row.UserId);
+        foreach (var investor in RichSeedFundTaxPlan.Investors)
+        {
+            var person = people[investor.Customer.Email];
+            var (profile, planned) = (profiles.GetValueOrDefault(person.Id).ShouldNotBeNull(person.Email), investor.Customer.TaxProfile!);
+            (profile.TaxResidency, profile.IrdNumberHeld, profile.RwtRatePercent, profile.IrdNumber, profile.UpdatedByUserId)
+                .ShouldBe((planned.Residency, planned.IrdNumberHeld, null, IrdNumber.TryParse(investor.IrdNumber), person.AdviserId!.Value), person.Email);
+            profile.IrdNumberStoredByUserId.ShouldBe(investor.IrdNumber is null ? null : person.AdviserId, person.Email);
+            notices[person.Id].Select(row => (new PlannedRateNotice(row.RatePercent, row.NotifiedOn), row.RecordedByUserId))
+                .ShouldBe(RichSeedFundTaxPlan.NoticesOf(investor, fund.StartDate, RunDay).Select(row => (row, person.AdviserId!.Value)), person.Email);
+        }
+
+        // R10: the one Customer of rich-demo-seed R10 with a number and a notice, who holds units at every scale.
+        var signsIn = people["rich-customer-02@localhost"];
+        people.Values.Where(person => person.Email.StartsWith("rich-customer-") && (notices[person.Id].Any() || profiles.GetValueOrDefault(person.Id)?.IrdNumber != null))
+            .Select(person => person.Email).ShouldBe([signsIn.Email]);
+        (profiles[signsIn.Id].IrdNumber!.Masked(), profiles[signsIn.Id].IrdNumberStoredByUserId).ShouldBe(("****1850", signsIn.AdviserId));
+        notices[signsIn.Id].Select(row => (row.RatePercent, row.NotifiedOn, row.RecordedByUserId))
+            .ShouldBe([(17.5m, fund.StartDate.AddDays(-10), signsIn.AdviserId!.Value)]);
+
+        // R8 of fund-tax: of the twenty, the two whose number the firm does not hold are overdue.
+        var holders = await AsTenantAdminAsync(new GetUnitHolderTaxDetailsQuery(fund.PublicId, PageSize: 100));
+        holders.TotalCount.ShouldBe(25);
+        var twenty = RichSeedFundTaxPlan.Investors.ToDictionary(row => people[row.Customer.Email].PublicId, row => row.Customer.Email);
+        holders.Items.Where(row => row.IrdNumberOverdue && twenty.ContainsKey(row.CustomerId)).Select(row => twenty[row.CustomerId])
+            .ShouldBe(["rich-investor-18@localhost", "rich-investor-19@localhost"], ignoreOrder: true);
+        holders.Items.ShouldContain(row => row.CustomerId == signsIn.PublicId && row.FundTaxRate.RatePercent == 17.5m && row.FundTaxRate.Basis == "Notified");
+    }
+
+    private static DateOnly RunDay => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    private static Task<User> TenantAdminAsync(ApplicationDbContext db) =>
+        db.DomainUsers.AsNoTracking().SingleAsync(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail);
+
+    /// <summary>What the demo TenantAdmin reads.</summary>
+    private static async Task<T> AsTenantAdminAsync<T>(IRequest<T> query)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var tenantAdmin = await TenantAdminAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+        return await FunctionalTestSetup.WebApiServices.GetRequiredService<IRichSeedActor>().SendAsync(tenantAdmin.PublicId, query, CancellationToken.None);
     }
 
     private static Task<ManagedFund> FundAsync(ApplicationDbContext db) =>
