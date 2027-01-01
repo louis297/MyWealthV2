@@ -208,6 +208,10 @@ export type UnitHolderTax = {
   irdNumberOverdue: boolean;
   investorRate: { ratePercent: number; notifiedOn: string } | null;
   fundTaxRate: { ratePercent: number; basis: string };
+  /** fund-tax-statements R45: whether a rate was notified in the tax year of today, and the day of the last notice in any year. */
+  rateNotifiedInTaxYear: boolean;
+  rateLastNotifiedOn: string | null;
+  irdNumberStored: boolean;
 };
 
 /** fund-tax R41: a tax line as its Account reads it. Only a quarter that is applied is in the list. */
@@ -419,7 +423,17 @@ export const fundTaxApi = api.injectEndpoints({
     }),
     getUnitHolderTax: builder.query<
       PagedList<UnitHolderTax>,
-      { fundId: string; basis?: string; irdNumberOverdue?: boolean; page: number; pageSize: number }
+      {
+        fundId: string;
+        basis?: string;
+        irdNumberOverdue?: boolean;
+        // "true", "false" or empty: a `false` of its own would not be sent, and here it is a filter.
+        rateNotifiedInTaxYear?: string;
+        irdNumberHeld?: string;
+        irdNumberStored?: string;
+        page: number;
+        pageSize: number;
+      }
     >({
       query: ({ fundId, ...args }) => `${base(fundId)}/unit-holder-tax-details${query(args)}`,
       // A notice, and a change of the tax details of a Customer, move the rate of a quarter.
