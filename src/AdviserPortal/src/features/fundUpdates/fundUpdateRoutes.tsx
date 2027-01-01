@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { FundReturnsTab } from "@/features/fundUpdates/FundReturnsTab";
 import { FundUpdatesLandingPage } from "@/features/fundUpdates/FundUpdatesLandingPage";
 import { FundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
+import { FundUpdateTextsFormPage } from "@/features/fundUpdates/FundUpdateTextsFormPage";
 import { FundUpdateTextsTab } from "@/features/fundUpdates/FundUpdateTextsTab";
 import { QuarterEndsTab } from "@/features/fundUpdates/QuarterEndsTab";
 import { ReleasedFundUpdatesPage } from "@/features/fundUpdates/ReleasedFundUpdatesPage";
@@ -33,7 +34,7 @@ export const updatesOfFundRoute: RouteObject = {
     { path: "target-mix" },
     {
       element: <RoleGate allow={[roles.tenantAdmin]} />,
-      children: [{ path: "texts/edit" }, { path: "target-mix/new" }, { path: "target-mix/:mixId/edit" }],
+      children: [{ path: "texts/edit", element: <FundUpdateTextsFormPage /> }, { path: "target-mix/new" }, { path: "target-mix/:mixId/edit" }],
     },
   ],
 };

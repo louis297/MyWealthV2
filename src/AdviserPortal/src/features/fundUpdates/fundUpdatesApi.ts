@@ -76,6 +76,22 @@ export type FundUpdateTexts = {
   rowVersion: string | null;
 };
 
+/** fund-update R5: the record, sent whole. What is typed and is no value is sent as null, for the server to refuse at its field. */
+export type FundUpdateTextsBody = Pick<
+  FundUpdateTexts,
+  "schemeName" | "description" | "riskProfileUrl" | "offerRegisterUrl" | "currencyHedging" | "notes" | "preparedUnderActStated"
+> & {
+  keyPersonnel: {
+    name: string | null;
+    position: string | null;
+    positionSince: string | null;
+    otherPosition: { title: string | null; organisation: string | null; months: number | null; current: boolean } | null;
+  }[];
+  statedRiskCategory: { category: number | null; basis: string | null } | null;
+  /** Left out on the first write of a fund. */
+  rowVersion?: string;
+};
+
 type OfFund<T = object> = { fundId: string } & T;
 
 const base = (fundId: string) => `/managed-funds/${fundId}`;
@@ -100,6 +116,10 @@ export const fundUpdatesApi = api.injectEndpoints({
       query: (fundId) => `${base(fundId)}/fund-update-settings`,
       providesTags: ["ManagedFund"],
     }),
+    writeFundUpdateTexts: builder.mutation<void, OfFund<{ body: FundUpdateTextsBody }>>({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/fund-update-settings`, method: "PUT", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
+    }),
   }),
 });
 
@@ -108,4 +128,5 @@ export const {
   useGetFundUpdateQuartersQuery,
   useGetFundReturnQuery,
   useGetFundUpdateTextsQuery,
+  useWriteFundUpdateTextsMutation,
 } = fundUpdatesApi;

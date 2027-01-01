@@ -5,6 +5,9 @@ import { formatAmount } from "@/shared/format/money";
 /** "-4.50%": a percentage with the decimals that the read has. */
 export const percentText = (percent: number, decimals: number) => `${formatAmount(percent, decimals)}%`;
 
+/** The limit of a text, under its field. */
+export const atMost = (characters: number) => `At most ${formatAmount(characters)} characters.`;
+
 /** The fund as an Adviser and a Customer know it. */
 export const fundAndSymbol = ({ name, symbol }: { name: string; symbol: string }) => `${name} (${symbol})`;
 
