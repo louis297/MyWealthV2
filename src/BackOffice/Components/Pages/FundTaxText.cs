@@ -28,18 +28,33 @@ public static class FundTaxText
         "What the platform has worked out for this fund, and what waits for the firm. A TenantAdmin does this work in the Adviser Portal. Nothing can be changed here.";
 
     /// <summary>BO-T4, BO-T11: what the firm states, and not what the fund is.</summary>
-    public static string TaxSettings(ManagedFundItem fund) => "";
+    public static string TaxSettings(ManagedFundItem fund) => (fund.MultiRatePieFrom, fund.MultiRatePieTo) switch
+    {
+        (null, _) => "None",
+        ({ } from, null) => $"The firm states a multi-rate PIE from {LedgerText.Date(from)}",
+        ({ } from, { } to) => $"The firm states a multi-rate PIE from {LedgerText.Date(from)} through {LedgerText.Date(to)}"
+    };
 
     /// <summary>BO-T5: the settings of a fund whose last PIE day has passed still answer <c>InEffect</c>.</summary>
-    public static string TaxState(FundTaxSettingsItem settings) => "";
+    public static string TaxState(FundTaxSettingsItem settings) => settings switch
+    {
+        { Ended: true } => "Ended: the last PIE day has passed",
+        { State: "Pending" } => "Pending: the first day has not come",
+        { State: "InEffect" } => "In effect",
+        _ => settings.State
+    };
 
-    public static string IncomeThrough(ManagedFundItem fund) => "";
+    public static string IncomeThrough(ManagedFundItem fund) =>
+        fund.IncomeThrough is { } day ? LedgerText.Date(day) : "No income worked out yet";
 
-    public static string AttributedThrough(ManagedFundItem fund) => "";
+    public static string AttributedThrough(ManagedFundItem fund) =>
+        fund.AttributedThrough is { } day ? LedgerText.Date(day) : "Not attributed yet";
 
-    public static string LimitsCheckedThrough(ManagedFundItem fund) => "";
+    public static string LimitsCheckedThrough(ManagedFundItem fund) =>
+        fund.LimitsCheckedThrough is { } day ? LedgerText.Date(day) : "Not checked yet";
 
-    public static string LatestFundUpdate(ManagedFundItem fund) => "";
+    public static string LatestFundUpdate(ManagedFundItem fund) =>
+        fund.LatestFundUpdate is { } day ? $"Quarter end {LedgerText.Date(day)}" : "None released";
 
     private static IReadOnlyList<string> AboveZero(params (string Label, int Count)[] counts) =>
         [.. counts.Where(line => line.Count > 0).Select(line => $"{line.Label}: {line.Count}")];

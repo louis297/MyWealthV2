@@ -60,6 +60,40 @@
         </MudSimpleTable>
     }
 
+    @* back-office-fund-tax BO-T4, BO-T5, BO-T7. *@
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">State</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@FundTaxText.State</MudText>
+    <MudSimpleTable Dense="true" Bordered="true" Class="mt-2" Style="max-width: 48rem;">
+        <tbody>
+            @if (fund.Unit is not null)
+            {
+                <tr><th>Open pricing errors</th><td>@fund.Unit.OpenPricingErrors</td></tr>
+            }
+            <tr><th>Tax settings</th><td>@FundTaxText.TaxSettings(fund)</td></tr>
+            @if (taxSettings is not null)
+            {
+                <tr><th>State of the tax settings</th><td>@FundTaxText.TaxState(taxSettings)</td></tr>
+            }
+            @if (taxSettingsError is not null)
+            {
+                <tr><td colspan="2" class="mud-error-text">@taxSettingsError</td></tr>
+            }
+            @if (fund.MultiRatePieFrom is not null)
+            {
+                <tr><th>Income through</th><td>@FundTaxText.IncomeThrough(fund)</td></tr>
+                <tr><th>Attributed through</th><td>@FundTaxText.AttributedThrough(fund)</td></tr>
+                <tr><th>Open fund tax quarters</th><td>@fund.OpenFundTaxQuarters</td></tr>
+            }
+            @if (fund.Unit is not null)
+            {
+                <tr><th>Limits checked through</th><td>@FundTaxText.LimitsCheckedThrough(fund)</td></tr>
+            }
+            <tr><th>Open limit breaches</th><td>@fund.OpenLimitBreaches</td></tr>
+            <tr><th>Limit breaches not assessed</th><td>@fund.UnassessedLimitBreaches</td></tr>
+            <tr><th>Latest fund update released</th><td>@FundTaxText.LatestFundUpdate(fund)</td></tr>
+        </tbody>
+    </MudSimpleTable>
+
     @* BO-F3. *@
     <MudText Typo="Typo.h5" Class="mt-8 mb-2">Fund bank accounts</MudText>
     <MudText Typo="Typo.body2" Class="mb-2">@ManagedFundText.FundBankAccounts</MudText>
@@ -247,6 +281,8 @@
     public Guid FundId { get; set; }
 
     private ManagedFundItem? fund;
+    private FundTaxSettingsItem? taxSettings;
+    private string? taxSettingsError;
     private IReadOnlyList<ClientMoneyAccountItem> bankAccounts = [];
     private FundAccountRefusal bankRefusal = FundAccountRefusal.None;
     private readonly BankAccountForm newBankAccount = new();
@@ -286,13 +322,34 @@
 
             bankAccounts = await Api.ListFundBankAccountsAsync(TenantId, FundId);
             safekeepingAccounts = await Api.ListFundSafekeepingAccountsAsync(TenantId, FundId);
-            fund = item;
+            (fund, taxSettings, taxSettingsError) = await ReadTaxSettings(item);
             error = null;
         }
         catch (PlatformApiException exception)
         {
             fund = null;
             error = exception.Status == 404 ? ManagedFundText.NotFound : LedgerText.Problem(exception);
+        }
+    }
+
+    /// <summary>BO-T5, BO-T7: the tax settings of a fund that has them. A 404 is a fund that has none any more; any other failure is
+    /// said in the place of their state, and the rest of the page stays.</summary>
+    private async Task<(ManagedFundItem Fund, FundTaxSettingsItem? Settings, string? Error)> ReadTaxSettings(ManagedFundItem item)
+    {
+        if (item.MultiRatePieFrom is null)
+        {
+            return (item, null, null);
+        }
+
+        try
+        {
+            return (item, await Api.GetFundTaxSettingsAsync(item.Id), null);
+        }
+        catch (PlatformApiException exception)
+        {
+            return exception.Status == 404
+                ? (item with { MultiRatePieFrom = null, MultiRatePieTo = null }, null, null)
+                : (item, null, LedgerText.Problem(exception));
         }
     }
 
