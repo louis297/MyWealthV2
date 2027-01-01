@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { isNotFound, isRefusal } from "@/features/dueDiligence/problems";
+import { FundUpdateDocuments } from "@/features/fundUpdates/FundUpdateDocuments";
 import { type FundUpdateQuarter, useGetFundUpdateQuarterQuery } from "@/features/fundUpdates/fundUpdatesApi";
 import { useFundUpdatesPage } from "@/features/fundUpdates/FundUpdatesPage";
 import { missingWords, notReadyWords, printsNotStated, readyWords } from "@/features/fundUpdates/fundUpdateText";
@@ -47,7 +48,7 @@ function Missing({ missing, quarterEnd }: { missing: string[]; quarterEnd: strin
 /** adviser-portal-fund-update "The page of a quarter end" (UP10 to UP21), in the order of the document. */
 export function QuarterEndPage() {
   const { quarterEnd = "" } = useParams();
-  const { fund, base } = useFundUpdatesPage();
+  const { fund, base, mayWrite } = useFundUpdatesPage();
   const { currentData: quarter, error } = useGetFundUpdateQuarterQuery({ fundId: fund.id, quarterEnd }, { refetchOnMountOrArgChange: true });
 
   // A 404 is a day that is no quarter end, and a 400 a path that is no date.
@@ -75,6 +76,7 @@ export function QuarterEndPage() {
           <QuarterEndAssets figures={quarter} quarterEnd={quarter.quarterEnd} />
         </>
       ) : null}
+      {mayWrite ? <FundUpdateDocuments key={`document-${quarter.quarterEnd}`} quarter={quarter} /> : null}
     </div>
   );
 }

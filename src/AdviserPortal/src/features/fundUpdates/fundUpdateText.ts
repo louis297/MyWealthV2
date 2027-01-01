@@ -1,9 +1,10 @@
 // adviser-portal-fund-update "Dates, amounts and words". Every figure is a field of a read: nothing is added or rounded here.
 
-import type { RiskIndicator, TargetMix } from "@/features/fundUpdates/fundUpdatesApi";
+import type { FundUpdateRelease, RiskIndicator, TargetMix } from "@/features/fundUpdates/fundUpdatesApi";
 import type { TargetMixRow } from "@/features/managedFunds/managedFundsApi";
 import { assetCategoryLabel } from "@/features/portfolios/assetCategories";
 import { formatAmount } from "@/shared/format/money";
+import { formatInstant } from "@/shared/time/instant";
 
 /** "-4.50%": a percentage with the decimals that the read has. */
 export const percentText = (percent: number, decimals: number) => `${formatAmount(percent, decimals)}%`;
@@ -111,4 +112,19 @@ export function noteLines(codes: string[], of: { quarterEnd: string; taxFrom: st
     Country: "The country of an asset is where its issuer is resident for tax, as your firm recorded it.",
   };
   return [...new Set(codes)].map((code) => words[code] ?? code);
+}
+
+/** The state of a release in short: a release that is not current was replaced or withdrawn. */
+function stateOfRelease({ replacedAt, withdrawn }: FundUpdateRelease): string {
+  if (withdrawn) {
+    return `Withdrawn ${formatInstant(withdrawn.at)}`;
+  }
+  return replacedAt ? `Replaced ${formatInstant(replacedAt)}` : "Current";
+}
+
+/** The state of the release that names a document: the current one, or else its newest. A document that was never released has none. */
+export function stateOfDocument(executionId: string, releases: FundUpdateRelease[]): string | null {
+  const named = releases.filter((release) => release.executionId === executionId);
+  const release = named.find(({ current }) => current) ?? named.at(0);
+  return release ? stateOfRelease(release) : null;
 }

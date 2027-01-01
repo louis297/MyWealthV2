@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { saveThroughBrowser } from "@/features/dueDiligence/documentFiles";
+import { downloadExecution } from "@/features/reports/reportDownload";
 
 /**
  * The name that fund-update R43 gives the file. The BFF's proxy passes no `Content-Disposition`, so the portal sets it. A Closed fund
@@ -37,6 +38,18 @@ export function useReleasedDownload(onRefused?: () => void) {
       setRefused(true);
       onRefused?.();
     }
+  }
+
+  return { refused, download };
+}
+
+/** The download of any document of a fund, released or not, by its execution: for a TenantAdmin. */
+export function useDocumentDownload() {
+  const [refused, setRefused] = useState(false);
+
+  async function download(executionId: string) {
+    setRefused(false);
+    setRefused(!(await downloadExecution(executionId)));
   }
 
   return { refused, download };
