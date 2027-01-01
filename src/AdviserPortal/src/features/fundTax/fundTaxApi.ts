@@ -87,6 +87,21 @@ export type FundAttributionSummary = {
   complete: boolean;
 };
 
+/** fund-tax R39: the attribution of one day. */
+export type FundAttribution = FundAttributionSummary & { managedFundId: string; fundIncomeDate: string; attributedAt: string };
+
+/** fund-tax R39: the part of one Account in the attribution of a day. */
+export type FundAttributionLine = {
+  accountId: string;
+  accountName: string;
+  customerId: string;
+  customerName: string;
+  units: number;
+  amount: number;
+  imputationCredit: number;
+  foreignTaxCredit: number;
+};
+
 /** The filters of a list by the day, as the address has them: the server says what is wrong with one. */
 type DayFilters = { from?: string; to?: string; taxYear?: string; complete?: string };
 
@@ -115,6 +130,17 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, ...args }) => `${base(fundId)}/attributions${query(args)}`,
       providesTags: ["ManagedFund"],
     }),
+    getFundAttribution: builder.query<FundAttribution, { fundId: string; date: string }>({
+      query: ({ fundId, date }) => `${base(fundId)}/attributions/${date}`,
+      providesTags: ["ManagedFund"],
+    }),
+    getFundAttributionLines: builder.query<
+      PagedList<FundAttributionLine>,
+      { fundId: string; date: string; accountId?: string; page: number; pageSize: number }
+    >({
+      query: ({ fundId, date, ...args }) => `${base(fundId)}/attributions/${date}/lines${query(args)}`,
+      providesTags: ["ManagedFund"],
+    }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({
       query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-settings`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
@@ -135,6 +161,8 @@ export const {
   useGetFundIncomesQuery,
   useGetFundIncomeQuery,
   useGetFundAttributionsQuery,
+  useGetFundAttributionQuery,
+  useGetFundAttributionLinesQuery,
   useStateFundTaxSettingsMutation,
   useChangeFundTaxSettingsMutation,
   useRemoveFundTaxSettingsMutation,
