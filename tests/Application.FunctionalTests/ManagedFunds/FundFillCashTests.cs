@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Broker;
 using MyWealthV2.Application.FunctionalTests.LedgerChecks;
+using MyWealthV2.Application.FunctionalTests.LedgerReplays;
 using MyWealthV2.Application.FunctionalTests.Orders;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Domain.Enums;
@@ -42,6 +43,12 @@ public class FundFillCashTests : TestBase
     {
         var fill = (await OrderHttp.OrderAsync(order)).Fills.ShouldHaveSingleItem();
         (fill.Status, fill.HoldReason, fill.NetCash).ShouldBe((OrderFillStatus.Posted, null, netCash));
+    }
+
+    private static async Task ShouldWaitForCashAsync(Guid order)
+    {
+        var fill = (await OrderHttp.OrderAsync(order)).Fills.ShouldHaveSingleItem();
+        (fill.Status, fill.HoldReason).ShouldBe((OrderFillStatus.Pending, FillHoldReason.InsufficientCash));
     }
 
     /// <summary>The fund holds 300 of the Instrument and has 1,500.00 in cash. It owes 30,000.00 for a redemption, which awaits
@@ -97,5 +104,98 @@ public class FundFillCashTests : TestBase
 
         await ShouldBePostedAsync(sale, 100m);
         (await FundAccountHttp.CashAsync(world.Admin, world.CashAccountId)).ShouldBe(200_110m);
+    }
+
+    /// <summary>Fund-dealing R25: a settlement that is stored while a buy order is live leaves the order its cash, and awaits its
+    /// own. So the fill of that order is posted.</summary>
+    [Test]
+    public async Task TheBuyThatWasLiveWhenTheRedemptionWasDealt_IsPosted()
+    {
+        var world = await DealingWorld.CreateAsync();
+        var account = world.Units.CashAccountId;
+        var instrument = await InstrumentAsync(world.Admin);
+        await SpendDownToAsync(world.Admin, account, 40_000m);
+        var buy = await OrderHttp.PlaceAsync(world.Admin, account, instrument, "Buy", 300m);
+        await BrokerHttp.SendAsync();
+        await DealingDb.RedeemAsync(world.FundId, world.HolderId, RedemptionForm.Units, 30_000m, Day(1));
+        await world.Units.RunAsync(1);
+        (await DealingSettlementDb.OfAsync(world.FundId)).ShouldHaveSingleItem().Status.ShouldBe(DealingSettlementStatus.AwaitingCash);
+
+        BrokerHttp.Feed.AddFill(buy, 300m, 100m);
+        await BrokerHttp.RunReportsAsync();
+
+        await ShouldBePostedAsync(buy, -30_000m);
+        (await FundAccountHttp.CashAsync(world.Admin, account)).ShouldBe(10_000m);
+    }
+
+    /// <summary>Fund-tax R28: the tax of a quarter is applied while a buy order is live.</summary>
+    [Test]
+    public async Task TheBuyThatWasLiveWhenTheTaxWasApplied_IsPosted()
+    {
+        var world = await FundTaxWorld.WorkedOutAsync();
+        await world.RiseAsync();
+        var instrument = await InstrumentAsync(world.Admin);
+        // The 200,000.00 that is being paid, the 1,050.00 that the order reserves, and 50.00.
+        await SpendDownToAsync(world.Admin, world.CashAccountId, 201_100m);
+        var buy = await OrderHttp.PlaceAsync(world.Admin, world.CashAccountId, instrument, "Buy", 10m);
+        await BrokerHttp.SendAsync();
+        await world.RunAsync(FundTaxWorld.Monday);
+
+        BrokerHttp.Feed.AddFill(buy, 10m, 100m);
+        await BrokerHttp.RunReportsAsync();
+
+        await ShouldBePostedAsync(buy, -1_000m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.CashAccountId)).ShouldBe(200_100m);
+    }
+
+    /// <summary>Trade-settlement R30: the broker takes back a sale whose money the fund still waits for.</summary>
+    [Test]
+    public async Task ABrokenSaleOfAFundThatOwesARedemption_IsReversed()
+    {
+        var (world, account, instrument, _) = await OwingAsync();
+        var (sale, fill) = await FillAsync(world.Admin, account, instrument, "Sell", 150m);
+        await ShouldBePostedAsync(sale, 15_000m);
+
+        BrokerHttp.Feed.AddBroken(sale, fill);
+        await BrokerHttp.RunReportsAsync();
+
+        var broken = (await OrderHttp.OrderAsync(sale)).Fills.ShouldHaveSingleItem();
+        (broken.Status, broken.BreakOutcome, broken.BreakHoldReason).ShouldBe((OrderFillStatus.Broken, FillBreakOutcome.Reversed, null));
+        (await FundAccountHttp.CashAsync(world.Admin, account)).ShouldBe(1_500m);
+        (await LedgerReplayHttp.HoldingAsync(account, instrument)).ShouldBe((300m, 30_000m));
+    }
+
+    /// <summary>A payment that is at the bank is booked whatever the cash is then, so a fill beyond the limit of its order does not
+    /// take its money.</summary>
+    [Test]
+    public async Task ABuyBeyondItsLimit_MustLeaveTheMoneyThatIsBeingPaid()
+    {
+        var world = await DealingWorld.CreateAsync();
+        var account = world.Units.CashAccountId;
+        var instrument = await InstrumentAsync(world.Admin);
+        await SpendDownToAsync(world.Admin, account, 40_000m);
+        await DealingDb.RedeemAsync(world.FundId, world.HolderId, RedemptionForm.Units, 30_000m, Day(1));
+        await world.Units.RunAsync(1);
+        (await DealingSettlementDb.OfAsync(world.FundId)).ShouldHaveSingleItem().Status.ShouldBe(DealingSettlementStatus.AwaitingPayment);
+
+        // 40,000.00 less 10,800.00 is less than the 30,000.00 that is being paid.
+        var (buy, _) = await FillAsync(world.Admin, account, instrument, "Buy", 90m, 120m);
+
+        await ShouldWaitForCashAsync(buy);
+        (await FundAccountHttp.CashAsync(world.Admin, account)).ShouldBe(40_000m);
+    }
+
+    /// <summary>Fund-dealing R9: on an account of a Customer, the cash of an application that waits stays.</summary>
+    [Test]
+    public async Task ABuyOfACustomerBeyondItsLimit_MustLeaveTheCashOfAnApplication()
+    {
+        var world = await DealingWorld.CreateAsync();
+        var instrument = await InstrumentAsync(world.Admin);
+        await DealingDb.ApplyAsync(world.FundId, world.CashId, 1_000m, Day(1));
+
+        // 5,000.00 less 4,200.00 is less than the 1,000.00 of the application.
+        var (buy, _) = await FillAsync(world.Admin, world.CashId, instrument, "Buy", 30m, 140m);
+
+        await ShouldWaitForCashAsync(buy);
     }
 }
