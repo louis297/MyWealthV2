@@ -23,6 +23,9 @@ public class CorporateActions : IEndpointGroup
         groupBuilder.MapPost(CancelCorporateAction, "{id:guid}/cancel").RequireAuthorization(Policies.CorporateActionsManage);
         groupBuilder.MapPost(ApplyCorporateAction, "{id:guid}/apply").RequireAuthorization(Policies.CorporateActionsManage);
         groupBuilder.MapPost(PayDividendInCash, "{id:guid}/pay-in-cash").RequireAuthorization(Policies.CorporateActionsManage);
+        groupBuilder.MapPost(ProposeDividendEnd, "{id:guid}/propose-end").RequireAuthorization(Policies.CorporateActionsManage);
+        groupBuilder.MapPost(WithdrawDividendEnd, "{id:guid}/withdraw-end").RequireAuthorization(Policies.CorporateActionsManage);
+        groupBuilder.MapPost(ApproveDividendEnd, "{id:guid}/approve-end").RequireAuthorization(Policies.CorporateActionsManage);
     }
 
     [EndpointSummary("List corporate actions")]
@@ -82,6 +85,33 @@ public class CorporateActions : IEndpointGroup
     [EndpointSummary("Pay a dividend in cash")]
     [EndpointDescription("Releases the accepted reinvestment election of a dividend whose shares did not arrive; every customer is paid in cash.")]
     public static async Task<NoContent> PayDividendInCash(ISender sender, Guid id, PayDividendInCashCommand command)
+    {
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Propose to end a dividend")]
+    [EndpointDescription("Proposes to end a dividend that went ex and will not be paid as it is recorded, with a reason. Nothing changes until a second person approves it.")]
+    public static async Task<NoContent> ProposeDividendEnd(ISender sender, Guid id, ProposeDividendEndCommand command)
+    {
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw the proposal to end a dividend")]
+    [EndpointDescription("Takes back a proposal to end a dividend that nobody approved yet.")]
+    public static async Task<NoContent> WithdrawDividendEnd(ISender sender, Guid id, WithdrawDividendEndCommand command)
+    {
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("End a dividend")]
+    [EndpointDescription("A second person approves the proposal: every entitlement that waits for its payment is never paid. It cannot be undone.")]
+    public static async Task<NoContent> ApproveDividendEnd(ISender sender, Guid id, ApproveDividendEndCommand command)
     {
         command.Id = id;
         await sender.Send(command);

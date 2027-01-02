@@ -783,6 +783,8 @@ public class TenantCompositeKeysSchemaTests
             DECLARE @pmovement int = SCOPE_IDENTITY();
             """ + DividendRow(movement: "@pmovement")),
         ("FK_CorporateActions_Users_TenantId_ReleasedByUserId", "Users", DividendRow(releasedBy: "@{p}_adviser")),
+        ("FK_CorporateActions_Users_TenantId_EndProposedByUserId", "Users", DividendRow() + EndedDividend("@{p}_adviser", "@a_customer")),
+        ("FK_CorporateActions_Users_TenantId_EndedByUserId", "Users", DividendRow() + EndedDividend("@a_adviser", "@{p}_customer")),
         ("FK_TransactionDividendDetails_Transactions_TenantId_TransactionId", "Transactions", DividendDetailRow(transaction: "@{p}_buy")),
         ("FK_TransactionDividendDetails_Instruments_TenantId_InstrumentId", "Instruments", DividendDetailRow(instrument: "@{p}_instrument")),
         ("FK_Accounts_Users_TenantId_ReinvestDividendsChangedByUserId", "Users", """
@@ -3155,6 +3157,15 @@ public class TenantCompositeKeysSchemaTests
                 {(receiptLine == "NULL" ? "NULL" : "103")}, {(safekeeping == "NULL" && movement == "NULL" ? "NULL" : "2")},
                 {safekeeping}, {movement}, {(movement == "NULL" ? "NULL" : "2.68")}, {releasedBy},
                 {(releasedBy == "NULL" ? "NULL" : "SYSDATETIMEOFFSET()")}, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>The dividend of <see cref="DividendRow"/>, the last row that was inserted, ended by two people (script 0115).</summary>
+    private static string EndedDividend(string proposedBy, string endedBy) => $"""
+        UPDATE [CorporateActions]
+        SET [EndReason] = N'Cancelled', [EndProposedByUserId] = {proposedBy}, [EndProposedAt] = SYSDATETIMEOFFSET(),
+            [EndedByUserId] = {endedBy}, [EndedAt] = SYSDATETIMEOFFSET()
+        WHERE [Id] = SCOPE_IDENTITY();
 
         """;
 

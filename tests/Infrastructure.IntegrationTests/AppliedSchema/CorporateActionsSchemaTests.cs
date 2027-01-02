@@ -181,7 +181,7 @@ public class CorporateActionsSchemaTests
     [TestCase("status: 3", "CK_CorporateActionEntitlements_Status")]
     [TestCase("status: 2, postedAt: 1", "CK_CorporateActionEntitlements_NotApplied")]
     [TestCase("reason: 0", "CK_CorporateActionEntitlements_NotApplied")]
-    [TestCase("status: 2, reason: 3, postedAt: 1", "CK_CorporateActionEntitlements_Reason")]
+    [TestCase("status: 2, reason: 4, postedAt: 1", "CK_CorporateActionEntitlements_Reason")]
     [TestCase("status: 1, postedAt: 1", "CK_CorporateActionEntitlements_Posted")]
     [TestCase("quantities: 1", "CK_CorporateActionEntitlements_Posted")]
     [TestCase("transaction: 1", "CK_CorporateActionEntitlements_Posted")]

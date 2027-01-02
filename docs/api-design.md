@@ -3,7 +3,7 @@ title: API design
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-29
+updated: 2027-01-02
 related:
   - README.md
   - glossary.md
@@ -443,7 +443,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | Interest | `/interest/rate-schedules`, `/interest/runs` (namespace `/interest`) | rate schedules: list / get / create / update / delete; runs: list / get / create (start a run). See features/interest-run.md | `interest-rates.read` / `.manage`; `interest-runs.read` / `.start` |
 | Valuation runs | `/valuation-runs` | list / get / create (start a run through a date). No PUT or DELETE: a run never changes. See features/valuation-run.md. A run also values each managed fund of the Tenant, as a second step (features/fund-valuation.md R22; accepted 2026-12-25, landed 2026-12-26). With the unit of a fund a run takes three steps: the fund accounts, the funds with the unit price of each pricing day, the other Accounts (features/fund-units.md R34; accepted 2026-12-25, landed 2026-12-26) | `valuation-runs.read` / `.start` |
 | Ledger replays | `/ledger-replays` | list / get the records of ledger replays; POST runs a ledger repair of a Tenant, an Account or one holding (200 result, not 201). No PUT or DELETE: a record never changes. See features/ledger-replay.md; a TenantAdmin reads the records of the caller's Tenant, features/tenant-admin-ledger-reads.md | `ledger-replays.read` (GET), `tenants.manage` (POST) |
-| Corporate actions | `/corporate-actions` | list / get / create / update; cancel / apply; entitlements. See features/corporate-actions.md | `corporate-actions.read` / `corporate-actions.manage` |
+| Corporate actions | `/corporate-actions` | list / get / create / update; cancel / apply; the end of a dividend; entitlements. See features/corporate-actions.md | `corporate-actions.read` / `corporate-actions.manage` |
 | Orders | `/orders` | list / get / create (`Idempotency-Key`) / preview; cancel; resolve the break of a fill, or try a break held with `PeriodClosed` again after a reopening (both `transactions.adjust`). No PUT: an order never changes. See features/orders.md, features/trade-settlement.md and features/broken-trade-retry.md. The create takes an optional `adviceRecordId`, and the item carries `adviceRecord` (features/advice-assignments.md; accepted and landed 2026-12-23) | `orders.read` / `orders.place` |
 | Trade settlements | `/trade-settlements` | list / get; pay again / set aside. No create: the `worker` creates them from the broker's `Settlement` report. See features/trade-settlement.md | `trade-settlements.manage` |
 | Rebalances | `/rebalances` | list / get; confirm / cancel. No create: `POST /accounts/{id}/rebalance`, assign and the rebalance job propose. See features/rebalances.md | `rebalances.read` / `rebalances.confirm` |
@@ -913,11 +913,14 @@ A corporate action is an event of one Instrument of the caller's Tenant. Its ent
 | POST | `/corporate-actions/{id}/cancel` | `corporate-actions.manage` | 204 |
 | POST | `/corporate-actions/{id}/apply` | `corporate-actions.manage` | 204 |
 | POST | `/corporate-actions/{id}/pay-in-cash` | `corporate-actions.manage` | 204 (a dividend waiting for shares) |
+| POST | `/corporate-actions/{id}/propose-end` | `corporate-actions.manage` | 204 (a dividend that waits for a payment; with a reason) |
+| POST | `/corporate-actions/{id}/withdraw-end` | `corporate-actions.manage` | 204 |
+| POST | `/corporate-actions/{id}/approve-end` | `corporate-actions.manage` | 204 (by another person than the one who proposed it) |
 | GET | `/corporate-action-announcements` | `tenants.manage` | 200 envelope (filters `connection`, `status`) |
 
 Field rules: [features/corporate-actions.md](features/corporate-actions.md). No `Idempotency-Key`: the status and `rowVersion` make a repeat a 400 or a 409 `stale_row_version`. A served instrument takes no hand entry (400 `errors.InstrumentId`); a `Feed` action cannot be changed by hand (400 `errors.Origin`). No new problem code.
 
-Dividends ([features/dividends.md](features/dividends.md) §8): kind `Dividend` with its terms in place of a ratio on create and update; `reinvestmentPrice` only from the feed. The item carries `dividend`, `payment` and `election`; the entitlement item the dividend fields. `POST /corporate-actions/{id}/pay-in-cash` releases an accepted election whose shares did not arrive. A dividend's entitlements are posted as `Dividend` Transactions (§7.7) once its receipt is matched (§7.17).
+Dividends ([features/dividends.md](features/dividends.md) §8): kind `Dividend` with its terms in place of a ratio on create and update; `reinvestmentPrice` only from the feed. The item carries `dividend`, `payment`, `election`, `fundPayments` and `end`; the entitlement item the dividend fields. `POST /corporate-actions/{id}/pay-in-cash` releases an accepted election whose shares did not arrive. `propose-end`, `withdraw-end` and `approve-end` end a dividend that will not be paid as it is recorded (R67 to R70); a refusal is 400 `errors.Status`. A dividend's entitlements are posted as `Dividend` Transactions (§7.7) once its receipt is matched (§7.17).
 
 ### 7.12 Orders
 
@@ -1433,3 +1436,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-12-28 | The tax year of a managed fund and the figures for Inland Revenue (§6, §7.18): the IRD number of a Customer and of a fund; the return figures of a quarter, the tax years of a fund with their unit holders, the Inland Revenue files and the exit notices under `/managed-funds/{id}`; `GET /accounts/{accountId}/fund-tax-summaries`; three catalog reports, one with a batch by tax year; fields more on items that exist. No permission and no problem code. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
 | 2026-12-29 | The fund update of a managed fund (§4.2, §6, §7.18): the returns, the fund update settings, the target investment mixes, the quarter ends with their figures and the release under `/managed-funds/{id}`; the released fund updates and their download under `/dealing-funds/{managedFundId}`; the catalog report `fund-update`; the problem code `target_investment_mix_in_effect`; fields more on items that exist. No permission. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-update.md](features/fund-update.md)) |
 | 2026-12-29 | The limits of a managed fund (§4.2, §6, §7.18): the fund limit checks, the limit breaches with their assessments, the quarter ends of a PIE and the last PIE day under `/managed-funds/{id}`; `min` and `max` on a row of a target investment mix; the catalog report `limit-breach-report`; the problem code `fund_tax_settings_ended`; fields more on items that exist. No permission. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-limits.md](features/fund-limits.md)) |
+| 2027-01-02 | The end of a dividend (§6, §7.11): `propose-end`, `withdraw-end` and `approve-end` under `/corporate-actions/{id}`; `fundPayments` and `end` on the item ([features/dividends.md](features/dividends.md) §4.14) |

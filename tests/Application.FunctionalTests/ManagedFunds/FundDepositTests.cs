@@ -320,6 +320,31 @@ public class FundDepositTests : TestBase
         ShouldBeUnmatched(await InterestAsync(world, world.FundBank, 3m), UnmatchedReason.AccountClosed);
     }
 
+    /// <summary>R23 and fund-dealing R34: the interest is the income of the fund, not money that comes in by an application, so a unit
+    /// does not refuse it. Another receipt on the same bank account is still refused.</summary>
+    [Test]
+    public async Task InterestThatWaits_IsMatchedByHand_AlsoOnceTheFundHasAUnit()
+    {
+        var world = await World.CreateAsync();
+        var bare = await FundOutsideHttp.InsertFundAsync(world.Funds.Tenant.Id, "Bare Fund", "USD");
+        var bank = await FundOutsideHttp.BankAccountAsync(bare);
+        var line = await InterestAsync(world, bank, 7.5m);
+        ShouldBeUnmatched(line, UnmatchedReason.NoFundAccount);
+        var account = await world.Funds.OpenAsync(fundId: bare.PublicId);
+        await FundUnitHttp.SetUpAsync(world.Admin, bare.PublicId);
+
+        var matched = await MatchAsync(world, line, account);
+
+        matched.StatusCode.ShouldBe(HttpStatusCode.NoContent, await matched.Content.ReadAsStringAsync());
+        await ShouldBeIncomeAsync(world, await StatementLineHttp.GetAsync(world.Admin, Id(line)), "Manual", account, 7.5m);
+        (await FundAccountHttp.CashAsync(world.Admin, account)).ShouldBe(7.5m);
+
+        var receipt = await ReceiveAsync(world, bank, 500m, account);
+        ShouldBeUnmatched(receipt, UnmatchedReason.FundHasUnit);
+        await FundHttp.ShouldRefuseAsync(
+            await MatchAsync(world, receipt, account), "AccountId", "Money comes into a fund with units by an application.");
+    }
+
     /// <summary>The interest on a client money account is the firm's. Reopened and matched by hand, it is a deposit, as today.</summary>
     [Test]
     public async Task InterestOnAClientMoneyAccount_MatchedByHand_StaysADepositThatCanBeUndone()

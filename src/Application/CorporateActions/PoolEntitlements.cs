@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.CorporateActions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
@@ -15,6 +16,20 @@ internal static class PoolEntitlements
     public static IQueryable<CorporateActionEntitlement> OfCustomers(IApplicationDbContext db) =>
         db.CorporateActionEntitlements.IgnoreQueryFilters()
             .Where(row => db.Accounts.IgnoreQueryFilters().Any(account => account.Id == row.AccountId && account.ManagedFundId == null));
+
+    /// <summary>Dividends R67, R68: every entitlement of the dividend, tracked, each with whether it is a fund's.</summary>
+    public static async Task<List<DividendPool>> OfEveryPoolAsync(
+        IApplicationDbContext db, CorporateAction action, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from entitlement in db.CorporateActionEntitlements.IgnoreQueryFilters()
+                join account in db.Accounts.IgnoreQueryFilters() on entitlement.AccountId equals account.Id
+                where entitlement.CorporateActionId == action.Id
+                orderby entitlement.AccountId
+                select new { Entitlement = entitlement, OfAFund = account.ManagedFundId != null })
+            .ToListAsync(cancellationToken);
+        return rows.ConvertAll(row => new DividendPool(row.Entitlement, row.OfAFund));
+    }
 
     /// <summary>The entitlement of the fund that waits for its receipt; null when the dividend is not <c>Effective</c>, the fund
     /// has none, or its receipt came.</summary>

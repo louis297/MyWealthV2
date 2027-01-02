@@ -7,7 +7,8 @@ namespace MyWealthV2.Domain.Entities;
 /// consolidation or a bonus issue with a ratio and its dates, or a dividend with its terms per share and no ratio
 /// (docs/features/dividends.md §4.2). Origin <c>Manual</c> (entered by a TenantAdmin) or
 /// <c>Feed</c> (created from an announcement). <c>Announced</c> → <c>Effective</c> → <c>Applied</c>, or
-/// <c>Announced</c> → <c>Cancelled</c>; no status goes back (R6). The Instrument and the kind never change (R12, R18).
+/// <c>Announced</c> → <c>Cancelled</c>; a dividend that two people end before anything is booked from it goes <c>Effective</c> →
+/// <c>Cancelled</c> (dividends R69). No status goes back (R6). The Instrument and the kind never change (R12, R18).
 /// </summary>
 public class CorporateAction : BaseAuditableEntity
 {
@@ -162,6 +163,18 @@ public class CorporateAction : BaseAuditableEntity
     public int? CancelledByUserId { get; private set; }
 
     public string? CancelNote { get; private set; }
+
+    /// <summary>Dividends R67: why a person proposed to end the dividend, who and when; each <c>null</c> without a proposal.</summary>
+    public string? EndReason { get; private set; }
+
+    public int? EndProposedByUserId { get; private set; }
+
+    public DateTimeOffset? EndProposedAt { get; private set; }
+
+    /// <summary>Dividends R68: the second person, who ended it, and when.</summary>
+    public int? EndedByUserId { get; private set; }
+
+    public DateTimeOffset? EndedAt { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -499,6 +512,126 @@ public class CorporateAction : BaseAuditableEntity
         EffectiveByUserId = byUserId;
     }
 
+    /// <summary>Dividends R67: <paramref name="byUserId"/> proposes to end a dividend that will not be paid as it is recorded, because
+    /// the company cancelled it after it went ex or because it was entered wrongly. Nothing changes until a second person
+    /// approves it.</summary>
+    public void ProposeEnd(IReadOnlyCollection<DividendPool> entitlements, int byUserId, string reason, DateTimeOffset at)
+    {
+        EnsureCanEnd();
+        if (EndProposedAt is not null)
+        {
+            throw new CorporateActionStatusException("Somebody already proposed to end this dividend.");
+        }
+
+        if (!entitlements.Any(WaitsForItsPayment))
+        {
+            throw new CorporateActionStatusException(NothingWaitsMessage);
+        }
+
+        var trimmed = reason?.Trim() ?? string.Empty;
+        if (trimmed.Length is 0 or > NoteMaxLength)
+        {
+            throw new DomainException($"A reason is 1 to {NoteMaxLength} characters.");
+        }
+
+        EndReason = trimmed;
+        EndProposedByUserId = byUserId;
+        EndProposedAt = at.ToUniversalTime();
+    }
+
+    /// <summary>Dividends R67: the proposal is taken back.</summary>
+    public void WithdrawEnd()
+    {
+        EnsureEndProposed();
+        DropEndProposal();
+    }
+
+    /// <summary>
+    /// Dividends R68, R69: a second person approves the proposal. Every one of the <paramref name="entitlements"/>, which are all
+    /// those of the dividend, that waits for its payment is never paid; a pool that has its receipt is paid as if nothing
+    /// happened. With nothing booked and nothing left to book the dividend is <c>Cancelled</c>.
+    /// </summary>
+    public void End(IReadOnlyCollection<DividendPool> entitlements, int byUserId, DateTimeOffset at)
+    {
+        EnsureEndProposed();
+        if (byUserId == EndProposedByUserId)
+        {
+            throw new CorporateActionStatusException("The end of a dividend is approved by a second person.");
+        }
+
+        var waiting = entitlements.Where(WaitsForItsPayment).ToList();
+        if (waiting.Count == 0)
+        {
+            throw new CorporateActionStatusException(NothingWaitsMessage);
+        }
+
+        if (waiting.Any(pool => !pool.OfAFund)
+            && ElectionStatus is ReinvestmentElectionStatus.Pending or ReinvestmentElectionStatus.Accepted)
+        {
+            ElectionStatus = ReinvestmentElectionStatus.Lapsed;
+        }
+
+        foreach (var pool in waiting)
+        {
+            pool.Entitlement.End(at);
+        }
+
+        EndedByUserId = byUserId;
+        EndedAt = at.ToUniversalTime();
+        if (entitlements.Any(pool => pool.Entitlement.Status == EntitlementStatus.Pending))
+        {
+            return;
+        }
+
+        if (entitlements.Any(pool => pool.Entitlement.Status == EntitlementStatus.Posted))
+        {
+            MarkApplied(at);
+            return;
+        }
+
+        Status = CorporateActionStatus.Cancelled;
+        CancelledAt = EndedAt;
+        CancelledByUserId = byUserId;
+        CancelNote = EndReason;
+    }
+
+    private const string NothingWaitsMessage = "No account waits for the payment of this dividend.";
+
+    /// <summary>Dividends R67: the pool of the entitlement has not been paid: no receipt, and for the Customers no new shares
+    /// either.</summary>
+    private bool WaitsForItsPayment(DividendPool pool) =>
+        pool.Entitlement.Status == EntitlementStatus.Pending
+        && (pool.OfAFund ? pool.Entitlement.ReceiptLineId is null : ReceiptLineId is null && SharesReceived is null);
+
+    private void EnsureCanEnd()
+    {
+        if (Kind != CorporateActionKind.Dividend)
+        {
+            throw new CorporateActionStatusException("Only a dividend can be ended.");
+        }
+
+        if (Status != CorporateActionStatus.Effective)
+        {
+            throw new CorporateActionStatusException($"This dividend is {Status} and cannot be ended.");
+        }
+
+        if (EndedAt is not null)
+        {
+            throw new CorporateActionStatusException("This dividend is already ended.");
+        }
+    }
+
+    private void EnsureEndProposed()
+    {
+        EnsureCanEnd();
+        if (EndProposedAt is null)
+        {
+            throw new CorporateActionStatusException("Nobody proposed to end this dividend.");
+        }
+    }
+
+    private void DropEndProposal() => (EndReason, EndProposedByUserId, EndProposedAt) = (null, null, null);
+
     /// <summary>R24: no entitlement is <c>Pending</c> any more.</summary>
     public void MarkApplied(DateTimeOffset at)
     {
@@ -509,6 +642,11 @@ public class CorporateAction : BaseAuditableEntity
 
         Status = CorporateActionStatus.Applied;
         AppliedAt = at.ToUniversalTime();
+        if (EndedAt is null)
+        {
+            // Dividends R69: everyone was paid, so there is nothing left to end.
+            DropEndProposal();
+        }
     }
 
     private static CorporateAction New(int tenantId, int instrumentId, CorporateActionKind kind, CorporateActionOrigin origin)

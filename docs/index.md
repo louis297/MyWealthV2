@@ -14,7 +14,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2027-01-02 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
+| 2027-01-02 | [API design](api-design.md) | accepted | . |
 | 2027-01-02 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | accepted | backoffice |
@@ -25,8 +27,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2027-01-02 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2027-01-02 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
+| 2027-01-02 | [Database design](database-design.md) | draft | . |
 | 2027-01-02 | [Domain model](domain-model.md) | accepted | . |
 | 2027-01-02 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2027-01-02 | [Corporate actions](features/corporate-actions.md) | accepted | features |
+| 2027-01-02 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2027-01-02 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2027-01-02 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
 | 2027-01-02 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
@@ -35,6 +40,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2027-01-02 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2027-01-02 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
+| 2027-01-02 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
+| 2027-01-02 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2027-01-02 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2027-01-02 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2027-01-02 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
@@ -44,12 +51,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2027-01-02 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2027-01-02 | [Function plan](function-plan.md) | draft | . |
+| 2027-01-02 | [Glossary](glossary.md) | accepted | . |
 | 2027-01-02 | [Documentation](README.md) | draft | . |
 | 2027-01-02 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2027-01-01 | [Adviser Portal — Closed tax year](adviser-portal/adviser-portal-closed-tax-year.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
-| 2027-01-01 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
@@ -73,20 +80,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
-| 2026-12-29 | [API design](api-design.md) | accepted | . |
-| 2026-12-29 | [Database design](database-design.md) | draft | . |
 | 2026-12-29 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-29 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-29 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
-| 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
-| 2026-12-29 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2026-12-29 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-29 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-29 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-29 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-29 | [Future plans](future-plans.md) | note | . |
-| 2026-12-29 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-29 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-28 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-28 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
@@ -95,7 +97,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-28 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-28 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
-| 2026-12-28 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-28 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-28 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
 | 2026-12-28 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
@@ -132,7 +133,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-26 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
 | 2026-12-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
-| 2026-12-26 | [Corporate actions](features/corporate-actions.md) | accepted | features |
 | 2026-12-26 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-26 | [Instrument Prices](features/instrument-prices.md) | accepted | features |
 | 2026-12-26 | [Instruments](features/instruments.md) | accepted | features |

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using MyWealthV2.Application.FunctionalTests.CorporateActions;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Entities;
@@ -281,6 +282,48 @@ public class FundIncomeTests : TestBase
         (stored[5].AssessableIncome, stored[5].ImputationCredits, stored[5].ForeignTaxCredits, stored[5].NotIncomeAmount)
             .ShouldBe((2_395.67178082m, 0m, 708.48m, 2_361.60m));
         (stored[5].Complete, stored[5].IncompleteLines).ShouldBe((false, 1));
+    }
+
+    /// <summary>R12, R24, dividends R49, R70: what was counted from a dividend stays when two people end it, and the dividend says what it
+    /// was. One that no day counted before it was ended is never counted.</summary>
+    [Test]
+    public async Task ADividendThatWasEnded_KeepsWhatWasCounted_AndIsNeverCountedAfterwards()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, FundValuationDb.At(Friday, 0));
+        await FundDividends.InsertAsync(world.Usd, world.Acme, Saturday, FundValuationDb.At(Saturday, 0));
+        await world.RunAsync(Saturday);
+        var counted = await world.StoredAsync();
+        await FundDividends.InsertAsync(world.Usd, world.Globex, Saturday, DateTimeOffset.UtcNow);
+
+        foreach (var symbol in new[] { "KORU", "ACME.SIM", "GLOBEX.SIM" })
+        {
+            await CorporateActionHttp.EndAsync(world.Admin, world.Fund.SecondAdmin, (await DividendAsync(symbol)).GetProperty("id").GetGuid());
+        }
+
+        await world.RunAsync(Tuesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => Dividends(row).Count).ShouldBe([1, 1, 0, 0, 0]);
+        stored.Take(2).Select(row => (row.Id, row.AssessableIncome, row.ImputationCredits, row.ForeignTaxCredits))
+            .ShouldBe(counted.Select(row => (row.Id, row.AssessableIncome, row.ImputationCredits, row.ForeignTaxCredits)));
+        (await IncomeAsync("KORU")).ShouldBe(("2021-03-05", 4_050m, 1_050m, 0m));
+        // The periodic method covers the holding, so the dividend is not income; its foreign tax is a credit: 216.00 at 1.6520.
+        (await IncomeAsync("ACME.SIM")).ShouldBe(("2021-03-06", 0m, 0m, 356.83m));
+        (await IncomeAsync("GLOBEX.SIM")).ShouldBeNull();
+
+        async Task<JsonElement> DividendAsync(string symbol) =>
+            (await CorporateActionHttp.GetAsync(world.Admin, CorporateActionHttp.Root)).GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("instrument").GetProperty("symbol").GetString() == symbol);
+
+        async Task<(string, decimal, decimal, decimal)?> IncomeAsync(string symbol)
+        {
+            var income = (await DividendAsync(symbol)).GetProperty("fundPayments").EnumerateArray().Single().GetProperty("income");
+            return income.ValueKind == JsonValueKind.Null
+                ? null
+                : (income.GetProperty("date").GetString()!, income.GetProperty("amount").GetDecimal(),
+                    income.GetProperty("imputationCredit").GetDecimal(), income.GetProperty("foreignTaxCredit").GetDecimal());
+        }
     }
 
     /// <summary>R12, R24: one that a person entered after the day was stored is counted on the first day stored after it, and one that went

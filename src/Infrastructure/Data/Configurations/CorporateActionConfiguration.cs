@@ -5,7 +5,7 @@ using MyWealthV2.Domain.Entities;
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
 /// <summary>Corporate actions §6.1: a Tenant's corporate actions (script 0050); the dividend terms (dividends §6.1,
-/// script 0057).</summary>
+/// script 0057) and the two people who end one (dividends §6.3, script 0115).</summary>
 public class CorporateActionConfiguration : IEntityTypeConfiguration<CorporateAction>
 {
     public void Configure(EntityTypeBuilder<CorporateAction> builder)
@@ -29,6 +29,7 @@ public class CorporateActionConfiguration : IEntityTypeConfiguration<CorporateAc
         builder.Property(action => action.Memo).HasMaxLength(CorporateAction.MemoMaxLength);
         builder.Property(action => action.CancelNote).HasMaxLength(CorporateAction.NoteMaxLength);
         builder.Property(action => action.ReleaseNote).HasMaxLength(CorporateAction.NoteMaxLength);
+        builder.Property(action => action.EndReason).HasMaxLength(CorporateAction.NoteMaxLength);
         builder.Ignore(action => action.WaitsForShares);
         builder.Property(action => action.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(action => action.RowVersion).IsRowVersion();
@@ -48,6 +49,14 @@ public class CorporateActionConfiguration : IEntityTypeConfiguration<CorporateAc
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(action => action.CancelledByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(action => action.EndProposedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(action => action.EndedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

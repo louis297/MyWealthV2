@@ -10,5 +10,8 @@ public enum EntitlementReason
     TooSmall = 1,
 
     /// <summary>A dividend entitlement whose gross rounds to 0 (dividends R14).</summary>
-    NothingToPay = 2
+    NothingToPay = 2,
+
+    /// <summary>Two people ended the dividend before this entitlement was paid (dividends R68).</summary>
+    Ended = 3
 }

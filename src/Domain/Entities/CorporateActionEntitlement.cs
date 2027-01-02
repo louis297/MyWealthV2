@@ -210,6 +210,18 @@ public class CorporateActionEntitlement
         ReinvestedQuantity = quantity;
     }
 
+    /// <summary>Dividends R68: the dividend was ended, and this entitlement had no receipt. It is never paid.</summary>
+    public void End(DateTimeOffset at)
+    {
+        EnsurePending();
+        if (!IsDividend || ReceiptLineId is not null)
+        {
+            throw new DomainException("Only a dividend entitlement that waits for its payment can be ended.");
+        }
+
+        MarkNotApplied(EntitlementReason.Ended, at);
+    }
+
     /// <summary>R25: nothing was posted, for <paramref name="reason"/>.</summary>
     public void MarkNotApplied(EntitlementReason reason, DateTimeOffset at)
     {

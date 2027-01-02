@@ -23,6 +23,27 @@ export type DividendPayment = {
   paidAt: string | null;
 };
 
+/** dividends R49: what one managed fund of the firm is owed, and what it received; in the currency of the dividend. */
+export type DividendFundPayment = {
+  managedFundId: string;
+  managedFundName: string;
+  /** The status of the fund's entitlement. */
+  status: "Pending" | "Posted" | "NotApplied";
+  expectedAmount: number;
+  receivedAmount: number | null;
+  /** What the income of the fund counted from it, in NZD; null when no day counted anything. */
+  income?: { date: string; amount: number; imputationCredit: number; foreignTaxCredit: number } | null;
+};
+
+/** dividends R67, R68: the proposal to end a dividend, and the second person who ended it, null while it is open. */
+export type DividendEnd = {
+  reason: string;
+  proposedBy: PersonRef | null;
+  proposedAt: string;
+  approvedBy: PersonRef | null;
+  endedAt: string | null;
+};
+
 /** dividends R49: the reinvestment election with the custodian; null on a dividend with no plan. */
 export type DividendElection = {
   status: "None" | "Pending" | "Accepted" | "Rejected" | "Lapsed";
@@ -65,6 +86,10 @@ export type CorporateAction = {
   dividend?: DividendTerms | null;
   payment?: DividendPayment | null;
   election?: DividendElection | null;
+  /** dividends R49: one per managed fund with an entitlement; empty for an Adviser. */
+  fundPayments?: DividendFundPayment[];
+  /** dividends R67: null without a proposal. */
+  end?: DividendEnd | null;
   rowVersion: string;
 };
 
@@ -78,7 +103,7 @@ export type CorporateActionEntitlement = {
   managedFundId?: string | null;
   managedFundName?: string | null;
   status: "Pending" | "Posted" | "NotApplied";
-  reason: "NoHolding" | "TooSmall" | "NothingToPay" | null;
+  reason: "NoHolding" | "TooSmall" | "NothingToPay" | "Ended" | null;
   quantityBefore: number | null;
   quantityAfter: number | null;
   transactionId: string | null;
@@ -153,6 +178,18 @@ export const corporateActionsApi = api.injectEndpoints({
       query: ({ id, rowVersion }) => ({ url: `/corporate-actions/${id}/apply`, method: "POST", body: { rowVersion } }),
       invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
     }),
+    proposeDividendEnd: builder.mutation<void, { id: string; rowVersion: string; reason: string }>({
+      query: ({ id, rowVersion, reason }) => ({ url: `/corporate-actions/${id}/propose-end`, method: "POST", body: { rowVersion, reason } }),
+      invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
+    }),
+    withdrawDividendEnd: builder.mutation<void, { id: string; rowVersion: string }>({
+      query: ({ id, rowVersion }) => ({ url: `/corporate-actions/${id}/withdraw-end`, method: "POST", body: { rowVersion } }),
+      invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
+    }),
+    approveDividendEnd: builder.mutation<void, { id: string; rowVersion: string }>({
+      query: ({ id, rowVersion }) => ({ url: `/corporate-actions/${id}/approve-end`, method: "POST", body: { rowVersion } }),
+      invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
+    }),
     payDividendInCash: builder.mutation<void, { id: string; rowVersion: string; note: string }>({
       query: ({ id, rowVersion, note }) => ({ url: `/corporate-actions/${id}/pay-in-cash`, method: "POST", body: { rowVersion, note } }),
       invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
@@ -170,4 +207,7 @@ export const {
   useCancelCorporateActionMutation,
   useApplyCorporateActionMutation,
   usePayDividendInCashMutation,
+  useProposeDividendEndMutation,
+  useWithdrawDividendEndMutation,
+  useApproveDividendEndMutation,
 } = corporateActionsApi;

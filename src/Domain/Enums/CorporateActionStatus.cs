@@ -12,6 +12,7 @@ public enum CorporateActionStatus
     /// <summary>No entitlement is <c>Pending</c> any more.</summary>
     Applied = 2,
 
-    /// <summary>Withdrawn before it took effect.</summary>
+    /// <summary>Withdrawn before it took effect; or a dividend that two people ended before anything was booked from it
+    /// (dividends R69).</summary>
     Cancelled = 3
 }

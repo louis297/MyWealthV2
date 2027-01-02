@@ -6,6 +6,7 @@ using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Domain.CorporateActions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ManagedFunds;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -78,7 +79,10 @@ internal static class CorporateActionReader
             .Where(row => instrumentIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => new { Dto = new CorporateActionInstrumentDto(row.PublicId, row.Symbol, row.Name), row.QuoteCurrency }, cancellationToken);
 
-        var userIds = rows.SelectMany(row => new[] { row.EffectiveByUserId, row.CancelledByUserId, row.ReleasedByUserId })
+        var userIds = rows.SelectMany(row => new[]
+            {
+                row.EffectiveByUserId, row.CancelledByUserId, row.ReleasedByUserId, row.EndProposedByUserId, row.EndedByUserId
+            })
             .OfType<int>()
             .Distinct()
             .ToList();
@@ -110,6 +114,7 @@ internal static class CorporateActionReader
                 .Where(row => dividendIds.Contains(row.CorporateActionId))
                 .ToListAsync(cancellationToken);
         var visibleAccounts = AccountScope.Readable(db, currentUser);
+        var fundPayments = await FundPaymentsAsync(db, visibleAccounts, dividendIds, cancellationToken);
         var counts = await db.CorporateActionEntitlements.AsNoTracking()
             .Where(row => actionIds.Contains(row.CorporateActionId) && visibleAccounts.Any(account => account.Id == row.AccountId))
             .GroupBy(row => new { row.CorporateActionId, row.Status })
@@ -160,10 +165,60 @@ internal static class CorporateActionReader
                         terms.AmountPerShare, instruments[row.InstrumentId].QuoteCurrency.Trim(), terms.TaxSource.ToString(),
                         terms.ImputationCreditPerShare, terms.ForeignTaxRatePercent, terms.ReinvestmentPrice)
                     : null,
+                FundPayments = [.. fundPayments[row.Id]],
+                End = row is { EndReason: { } reason, EndProposedAt: { } proposedAt, EndProposedByUserId: { } proposedBy }
+                    ? new CorporateActionEndDto(
+                        reason, users.GetValueOrDefault(proposedBy), proposedAt,
+                        row.EndedByUserId is int endedBy ? users.GetValueOrDefault(endedBy) : null, row.EndedAt)
+                    : null,
                 Entitlements = new CorporateActionEntitlementCountsDto(posted + pending + notApplied, posted, pending, notApplied),
                 RowVersion = Convert.ToBase64String(row.RowVersion ?? [])
             };
         }).ToList();
+    }
+
+    /// <summary>Dividends R49, managed-funds R28: by dividend, the one entitlement of each managed fund whose account is one of
+    /// <paramref name="visibleAccounts"/>, by the name of the fund.</summary>
+    private static async Task<ILookup<int, CorporateActionFundPaymentDto>> FundPaymentsAsync(
+        IApplicationDbContext db, IQueryable<Account> visibleAccounts, List<int> dividendIds, CancellationToken cancellationToken)
+    {
+        var rows = dividendIds.Count == 0
+            ? []
+            : await (
+                    from entitlement in db.CorporateActionEntitlements.AsNoTracking()
+                    join account in visibleAccounts on entitlement.AccountId equals account.Id
+                    join fund in db.ManagedFunds on account.ManagedFundId equals fund.Id
+                    where dividendIds.Contains(entitlement.CorporateActionId)
+                    orderby fund.Name, fund.Id
+                    select new { Entitlement = entitlement, FundId = fund.PublicId, FundName = fund.Name })
+                .ToListAsync(cancellationToken);
+        var entitlementIds = rows.Select(row => row.Entitlement.Id).ToList();
+        var counted = entitlementIds.Count == 0
+            ? []
+            : await (
+                    from line in db.FundIncomeLines.AsNoTracking()
+                    join day in db.FundIncomes on line.FundIncomeId equals day.Id
+                    where line.CorporateActionEntitlementId != null && entitlementIds.Contains(line.CorporateActionEntitlementId.Value)
+                    select new { EntitlementId = line.CorporateActionEntitlementId!.Value, day.Date, Line = line })
+                .ToDictionaryAsync(row => row.EntitlementId, row => Income(row.Date, row.Line), cancellationToken);
+        return rows.ToLookup(
+            row => row.Entitlement.CorporateActionId,
+            row => new CorporateActionFundPaymentDto(
+                row.FundId, row.FundName, row.Entitlement.Status.ToString(),
+                DividendPayment.ExpectedAmount([row.Entitlement], reinvested: 0m), row.Entitlement.ReceivedAmount,
+                counted.GetValueOrDefault(row.Entitlement.Id)));
+    }
+
+    /// <summary>Dividends R49: what the totals of the day took from the line; nothing from one that was not worked out.</summary>
+    private static CorporateActionFundIncomeDto? Income(DateOnly date, FundIncomeLine line)
+    {
+        if (line.Status == FundIncomeLineStatus.NotWorkedOut)
+        {
+            return null;
+        }
+
+        var totals = FundIncomeRules.Totals([line.Figures]);
+        return new CorporateActionFundIncomeDto(date, totals.AssessableIncome, totals.ImputationCredits, totals.ForeignTaxCredits);
     }
 
     /// <summary>Dividends R49: the payment block; the statement line only for a TenantAdmin.</summary>
