@@ -91,9 +91,11 @@ public class UnitRegisterLine
                 "An application, a compensation and a tax credit issue units, a redemption and tax cancel them, and the line names what moved them and its transaction.");
         }
 
-        // R13, fund-tax R22: every unit the Account has can go as it is, also when the firm has lowered the decimals since.
-        var takesAll = kind == UnitRegisterLineKind.Cancellation && units == accountLines.Sum(line => line.SignedUnits);
-        if (units <= 0m || (!takesAll && decimal.Round(units, settings.UnitDecimals) != units))
+        // R13, fund-tax R22, fund-dealing R16: every unit the Account has can go as it is, and so can the units that a redemption
+        // asked for, also when the firm has lowered the decimals since.
+        var goesAsItIs = kind == UnitRegisterLineKind.Cancellation
+                         && (units == source.RequestedUnits || units == accountLines.Sum(line => line.SignedUnits));
+        if (units <= 0m || (!goesAsItIs && decimal.Round(units, settings.UnitDecimals) != units))
         {
             throw new DomainException($"Units must be above 0, with at most {settings.UnitDecimals} decimal places.");
         }
