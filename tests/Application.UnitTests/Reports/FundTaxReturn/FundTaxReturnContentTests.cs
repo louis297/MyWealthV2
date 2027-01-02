@@ -31,6 +31,18 @@ public class FundTaxReturnContentTests
 
     private static List<PerformanceTable> Tables(PerformanceSection section) => section.Blocks.OfType<PerformanceTable>().ToList();
 
+    /// <summary>R41: fund-tax R29 lets a payment settle a part of a quarter, and the quarter then waits for the rest.</summary>
+    [Test]
+    public void AQuarterThatIsPaidInPart_SaysWhatIsOutstanding()
+    {
+        var quarter = Applied();
+        quarter.Settle(100m, GeneratedAt);
+
+        var content = FundTaxReturnReport.Build(Sources(Row(quarter, IncomesOfTheThirdQuarter(), UnitsWithE, 833_741.18m)), GeneratedAt);
+
+        Texts(content.Sections[0])[4].ShouldBe("Payment: recorded in part, 20.53 outstanding");
+    }
+
     [Test]
     public void AFinalYear_IsPrintedByQuarterAndAsAYear()
     {

@@ -96,10 +96,13 @@ public class FundTaxPaymentTests : TestBase
         var payment = item.GetProperty("payment");
         (FundHttp.Text(payment, "status"), FundTaxHttp.Number(payment, "amount"), FundHttp.Text(payment, "direction"))
             .ShouldBe(("Recorded", 120.53m, "ToInlandRevenue"));
-        (payment.GetProperty("statementLineId").GetGuid(), payment.GetProperty("transactionId").GetGuid()).ShouldBe((line.PublicId, posted.PublicId));
-        FundHttp.Text(payment.GetProperty("recordedBy"), "name").ShouldBe("Tess Admin");
+        FundTaxHttp.Fields(payment).ShouldContain("records");
+        var record = payment.GetProperty("records").EnumerateArray().ShouldHaveSingleItem();
+        (record.GetProperty("statementLineId").GetGuid(), record.GetProperty("transactionId").GetGuid()).ShouldBe((line.PublicId, posted.PublicId));
+        FundHttp.Text(record.GetProperty("recordedBy"), "name").ShouldBe("Tess Admin");
         item.GetProperty("allowed").EnumerateArray().Select(step => step.GetString()).ShouldBe(["MakeExitNotices"]);
-        (await StatementLineHttp.GetAsync(world.Admin, line.PublicId)).GetProperty("fundTaxQuarterId").GetGuid().ShouldBe(quarter.PublicId);
+        (await StatementLineHttp.GetAsync(world.Admin, line.PublicId)).GetProperty("fundTaxQuarterIds").EnumerateArray()
+            .Select(id => id.GetGuid()).ShouldBe([quarter.PublicId]);
 
         // R29: the entry is no hand's to reverse, and the payment is recorded once.
         (await TenantHttp.Send(HttpMethod.Post, $"/transactions/{posted.PublicId}/reverse", world.Admin, new { }))

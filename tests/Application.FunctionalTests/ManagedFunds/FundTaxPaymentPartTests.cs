@@ -1,10 +1,12 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Application.BankFeed;
 using MyWealthV2.Application.FunctionalTests.BankFeed;
 using MyWealthV2.Application.FunctionalTests.BankReconciliations;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.LedgerChecks;
+using MyWealthV2.Application.FunctionalTests.StatementLines;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Enums;
@@ -199,6 +201,87 @@ public class FundTaxPaymentPartTests : TestBase
         (payment.Amount, payment.Difference).ShouldBe((510.43m, 0m));
         payment.Parts.OrderBy(part => part.Id).Select(part => (part.FundTaxQuarterId, part.Amount)).ShouldBe([(quarters[0].Id, 120.53m), (quarters[1].Id, 389.90m)]);
         (await world.QuartersAsync()).ShouldAllBe(row => row.PaymentStatus == FundTaxPaymentStatus.Recorded);
+    }
+
+    /// <summary>R40: a quarter names each payment that settled some of it, and says what is left.</summary>
+    [Test]
+    public async Task AQuarter_NamesItsPayments_AndWhatIsOutstanding()
+    {
+        var world = await FundTaxWorld.AppliedAsync();
+        async Task<JsonElement> PaymentAsync()
+        {
+            var quarter = await QuarterAsync(world);
+            var item = await FundTaxHttp.QuarterAsync(world.Admin, world.FundId, quarter.PublicId);
+            var row = FundTaxHttp.Items(await FundChargeHttp.GetAsync(world.Admin, FundTaxHttp.QuartersPath(world.FundId))).ShouldHaveSingleItem();
+            var payment = item.GetProperty("payment");
+            (FundTaxHttp.Fields(row).Contains("outstanding"), FundTaxHttp.Fields(payment).Contains("records")).ShouldBe((true, true));
+            FundTaxHttp.Number(row, "outstanding").ShouldBe(FundTaxHttp.Number(payment, "outstanding"));
+            FundHttp.Text(row, "rowVersion").ShouldBe(Convert.ToBase64String(quarter.RowVersion));
+            return payment;
+        }
+
+        var payment = await PaymentAsync();
+        (FundTaxHttp.Number(payment, "outstanding"), payment.GetProperty("records").GetArrayLength()).ShouldBe((120.53m, 0));
+        var first = await LineAsync(world, 100m);
+        await ShouldPayAsync(world, first, null, Settle(await QuarterAsync(world), 100m));
+
+        payment = await PaymentAsync();
+        (FundHttp.Text(payment, "status"), FundTaxHttp.Number(payment, "amount"), FundTaxHttp.Number(payment, "outstanding"), FundHttp.Text(payment, "recordedAt"))
+            .ShouldBe(("Due", 120.53m, 20.53m, null));
+        var second = await LineAsync(world, 21.80m);
+        await ShouldPayAsync(world, second, "Interest.", Settle(await QuarterAsync(world), 20.53m));
+
+        payment = await PaymentAsync();
+        (FundHttp.Text(payment, "status"), FundTaxHttp.Number(payment, "outstanding")).ShouldBe(("Recorded", 0m));
+        FundHttp.Text(payment, "recordedAt").ShouldNotBeNull();
+        var records = payment.GetProperty("records").EnumerateArray().ToList();
+        FundTaxHttp.Fields(records[0]).ShouldBe(
+        [
+            "id", "amount", "statementLineId", "transactionId", "lineAmount", "difference", "differenceReason", "quarterCount", "recordedBy", "recordedAt"
+        ]);
+        records.Select(row => (row.GetProperty("statementLineId").GetGuid(), FundTaxHttp.Number(row, "amount"), FundTaxHttp.Number(row, "lineAmount"),
+                FundTaxHttp.Number(row, "difference"), FundHttp.Text(row, "differenceReason"), row.GetProperty("quarterCount").GetInt32()))
+            .ShouldBe([(first, 100m, 100m, 0m, null, 1), (second, 20.53m, 21.80m, 1.27m, "Interest.", 1)]);
+        var stored = await FundTaxDb.PaymentsAsync(world.FundId);
+        records.Select(row => row.GetProperty("id").GetGuid()).ShouldBe(stored.Select(row => row.PublicId));
+    }
+
+    /// <summary>R42: the Transaction and the line of the bank name every quarter that the payment settled.</summary>
+    [Test]
+    public async Task TheTransactionAndTheLine_NameTheQuartersOfThePayment()
+    {
+        var world = await FundTaxWorld.YearAsync();
+        var quarters = (await world.QuartersAsync()).OrderBy(row => row.To).ToList();
+        var line = await LineAsync(world, 511.43m);
+        await ShouldPayAsync(world, line, "A penalty.", Settle(quarters[1], 389.90m), Settle(quarters[0], 120.53m));
+        var payment = (await FundTaxDb.PaymentsAsync(world.FundId)).ShouldHaveSingleItem();
+        var transactionId = (await FundTaxDb.TransactionAsync(payment.TransactionId)).PublicId;
+
+        foreach (var row in new[]
+                 {
+                     await FundChargeHttp.GetAsync(world.Admin, $"/transactions/{transactionId}"),
+                     FundTaxHttp.Items(await FundChargeHttp.GetAsync(world.Admin, $"/transactions?accountId={world.CashAccountId}&pageSize=100"))
+                         .Single(row => row.GetProperty("id").GetGuid() == transactionId)
+                 })
+        {
+            var item = row.GetProperty("fundTaxPayment");
+            FundTaxHttp.Fields(item).ShouldBe(["managedFundId", "difference", "differenceReason", "quarters"]);
+            (item.GetProperty("managedFundId").GetGuid(), FundTaxHttp.Number(item, "difference"), FundHttp.Text(item, "differenceReason"))
+                .ShouldBe((world.FundId, 1m, "A penalty."));
+            item.GetProperty("quarters").EnumerateArray().Select(quarter => (quarter.GetProperty("fundTaxQuarterId").GetGuid(),
+                    quarter.GetProperty("taxYear").GetInt32(), quarter.GetProperty("quarter").GetInt32(), FundTaxHttp.Number(quarter, "amount")))
+                .ShouldBe([(quarters[0].PublicId, 2022, 3, 120.53m), (quarters[1].PublicId, 2022, 4, 389.90m)]);
+        }
+
+        (await StatementLineHttp.GetAsync(world.Admin, line)).GetProperty("fundTaxQuarterIds").EnumerateArray().Select(id => id.GetGuid())
+            .ShouldBe([quarters[0].PublicId, quarters[1].PublicId]);
+        var other = await LineAsync(world, 7m);
+        (await StatementLineHttp.GetAsync(world.Admin, other)).GetProperty("fundTaxQuarterIds").GetArrayLength().ShouldBe(0);
+        foreach (var quarter in quarters)
+        {
+            (await FundTaxHttp.QuarterAsync(world.Admin, world.FundId, quarter.PublicId)).GetProperty("payment").GetProperty("records").EnumerateArray()
+                .ShouldHaveSingleItem().GetProperty("quarterCount").GetInt32().ShouldBe(2);
+        }
     }
 
     [Test]

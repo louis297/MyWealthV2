@@ -190,13 +190,14 @@ public class FundTaxRouteTests : TestBase
         Fields(item).ShouldBe(
         [
             "id", "taxYear", "quarter", "from", "to", "status", "complete", "lineCount", "attributedAmount", "taxPayable", "appliedDay", "paymentStatus",
-            "paymentDueOn", "adjustmentDueOn"
+            "outstanding", "paymentDueOn", "adjustmentDueOn", "rowVersion"
         ]);
         (item.GetProperty("taxYear").GetInt32(), item.GetProperty("quarter").GetInt32(), FundHttp.Text(item, "from"), FundHttp.Text(item, "to"))
             .ShouldBe((2022, 3, "2021-12-29", "2021-12-31"));
         (FundHttp.Text(item, "status"), item.GetProperty("complete").GetBoolean(), item.GetProperty("lineCount").GetInt32(), Number(item, "attributedAmount"))
             .ShouldBe(("Ready", true, 5, 4_500m));
-        (Number(item, "taxPayable"), FundHttp.Text(item, "appliedDay"), FundHttp.Text(item, "paymentStatus")).ShouldBe((null, null, "None"));
+        (Number(item, "taxPayable"), FundHttp.Text(item, "appliedDay"), FundHttp.Text(item, "paymentStatus"), Number(item, "outstanding"))
+            .ShouldBe((null, null, "None", null));
         (FundHttp.Text(item, "paymentDueOn"), FundHttp.Text(item, "adjustmentDueOn")).ShouldBe(("2022-01-31", "2022-02-28"));
 
         foreach (var (query, count) in new[]
@@ -240,7 +241,10 @@ public class FundTaxRouteTests : TestBase
         (Number(totals, "zeroRated"), Number(totals, "unitsCancelled"), Number(totals, "tax"), Number(totals, "foreignTaxCreditsUsed"),
             Number(totals, "imputationCreditsUsed")).ShouldBe((null, null, 965.38m, 357.65m, 322m));
         var payment = item.GetProperty("payment");
-        (FundHttp.Text(payment, "status"), Number(payment, "amount"), FundHttp.Text(payment, "direction")).ShouldBe(("None", null, null));
+        Fields(payment).ShouldBe(["status", "amount", "direction", "outstanding", "recordedAt", "records"]);
+        (FundHttp.Text(payment, "status"), Number(payment, "amount"), FundHttp.Text(payment, "direction"), Number(payment, "outstanding"))
+            .ShouldBe(("None", null, null, null));
+        payment.GetProperty("records").GetArrayLength().ShouldBe(0);
 
         var lines = await LinesAsync(world.Admin, world.FundId, stored.PublicId);
         lines.Select(line => FundHttp.Text(line, "customerName")).ShouldBe(["Cara Holder", "Dale Holder", "Evan Holder", "Ned North", "Olga Other"]);
