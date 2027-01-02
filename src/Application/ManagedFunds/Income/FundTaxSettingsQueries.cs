@@ -21,6 +21,7 @@ public sealed record FundTaxSettingsDto(
     DateOnly? IncomeThrough,
     DateOnly? AttributedThrough,
     FundIncomeWaitDto? WaitingFor,
+    IReadOnlyList<UncountedDividendDto> UncountedDividends,
     UnitPricePersonDto StatedBy,
     DateTimeOffset StatedAt,
     DateOnly? MultiRatePieTo,
@@ -34,6 +35,21 @@ public sealed record FundTaxSettingsDto(
 public sealed record FundIncomeWaitDto(DateOnly Date, IReadOnlyList<FundIncomeInstrumentDto> Instruments);
 
 public sealed record FundIncomeInstrumentDto(Guid InstrumentId, string Symbol, string Name);
+
+/// <summary>Fund-income R28: a dividend of a fund account that no day of income counts any more, because it became known after the income of
+/// the last PIE day was stored. The figures are those of the entitlement, in the currency of the dividend.</summary>
+public sealed record UncountedDividendDto(
+    Guid CorporateActionId,
+    Guid InstrumentId,
+    string Symbol,
+    string Name,
+    Guid AccountId,
+    string AccountName,
+    DateOnly ExDay,
+    string Currency,
+    decimal GrossAmount,
+    decimal ImputationCredit,
+    decimal ForeignTax);
 
 public sealed record CreatedFundTaxSettingsDto(Guid Id);
 
@@ -60,7 +76,7 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
             .ToDictionaryAsync(user => user.Id, user => new UnitPricePersonDto(user.PublicId, user.Name), cancellationToken);
         return new FundTaxSettingsDto(
             settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(today) ? "InEffect" : "Pending",
-            "Day", "Quarterly", fund.IncomeThrough, fund.AttributedThrough, await WaitingForAsync(fund, settings, cancellationToken),
+            "Day", "Quarterly", fund.IncomeThrough, fund.AttributedThrough, await WaitingForAsync(fund, settings, cancellationToken), [],
             people[settings.StatedByUserId], settings.StatedAt, settings.MultiRatePieTo,
             settings.LastDayStatedByUserId is { } lastDayBy ? new UnitPricePersonDto(people[lastDayBy].Id, settings.LastDayStatedByName!) : null,
             settings.LastDayStatedAt, settings.HasEnded(today),
