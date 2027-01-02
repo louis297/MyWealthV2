@@ -111,9 +111,18 @@ internal sealed class FundIncomeSources
 
     /// <summary>R12: the entitlements that no day has counted, to a dividend that has gone ex since the first day of income and that was
     /// effective when the fund valuation of the day was stored. The days are taken in order, so this is the first day that could
-    /// count each.</summary>
+    /// count each. No day follows the last PIE day, so that day counts also one that became effective later.</summary>
     private static async Task<List<DividendOfDay>> DividendsAsync(
         IApplicationDbContext db, ManagedFund fund, FundTaxSettings settings, FundValuation valuation, CancellationToken cancellationToken)
+    {
+        var rows = await UncountedAsync(db, fund, settings, valuation.Date, cancellationToken);
+        return valuation.Date == settings.MultiRatePieTo ? rows : [.. rows.Where(row => row.Dividend.EffectiveAt <= valuation.ValuedAt)];
+    }
+
+    /// <summary>R12: the entitlements of the fund's accounts that no day has counted, to a dividend with an ex day from the first day of
+    /// income through <paramref name="through"/>, in the order in which they were stored. One that is not applied is none of them.</summary>
+    public static async Task<List<DividendOfDay>> UncountedAsync(
+        IApplicationDbContext db, ManagedFund fund, FundTaxSettings settings, DateOnly through, CancellationToken cancellationToken)
     {
         var rows = await (
                 from entitlement in db.CorporateActionEntitlements.IgnoreQueryFilters().AsNoTracking()
@@ -121,7 +130,7 @@ internal sealed class FundIncomeSources
                 join action in db.CorporateActions.IgnoreQueryFilters().AsNoTracking() on entitlement.CorporateActionId equals action.Id
                 join instrument in db.Instruments.IgnoreQueryFilters() on action.InstrumentId equals instrument.Id
                 where entitlement.TenantId == fund.TenantId && account.TenantId == fund.TenantId && account.ManagedFundId == fund.Id
-                      && action.Kind == CorporateActionKind.Dividend && action.EffectiveAt <= valuation.ValuedAt
+                      && action.Kind == CorporateActionKind.Dividend && action.EffectiveAt != null
                       && entitlement.Status != EntitlementStatus.NotApplied
                       && !db.FundIncomeLines.IgnoreQueryFilters().Any(line => line.CorporateActionEntitlementId == entitlement.Id)
                 orderby entitlement.Id
@@ -129,7 +138,7 @@ internal sealed class FundIncomeSources
             .ToListAsync(cancellationToken);
         return
         [
-            .. rows.Where(row => FundValuationRules.ExDay(row.action) is var exDay && exDay >= settings.MultiRatePieFrom && exDay <= valuation.Date)
+            .. rows.Where(row => FundValuationRules.ExDay(row.action) is var exDay && exDay >= settings.MultiRatePieFrom && exDay <= through)
                 .Select(row => new DividendOfDay(row.entitlement, row.action, row.QuoteCurrency))
         ];
     }

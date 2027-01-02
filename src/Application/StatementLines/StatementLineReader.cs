@@ -78,13 +78,19 @@ internal static class StatementLineReader
                 .Where(row => errorIds.Contains(row.Id))
                 .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
 
-        var quarterIds = lines.Where(line => line.FundTaxQuarterId is not null)
-            .Select(line => line.FundTaxQuarterId!.Value).Distinct().ToList();
-        var quarters = quarterIds.Count == 0
+        var taxPaymentIds = lines.Where(line => line.FundTaxPaymentId is not null)
+            .Select(line => line.FundTaxPaymentId!.Value).Distinct().ToList();
+        var quarters = taxPaymentIds.Count == 0
             ? []
-            : await db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking()
-                .Where(row => quarterIds.Contains(row.Id))
-                .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+            : (await (
+                        from part in db.FundTaxPaymentParts.IgnoreQueryFilters()
+                        join quarter in db.FundTaxQuarters.IgnoreQueryFilters() on part.FundTaxQuarterId equals quarter.Id
+                        where taxPaymentIds.Contains(part.FundTaxPaymentId)
+                        orderby quarter.To
+                        select new { part.FundTaxPaymentId, quarter.PublicId })
+                    .ToListAsync(cancellationToken))
+                .GroupBy(row => row.FundTaxPaymentId, row => row.PublicId)
+                .ToDictionary(group => group.Key, group => group.ToList());
 
         var dividendIds = lines.Where(line => line.CorporateActionId is not null)
             .Select(line => line.CorporateActionId!.Value).Distinct().ToList();
@@ -174,7 +180,7 @@ internal static class StatementLineReader
             DealingSettlementFundId = line.DealingSettlementId is int fundOfDealingId ? dealings[fundOfDealingId].FundId : null,
             FundChargePaymentId = line.FundChargePaymentId is int chargeId ? charges[chargeId] : null,
             PricingErrorId = line.PricingErrorId is int errorId ? errors[errorId] : null,
-            FundTaxQuarterId = line.FundTaxQuarterId is int quarterId ? quarters[quarterId] : null,
+            FundTaxQuarterIds = line.FundTaxPaymentId is int taxPaymentId ? quarters[taxPaymentId] : [],
             MigrationBatchId = line.MigrationBatchId is int batchId ? batches[batchId] : null,
             CorporateActionId = line.CorporateActionId is int dividendId ? dividends[dividendId] : null,
             ReturnPayment = returnPayments.TryGetValue(line.Id, out var payment)

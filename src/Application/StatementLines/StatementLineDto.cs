@@ -67,8 +67,8 @@ public sealed class StatementLineDto
     /// <summary>The pricing error for which the line is the firm's payment, or null (fund-pricing-errors R44).</summary>
     public Guid? PricingErrorId { get; init; }
 
-    /// <summary>The fund tax quarter whose tax the line paid or refunded, or null (fund-tax R42).</summary>
-    public Guid? FundTaxQuarterId { get; init; }
+    /// <summary>The fund tax quarters that the line settled some of, the earliest first; empty on every other line (fund-tax R42).</summary>
+    public IReadOnlyList<Guid> FundTaxQuarterIds { get; init; } = [];
 
     /// <summary>Migration-batches R30: the batch the line funds, else null.</summary>
     public Guid? MigrationBatchId { get; init; }

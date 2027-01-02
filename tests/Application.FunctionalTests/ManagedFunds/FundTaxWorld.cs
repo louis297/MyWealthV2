@@ -386,12 +386,21 @@ internal static class FundTaxDb
             .Include(row => row.PaymentDetail).Include(row => row.BankReceiptDetail)
             .SingleAsync(row => row.Id == id));
 
-    /// <summary>Puts the payment of the tax of the fund on a day of the past, as if its line had come then.</summary>
+    /// <summary>The payments of the tax of a fund with what each settled, the oldest first.</summary>
+    public static Task<List<FundTaxPayment>> PaymentsAsync(Guid fundId) => FundIncomeDb.InDbAsync(async db =>
+    {
+        var id = await FundIdAsync(db, fundId);
+        return await db.FundTaxPayments.IgnoreQueryFilters().AsNoTracking().Include(row => row.Parts)
+            .Where(row => row.ManagedFundId == id).OrderBy(row => row.Id).ToListAsync();
+    });
+
+    /// <summary>Puts the last payment of the tax of the fund on a day of the past, as if its line had come then.</summary>
     public static Task BookPaymentOnAsync(Guid fundId, DateOnly day) => FundIncomeDb.InDbAsync(async db =>
     {
         var id = await FundIdAsync(db, fundId);
+        var last = await db.FundTaxPayments.IgnoreQueryFilters().Where(row => row.ManagedFundId == id).MaxAsync(row => row.TransactionId);
         var changed = await db.Transactions.IgnoreQueryFilters()
-            .Where(row => db.FundTaxQuarters.IgnoreQueryFilters().Any(quarter => quarter.ManagedFundId == id && quarter.PaymentTransactionId == row.Id))
+            .Where(row => row.Id == last)
             .ExecuteUpdateAsync(row => row.SetProperty(transaction => transaction.BookedAt, FundValuationDb.At(day, 13)));
         changed.ShouldBe(1);
         return changed;

@@ -108,6 +108,7 @@ public class FundTaxQuarterConfiguration : IEntityTypeConfiguration<FundTaxQuart
     {
         builder.ToTable("FundTaxQuarters");
         builder.Ignore(quarter => quarter.Allowed);
+        builder.Ignore(quarter => quarter.Outstanding);
         builder.Property(quarter => quarter.PublicId).IsRequired();
         builder.Property(quarter => quarter.Quarter).HasConversion<byte>().HasColumnType("tinyint").IsRequired();
         builder.Property(quarter => quarter.From).HasColumnName("FromDate").HasColumnType("date").IsRequired();
@@ -119,6 +120,7 @@ public class FundTaxQuarterConfiguration : IEntityTypeConfiguration<FundTaxQuart
         builder.Property(quarter => quarter.UnitsCancelled).HasColumnType("decimal(18,8)");
         builder.Property(quarter => quarter.UnitsIssued).HasColumnType("decimal(18,8)");
         builder.Property(quarter => quarter.TaxPayable).HasColumnType("decimal(19,2)");
+        builder.Property(quarter => quarter.PaidAmount).HasColumnType("decimal(19,2)").IsRequired();
         builder.Property(quarter => quarter.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(quarter => quarter.RowVersion).IsRowVersion();
         builder.HasIndex(quarter => quarter.PublicId).IsUnique();
@@ -146,24 +148,73 @@ public class FundTaxQuarterConfiguration : IEntityTypeConfiguration<FundTaxQuart
             .HasForeignKey(quarter => quarter.ReleasedByUserId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<User>()
-            .WithMany()
-            .HasForeignKey(quarter => quarter.PaymentRecordedByUserId)
-            .IsRequired(false)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<BankStatementLine>()
-            .WithMany()
-            .HasForeignKey(quarter => quarter.PaymentStatementLineId)
-            .IsRequired(false)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Transaction>()
-            .WithMany()
-            .HasForeignKey(quarter => quarter.PaymentTransactionId)
-            .IsRequired(false)
-            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tenant>()
             .WithMany()
             .HasForeignKey(quarter => quarter.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Fund tax §6: a line of the bank that paid the tax of a managed fund, never changed (script 0116).</summary>
+public class FundTaxPaymentConfiguration : IEntityTypeConfiguration<FundTaxPayment>
+{
+    public void Configure(EntityTypeBuilder<FundTaxPayment> builder)
+    {
+        builder.ToTable("FundTaxPayments");
+        builder.Property(payment => payment.PublicId).IsRequired();
+        builder.Property(payment => payment.Amount).HasColumnType("decimal(19,2)").IsRequired();
+        builder.Property(payment => payment.Difference).HasColumnType("decimal(19,2)").IsRequired();
+        builder.Property(payment => payment.DifferenceReason).HasMaxLength(FundTaxPayment.DifferenceReasonMaxLength);
+        builder.HasIndex(payment => payment.PublicId).IsUnique();
+        builder.HasIndex(payment => payment.StatementLineId).IsUnique();
+        builder.HasIndex(payment => payment.TransactionId).IsUnique();
+        builder.HasIndex(payment => new { payment.ManagedFundId, payment.Id });
+        builder.HasMany(payment => payment.Parts)
+            .WithOne()
+            .HasForeignKey(part => part.FundTaxPaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(payment => payment.Parts).HasField("_parts").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasOne<ManagedFund>()
+            .WithMany()
+            .HasForeignKey(payment => payment.ManagedFundId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BankStatementLine>()
+            .WithMany()
+            .HasForeignKey(payment => payment.StatementLineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Transaction>()
+            .WithMany()
+            .HasForeignKey(payment => payment.TransactionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(payment => payment.RecordedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(payment => payment.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Fund tax §6: what a payment settled of each quarter (script 0116).</summary>
+public class FundTaxPaymentPartConfiguration : IEntityTypeConfiguration<FundTaxPaymentPart>
+{
+    public void Configure(EntityTypeBuilder<FundTaxPaymentPart> builder)
+    {
+        builder.ToTable("FundTaxPaymentParts");
+        builder.HasKey(part => part.Id);
+        builder.Property(part => part.Id).ValueGeneratedOnAdd();
+        builder.Property(part => part.Amount).HasColumnType("decimal(19,2)").IsRequired();
+        builder.HasIndex(part => new { part.FundTaxPaymentId, part.FundTaxQuarterId }).IsUnique();
+        builder.HasIndex(part => part.FundTaxQuarterId);
+        builder.HasOne<FundTaxQuarter>()
+            .WithMany()
+            .HasForeignKey(part => part.FundTaxQuarterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(part => part.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

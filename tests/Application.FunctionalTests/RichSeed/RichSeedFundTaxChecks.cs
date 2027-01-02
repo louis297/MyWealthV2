@@ -249,8 +249,7 @@ internal static class RichSeedFundTaxChecks
             // The first pricing day after the quarter.
             var next = quarter.To.AddDays(1);
             quarter.AppliedDay.ShouldBe(next.DayOfWeek switch { DayOfWeek.Saturday => next.AddDays(2), DayOfWeek.Sunday => next.AddDays(1), _ => next });
-            (quarter.PaymentStatus, quarter.PaymentStatementLineId)
-                .ShouldBe((quarter.TaxPayable == 0m ? FundTaxPaymentStatus.None : FundTaxPaymentStatus.Due, null));
+            (quarter.PaymentStatus, quarter.PaidAmount).ShouldBe((quarter.TaxPayable == 0m ? FundTaxPaymentStatus.None : FundTaxPaymentStatus.Due, 0m));
             quarter.Lines.ShouldAllBe(line => line.Outcome != FundTaxLineOutcome.ZeroRated && line.Outcome != FundTaxLineOutcome.Exited);
         }
     }

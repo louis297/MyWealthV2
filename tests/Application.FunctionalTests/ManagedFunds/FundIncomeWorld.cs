@@ -144,6 +144,13 @@ internal static class FundIncomeDb
             return settings.PublicId;
         });
 
+    /// <summary>Makes <paramref name="day"/> the last PIE day of a fund (fund-limits R24). No route writes a day of the past.</summary>
+    public static Task EndAsync(Guid fundId, DateOnly day) => InDbAsync(db => db.FundTaxSettings.IgnoreQueryFilters()
+        .Where(row => db.ManagedFunds.IgnoreQueryFilters().Any(fund => fund.Id == row.ManagedFundId && fund.PublicId == fundId))
+        .ExecuteUpdateAsync(row => row.SetProperty(item => item.MultiRatePieTo, day)
+            .SetProperty(item => item.LastDayStatedByUserId, item => item.StatedByUserId)
+            .SetProperty(item => item.LastDayStatedByName, "Tess Admin").SetProperty(item => item.LastDayStatedAt, FundValuationDb.At(day))));
+
     /// <summary>Replaces the treatment rows of an Instrument.</summary>
     public static Task ClassifyAsync(Guid instrumentId, params (int TaxYear, FifTreatment Treatment)[] rows) =>
         InDbAsync(async db =>

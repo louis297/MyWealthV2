@@ -212,19 +212,23 @@ public class FundTaxQuarterTests
     }
 
     [Test]
-    public void ThePayment_IsRecordedOnce()
+    public void ThePayment_IsRecorded_WhenNothingIsOutstanding()
     {
         Should.Throw<FundTaxQuarterStatusException>(() => WorkedOut().EnsurePaymentDue());
         var quarter = Applied();
         quarter.EnsurePaymentDue();
 
-        quarter.RecordPayment(statementLineId: 71, transactionId: 951, Admin, At.AddDays(18));
+        foreach (var amount in new[] { 0m, -1m, 120.54m })
+        {
+            Should.Throw<DomainException>(() => quarter.Settle(amount, At));
+        }
 
-        quarter.PaymentStatus.ShouldBe(FundTaxPaymentStatus.Recorded);
-        (quarter.PaymentStatementLineId, quarter.PaymentTransactionId, quarter.PaymentRecordedByUserId, quarter.PaymentRecordedAt)
-            .ShouldBe((71, 951, Admin, At.AddDays(18)));
+        quarter.Settle(120.53m, At.AddDays(18));
+
+        (quarter.PaymentStatus, quarter.PaidAmount, quarter.Outstanding, quarter.PaymentRecordedAt)
+            .ShouldBe((FundTaxPaymentStatus.Recorded, 120.53m, 0m, At.AddDays(18)));
         quarter.Allowed.ShouldBe([FundTaxQuarterStep.MakeExitNotices]);
-        Should.Throw<FundTaxQuarterStatusException>(() => quarter.RecordPayment(72, 952, Admin, At))
+        Should.Throw<FundTaxQuarterStatusException>(() => quarter.Settle(1m, At))
             .Message.ShouldBe("This quarter has no payment to record.");
     }
 

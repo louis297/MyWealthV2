@@ -40,15 +40,19 @@ public class FundTaxRecordedPaymentTests
         return line;
     }
 
+    private static FundTaxPayment PaymentOf(FundTaxQuarter quarter, BankStatementLine line) =>
+        FundTaxPayment.Of(line, [new FundTaxSettlement(quarter, quarter.Outstanding)], null);
+
     [Test]
     public void TheTax_IsATransferOutOfTheFund_WithTheBanksText()
     {
         var quarter = Applied();
+        var payment = PaymentOf(quarter, Debit());
 
-        var posted = Transaction.PostFundTaxPayment(DealingFixtures.FundAccount(), quarter, Debit(), At);
+        var posted = Transaction.PostFundTaxPayment(DealingFixtures.FundAccount(), payment, Debit(), At);
 
         (posted.TenantId, posted.Type, posted.BookedAt, posted.Memo, posted.Source)
-            .ShouldBe((quarter.TenantId, TransactionType.TransferOut, At, "PIE tax", TransactionSource.FundTaxPayment(quarter.PublicId)));
+            .ShouldBe((quarter.TenantId, TransactionType.TransferOut, At, "PIE tax", TransactionSource.FundTaxPayment(payment.PublicId)));
         var cash = posted.CashLegs.ShouldHaveSingleItem();
         (cash.AccountId, cash.Role, cash.Amount, cash.Currency).ShouldBe((12, CashLegRole.Principal, -120.53m, "NZD"));
         var detail = posted.PaymentDetail.ShouldNotBeNull();
@@ -57,14 +61,14 @@ public class FundTaxRecordedPaymentTests
         posted.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<TransactionPosted>();
 
         // The reference of a payment has 18 characters, and the bank's text may have more.
-        Transaction.PostFundTaxPayment(DealingFixtures.FundAccount(), quarter, Debit(text: "PIE TAX 2028 QUARTER 3"), At)
+        Transaction.PostFundTaxPayment(DealingFixtures.FundAccount(), payment, Debit(text: "PIE TAX 2028 QUARTER 3"), At)
             .PaymentDetail.ShouldNotBeNull().Reference.ShouldBeNull();
     }
 
     [Test]
     public void ARefund_IsATransferIn_WithTheBankReceipt()
     {
-        var posted = Transaction.PostFundTaxPayment(DealingFixtures.FundAccount(), AppliedCredits(), Credit(), At);
+        var posted = Transaction.PostFundTaxPayment(DealingFixtures.FundAccount(), PaymentOf(AppliedCredits(), Credit()), Credit(), At);
 
         (posted.Type, posted.Memo, posted.CashLegs.Single().Amount, posted.PaymentDetail).ShouldBe((TransactionType.TransferIn, "PIE tax refund", 51.87m, null));
         posted.BankReceiptDetail.ShouldNotBeNull().PayerName.ShouldBe("Inland Revenue");
@@ -73,15 +77,15 @@ public class FundTaxRecordedPaymentTests
     [Test]
     public void TheEntry_IsRefused_WhenTheLineOrTheAccountIsNotTheOne()
     {
-        var fund = DealingFixtures.FundAccount();
+        var (fund, payment) = (DealingFixtures.FundAccount(), PaymentOf(Applied(), Debit()));
+        var other = Debit();
+        other.Id = 51;
         foreach (var post in new Action[]
                  {
-                     () => Transaction.PostFundTaxPayment(DealingFixtures.AccountOf(A), Applied(), Debit(), At),
-                     () => Transaction.PostFundTaxPayment(fund, Applied(), Debit(100m), At),
-                     () => Transaction.PostFundTaxPayment(fund, Applied(), Debit(currency: "USD"), At),
-                     () => Transaction.PostFundTaxPayment(fund, Applied(), Credit(120.53m), At),
-                     () => Transaction.PostFundTaxPayment(fund, AppliedCredits(), Debit(51.87m), At),
-                     () => Transaction.PostFundTaxPayment(fund, WithOutcomes(), Debit(), At)
+                     () => Transaction.PostFundTaxPayment(DealingFixtures.AccountOf(A), payment, Debit(), At),
+                     () => Transaction.PostFundTaxPayment(fund, payment, Debit(100m), At),
+                     () => Transaction.PostFundTaxPayment(fund, payment, Debit(currency: "USD"), At),
+                     () => Transaction.PostFundTaxPayment(fund, payment, other, At)
                  })
         {
             Should.Throw<DomainException>(post);
@@ -100,13 +104,13 @@ public class FundTaxRecordedPaymentTests
     }
 
     [Test]
-    public void TheMatchedLine_NamesTheQuarter_AndStaysMatched()
+    public void TheMatchedLine_NamesThePayment_AndStaysMatched()
     {
         var line = Debit();
 
         line.MatchToFundTax(12, 801, 61, 41, At);
 
-        (line.Status, line.MatchMethod, line.MatchedAccountId, line.MatchedTransactionId, line.FundTaxQuarterId, line.LastAction, line.LastActionByUserId)
+        (line.Status, line.MatchMethod, line.MatchedAccountId, line.MatchedTransactionId, line.FundTaxPaymentId, line.LastAction, line.LastActionByUserId)
             .ShouldBe((BankStatementLineStatus.Matched, StatementLineMatchMethod.FundTaxPayment, 12, 801, 61, StatementLineAction.Matched, 41));
         line.CanPayFundTax(120.53m).ShouldBeFalse();
         Should.Throw<StatementLineStatusException>(() => line.MatchToFundTax(12, 801, 61, 41, At));

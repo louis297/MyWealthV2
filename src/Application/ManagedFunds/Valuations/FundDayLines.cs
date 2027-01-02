@@ -131,8 +131,8 @@ internal sealed class FundDayLines(
         return rows.Select(row => FundValuationLine.ForFirmPayment(row.error, row.AccountId)).ToList();
     }
 
-    /// <summary>Fund-tax R27: a line for each tax quarter that was applied on an earlier day and whose payment is not in the cash of the
-    /// fund at the end of the day, on the fund's account in its base currency. It is in that currency, so it needs no rate.</summary>
+    /// <summary>Fund-tax R27: a line for each tax quarter that was applied on an earlier day, of what the payments in the cash of the fund at
+    /// the end of the day have not settled, on the fund's account in its base currency. It is in that currency, so it needs no rate.</summary>
     public async Task<List<FundValuationLine>> OfTaxAsync(CancellationToken cancellationToken)
     {
         var end = LedgerDay.End(day);
@@ -142,11 +142,20 @@ internal sealed class FundDayLines(
                     on new { quarter.TenantId, FundId = (int?)quarter.ManagedFundId } equals new { account.TenantId, FundId = account.ManagedFundId }
                 where quarter.TenantId == fund.TenantId && quarter.ManagedFundId == fund.Id && account.Currency == fund.BaseCurrency
                       && quarter.AppliedDay < day && quarter.TaxPayable != 0m
-                      && !db.Transactions.IgnoreQueryFilters().Any(posting => posting.Id == quarter.PaymentTransactionId && posting.BookedAt < end)
                 orderby quarter.To
-                select new { quarter, AccountId = account.Id })
+                select new
+                {
+                    quarter,
+                    AccountId = account.Id,
+                    Settled = (from part in db.FundTaxPaymentParts.IgnoreQueryFilters()
+                        join payment in db.FundTaxPayments.IgnoreQueryFilters() on part.FundTaxPaymentId equals payment.Id
+                        join posting in db.Transactions.IgnoreQueryFilters() on payment.TransactionId equals posting.Id
+                        where part.FundTaxQuarterId == quarter.Id && posting.BookedAt < end
+                        select (decimal?)part.Amount).Sum() ?? 0m
+                })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => FundValuationLine.ForTax(row.quarter, row.AccountId, fund.BaseCurrency)).ToList();
+        return rows.Select(row => FundValuationLine.ForTax(row.quarter, Math.Abs(row.Settled), row.AccountId, fund.BaseCurrency))
+            .OfType<FundValuationLine>().ToList();
     }
 
     /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>

@@ -153,7 +153,13 @@ export type Transaction = {
   /** fund-tax R42: the tax line behind a `UnitCancellation` or a `UnitIssue`; otherwise null. */
   fundTax?: TransactionFundTax | null;
   /** fund-tax R42: the quarter whose tax this money paid, or refunded; otherwise null. */
-  fundTaxPayment?: { managedFundId: string; fundTaxQuarterId: string } | null;
+  fundTaxPayment?: {
+    managedFundId: string;
+    difference: number;
+    differenceReason: string | null;
+    /** `amount` is above 0 for a tax and below 0 for a refund. */
+    quarters: { fundTaxQuarterId: string; taxYear: number; quarter: number; amount: number }[];
+  } | null;
 };
 
 /** fund-tax R42. */

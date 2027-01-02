@@ -68,16 +68,26 @@ internal static class FundTaxQuarterWrites
         return quarter;
     }
 
-    /// <summary>400 under the empty key for a step that the status refuses.</summary>
-    public static void Apply(Action step)
+    /// <summary>400 under the empty key for a step that the status refuses, and under the field of a value that is refused.</summary>
+    public static void Apply(Action step) => Apply<object?>(() =>
+    {
+        step();
+        return null;
+    });
+
+    public static T Apply<T>(Func<T> step)
     {
         try
         {
-            step();
+            return step();
         }
         catch (FundTaxQuarterStatusException exception)
         {
             throw ManagedFundRules.Error(string.Empty, exception.Message);
+        }
+        catch (FundTaxPaymentFieldException exception)
+        {
+            throw ManagedFundRules.Error(exception.Field, exception.Message);
         }
     }
 }

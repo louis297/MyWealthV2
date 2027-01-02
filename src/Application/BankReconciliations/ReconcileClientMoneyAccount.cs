@@ -436,10 +436,9 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                                            select (int?)line.ClientMoneyAccountId).FirstOrDefault()
                                         // Fund-tax R35: and the tax of its unit holders.
                                         : transaction.SourceKind == TransactionSourceKind.FundTaxPayment
-                                            ? (from quarter in db.FundTaxQuarters.IgnoreQueryFilters()
-                                               join line in db.BankStatementLines.IgnoreQueryFilters()
-                                                   on quarter.PaymentStatementLineId equals (int?)line.Id
-                                               where quarter.TenantId == tenantId && quarter.PublicId == transaction.SourcePublicId
+                                            ? (from payment in db.FundTaxPayments.IgnoreQueryFilters()
+                                               join line in db.BankStatementLines.IgnoreQueryFilters() on payment.StatementLineId equals line.Id
+                                               where payment.TenantId == tenantId && payment.PublicId == transaction.SourcePublicId
                                                select (int?)line.ClientMoneyAccountId).FirstOrDefault()
                                             : null
                 })
@@ -486,7 +485,7 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                 .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId
                               && row.PaymentStatus == FundTaxPaymentStatus.Due && row.TaxPayable > 0m
                               && db.ManagedFunds.IgnoreQueryFilters().Any(fund => fund.Id == fundId && fund.BaseCurrency == currency))
-                .SumAsync(row => row.TaxPayable, cancellationToken) ?? 0m;
+                .SumAsync(row => row.TaxPayable - row.PaidAmount, cancellationToken) ?? 0m;
         }
 
         var inFlight = await db.OutgoingPayments.IgnoreQueryFilters().AsNoTracking()

@@ -12,6 +12,8 @@ const sources = Object.entries(
     { query: "?raw", import: "default", eager: true },
   ),
 ).map(([file, text]) => [file, text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s+/g, " ")]);
+// The form "Record the payment" is of another cut, and fundTaxWords.test.ts reads its sums (FT39).
+const sums = "./fundTaxPaymentSums.ts";
 const found = (pattern: RegExp) => sources.flatMap(([file, text]) => [...text.matchAll(pattern)].map((match) => `${file}: ${match[0]}`));
 
 describe("the pages of the tax year of a fund (adviser-portal-fund-tax-statements TS40)", () => {
@@ -36,7 +38,7 @@ describe("the pages of the tax year of a fund (adviser-portal-fund-tax-statement
     ].join("|");
     expect(found(new RegExp(`\\.(?:${figure})\\)?\\s+[-+*/]\\s+[\\w(]`, "g"))).toEqual([]);
     expect(found(new RegExp(`[\\w)]\\s+[-+*/]\\s+\\(?(?:\\w+\\??\\.)+(?:${figure})\\b`, "g"))).toEqual([]);
-    expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b|new Date\(|toLocale\w*\(/g)).toEqual([]);
+    expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b|new Date\(|toLocale\w*\(/g).filter((place) => !place.startsWith(sums))).toEqual([]);
   });
 
   it("say of no file that it was filed, but that the platform does not know it", () => {

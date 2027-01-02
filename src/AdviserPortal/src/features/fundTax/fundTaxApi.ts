@@ -6,6 +6,22 @@ import type { PagedList } from "@/shared/types/page";
 /** fund-income R21: the day whose income is not worked out, and the Instruments that nobody classified for its tax year. */
 export type FundIncomeWait = { date: string; instruments: { instrumentId: string; symbol: string; name: string }[] };
 
+/** fund-income R28: a dividend that became known after the income of the last PIE day was stored, so that no day counts it. */
+export type UncountedDividend = {
+  corporateActionId: string;
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  accountId: string;
+  accountName: string;
+  exDay: string;
+  /** Of the three amounts. */
+  currency: string;
+  grossAmount: number;
+  imputationCredit: number;
+  foreignTax: number;
+};
+
 /** fund-income R28: the tax settings of a fund. The fields of its later cuts are not read here. */
 export type FundTaxSettings = {
   id: string;
@@ -16,6 +32,8 @@ export type FundTaxSettings = {
   calculationOption: string;
   incomeThrough: string | null;
   waitingFor: FundIncomeWait | null;
+  /** Empty for a fund with no last PIE day, and until the income of that day is worked out. */
+  uncountedDividends: UncountedDividend[];
   statedBy: { id: string; name: string };
   statedAt: string;
   /** fund-limits R24, R34: the last day for which the firm states the fund as one, null without one, and who stated that day. */
@@ -126,13 +144,33 @@ export type FundTaxQuarterSummary = {
   taxPayable: number | null;
   appliedDay: string | null;
   paymentStatus: string;
+  /** The size of what is left of `taxPayable`. Null until the quarter is applied. */
+  outstanding: number | null;
   /** The last day of the month after the quarter, and of the second month after it. */
   paymentDueOn: string;
   adjustmentDueOn: string;
+  rowVersion: string;
 };
 
-/** fund-tax R40, §8.1: a fund tax quarter as its page reads it. The counts and the units are null until it is applied. */
-export type FundTaxQuarter = FundTaxQuarterSummary & {
+/** fund-tax R29, R40, R46: a line of the bank that settled some of a quarter. No amount has a sign but `difference`. */
+export type FundTaxPaymentRecord = {
+  id: string;
+  /** What it settled of this quarter. */
+  amount: number;
+  statementLineId: string;
+  transactionId: string;
+  lineAmount: number;
+  /** Above 0 the fund paid more, or received less, than what was settled. */
+  difference: number;
+  differenceReason: string | null;
+  quarterCount: number;
+  recordedBy: { id: string; name: string };
+  recordedAt: string;
+};
+
+/** fund-tax R40, §8.1: a fund tax quarter as its page reads it. The counts and the units are null until it is applied. What is outstanding
+ * is in its `payment`. */
+export type FundTaxQuarter = Omit<FundTaxQuarterSummary, "outstanding"> & {
   managedFundId: string;
   incompleteDays: string[];
   release: { reason: string; by: { id: string; name: string }; at: string } | null;
@@ -156,15 +194,15 @@ export type FundTaxQuarter = FundTaxQuarterSummary & {
     status: string;
     amount: number | null;
     direction: string | null;
-    statementLineId: string | null;
-    transactionId: string | null;
-    recordedBy: { id: string; name: string } | null;
+    outstanding: number | null;
+    /** When nothing was outstanding any more. */
     recordedAt: string | null;
+    /** The oldest first. */
+    records: FundTaxPaymentRecord[];
   };
   workedOutAt: string;
   /** The steps it takes now, the same for every role. */
   allowed: string[];
-  rowVersion: string;
 };
 
 /** fund-tax R40, §8.1: the tax of one Account for a quarter. The fields from `outcome` on are null until the quarter is applied. */
@@ -503,9 +541,15 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, quarterId }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/exit-notices`, method: "POST" }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
-    // fund-tax R29. It posts a Transaction on the account of the fund and matches the line of the bank.
-    recordFundTaxPayment: builder.mutation<void, { fundId: string; quarterId: string; body: { statementLineId: string; rowVersion: string } }>({
-      query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/record-payment`, method: "POST", body }),
+    // fund-tax R29, R46. It posts a Transaction on the account of the fund and matches the line of the bank.
+    recordFundTaxPayment: builder.mutation<
+      void,
+      {
+        fundId: string;
+        body: { statementLineId: string; quarters: { quarterId: string; amount: number; rowVersion: string }[]; differenceReason?: string };
+      }
+    >({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-payments`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund", "StatementLine", "Transaction", "Account"]),
     }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({

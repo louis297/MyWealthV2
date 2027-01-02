@@ -31,7 +31,7 @@ function NoTaxSettings() {
 }
 
 /** What an open quarter waits for, after its name, and whether that is a person. */
-function waitOf({ status, taxPayable }: FundTaxQuarterSummary, currency: string): { words: string; isPerson: boolean } {
+function waitOf({ status, taxPayable, outstanding }: FundTaxQuarterSummary, currency: string): { words: string; isPerson: boolean } {
   if (status === "Held") {
     return { words: " is held: a person releases it.", isPerson: true };
   }
@@ -41,7 +41,7 @@ function waitOf({ status, taxPayable }: FundTaxQuarterSummary, currency: string)
   return {
     words: (taxPayable ?? 0) < 0
       ? ": a refund from Inland Revenue is not recorded as received."
-      : `: ${formatMoney(taxPayable ?? 0, currency, 2)} to pay to Inland Revenue is not recorded as paid.`,
+      : `: ${formatMoney(outstanding ?? 0, currency, 2)} to pay to Inland Revenue is not recorded as paid.`,
     isPerson: true,
   };
 }

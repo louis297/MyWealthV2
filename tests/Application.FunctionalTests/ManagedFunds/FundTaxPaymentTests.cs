@@ -39,9 +39,20 @@ public class FundTaxPaymentTests : TestBase
     private static async Task<HttpResponseMessage> RecordAsync(FundTaxWorld world, Guid lineId, string? token = null, string? rowVersion = null)
     {
         var quarter = await QuarterAsync(world);
-        return await FundTaxHttp.RecordAsync(
-            token ?? world.Admin, world.FundId, quarter.PublicId,
-            new { statementLineId = lineId, rowVersion = rowVersion ?? Convert.ToBase64String(quarter.RowVersion) });
+        return await FundTaxHttp.PayAsync(
+            token ?? world.Admin, world.FundId,
+            new
+            {
+                statementLineId = lineId,
+                quarters = new[]
+                {
+                    new
+                    {
+                        quarterId = quarter.PublicId, amount = Math.Abs(quarter.TaxPayable!.Value),
+                        rowVersion = rowVersion ?? Convert.ToBase64String(quarter.RowVersion)
+                    }
+                }
+            });
     }
 
     private static async Task ShouldRecordAsync(FundTaxWorld world, Guid lineId)
@@ -65,10 +76,13 @@ public class FundTaxPaymentTests : TestBase
         await ShouldRecordAsync(world, line.PublicId);
 
         var quarter = await QuarterAsync(world);
-        (quarter.PaymentStatus, quarter.PaymentStatementLineId, quarter.PaymentRecordedByUserId is null).ShouldBe((FundTaxPaymentStatus.Recorded, line.Id, false));
-        var posted = await FundTaxDb.TransactionAsync(quarter.PaymentTransactionId!.Value);
+        (quarter.PaymentStatus, quarter.PaidAmount).ShouldBe((FundTaxPaymentStatus.Recorded, 120.53m));
+        var recorded = (await FundTaxDb.PaymentsAsync(world.FundId)).ShouldHaveSingleItem();
+        (recorded.StatementLineId, recorded.Amount, recorded.Difference).ShouldBe((line.Id, 120.53m, 0m));
+        recorded.Parts.Select(part => (part.FundTaxQuarterId, part.Amount)).ShouldBe([(quarter.Id, 120.53m)]);
+        var posted = await FundTaxDb.TransactionAsync(recorded.TransactionId);
         (posted.Type, posted.Memo, posted.SourceKind, posted.SourcePublicId)
-            .ShouldBe((TransactionType.TransferOut, "PIE tax", TransactionSourceKind.FundTaxPayment, quarter.PublicId));
+            .ShouldBe((TransactionType.TransferOut, "PIE tax", TransactionSourceKind.FundTaxPayment, recorded.PublicId));
         posted.CashLegs.Select(leg => (leg.Role, leg.Amount)).ShouldBe([(CashLegRole.Principal, -120.53m)]);
         var detail = posted.PaymentDetail.ShouldNotBeNull();
         (detail.ValueDate, detail.PayeeName, detail.Reference).ShouldBe((Today, "Inland Revenue", "PIE 2022 Q3"));
@@ -76,16 +90,19 @@ public class FundTaxPaymentTests : TestBase
         (await ReservedAsync(world)).ShouldBe(reserved - 120.53m);
 
         line = await BankFeedHttp.LineAsync(line.OutsideId);
-        (line.Status, line.MatchMethod, line.FundTaxQuarterId, line.MatchedTransactionId, line.LastAction)
-            .ShouldBe((BankStatementLineStatus.Matched, StatementLineMatchMethod.FundTaxPayment, quarter.Id, posted.Id, StatementLineAction.Matched));
+        (line.Status, line.MatchMethod, line.FundTaxPaymentId, line.MatchedTransactionId, line.LastAction)
+            .ShouldBe((BankStatementLineStatus.Matched, StatementLineMatchMethod.FundTaxPayment, recorded.Id, posted.Id, StatementLineAction.Matched));
         var item = await FundTaxHttp.QuarterAsync(world.Admin, world.FundId, quarter.PublicId);
         var payment = item.GetProperty("payment");
         (FundHttp.Text(payment, "status"), FundTaxHttp.Number(payment, "amount"), FundHttp.Text(payment, "direction"))
             .ShouldBe(("Recorded", 120.53m, "ToInlandRevenue"));
-        (payment.GetProperty("statementLineId").GetGuid(), payment.GetProperty("transactionId").GetGuid()).ShouldBe((line.PublicId, posted.PublicId));
-        FundHttp.Text(payment.GetProperty("recordedBy"), "name").ShouldBe("Tess Admin");
+        FundTaxHttp.Fields(payment).ShouldContain("records");
+        var record = payment.GetProperty("records").EnumerateArray().ShouldHaveSingleItem();
+        (record.GetProperty("statementLineId").GetGuid(), record.GetProperty("transactionId").GetGuid()).ShouldBe((line.PublicId, posted.PublicId));
+        FundHttp.Text(record.GetProperty("recordedBy"), "name").ShouldBe("Tess Admin");
         item.GetProperty("allowed").EnumerateArray().Select(step => step.GetString()).ShouldBe(["MakeExitNotices"]);
-        (await StatementLineHttp.GetAsync(world.Admin, line.PublicId)).GetProperty("fundTaxQuarterId").GetGuid().ShouldBe(quarter.PublicId);
+        (await StatementLineHttp.GetAsync(world.Admin, line.PublicId)).GetProperty("fundTaxQuarterIds").EnumerateArray()
+            .Select(id => id.GetGuid()).ShouldBe([quarter.PublicId]);
 
         // R29: the entry is no hand's to reverse, and the payment is recorded once.
         (await TenantHttp.Send(HttpMethod.Post, $"/transactions/{posted.PublicId}/reverse", world.Admin, new { }))
@@ -164,7 +181,7 @@ public class FundTaxPaymentTests : TestBase
         var receipt = await LineAsync(bank, 51.87m, BankLineDirection.Credit);
         await ShouldRecordAsync(world, receipt.PublicId);
 
-        var posted = await FundTaxDb.TransactionAsync((await QuarterAsync(world)).PaymentTransactionId!.Value);
+        var posted = await FundTaxDb.TransactionAsync((await FundTaxDb.PaymentsAsync(world.FundId)).Single().TransactionId);
         (posted.Type, posted.Memo, posted.CashLegs.Single().Amount, posted.BankReceiptDetail!.PayerName)
             .ShouldBe((TransactionType.TransferIn, "PIE tax refund", 51.87m, "Inland Revenue"));
         (await ReservedAsync(world)).ShouldBe(reserved);
@@ -212,8 +229,8 @@ public class FundTaxPaymentTests : TestBase
         const string cannot = "This line cannot pay the tax of a fund.";
 
         await FundHttp.ShouldRefuseAsync(
-            await RecordAsync(world, (await LineAsync(bank, 100m)).PublicId), "StatementLineId",
-            "The line is 100.00 NZD and the tax of this quarter is 120.53 NZD.");
+            await RecordAsync(world, (await LineAsync(bank, 100m)).PublicId), "Quarters",
+            "The line is 100.00 NZD, and a payment settles at most 1.00 NZD more than its line. These amounts are 120.53 NZD.");
         await FundHttp.ShouldRefuseAsync(
             await RecordAsync(world, (await LineAsync(bank, 120.53m, BankLineDirection.Credit)).PublicId), "StatementLineId", cannot);
         await FundHttp.ShouldRefuseAsync(await RecordAsync(world, (await LineAsync(clientMoney)).PublicId), "StatementLineId", cannot);
@@ -225,8 +242,6 @@ public class FundTaxPaymentTests : TestBase
         (await RecordAsync(world, line, rowVersion: "AAAAAAAAAAE=")).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await RecordAsync(world, line, world.Fund.Officer)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await RecordAsync(world, line, south.Admin)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await FundTaxHttp.RecordAsync(world.Admin, world.FundId, (await QuarterAsync(world)).PublicId, new { rowVersion = "AAAAAAAAAAE=" }))
-            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await PricingErrorDb.CloseAsync(world.CashAccountId);
         await FundHttp.ShouldRefuseAsync(await RecordAsync(world, line), string.Empty, "The fund has no open account in NZD.");
         await PricingErrorDb.CloseAsync(world.CashAccountId, AccountStatus.Open);

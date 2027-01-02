@@ -66,7 +66,9 @@ public class GetFundTaxQuartersQueryHandler(IApplicationDbContext db, ICurrentUs
                 .. rows.Select(row => new FundTaxQuarterSummaryDto(
                     row.Quarter.PublicId, row.Quarter.TaxYear, row.Quarter.Quarter, row.Quarter.From, row.Quarter.To, row.Quarter.Status.ToString(),
                     row.Quarter.Complete, row.LineCount, row.Quarter.AttributedAmount, row.Quarter.TaxPayable, row.Quarter.AppliedDay,
-                    row.Quarter.PaymentStatus.ToString(), FundTaxRules.PaymentDueOn(row.Quarter.To), FundTaxRules.AdjustmentDueOn(row.Quarter.To)))
+                    row.Quarter.PaymentStatus.ToString(), row.Quarter.TaxPayable is null ? null : row.Quarter.Outstanding,
+                    FundTaxRules.PaymentDueOn(row.Quarter.To), FundTaxRules.AdjustmentDueOn(row.Quarter.To),
+                    Convert.ToBase64String(row.Quarter.RowVersion ?? [])))
             ],
             Page = request.Page,
             PageSize = request.PageSize,

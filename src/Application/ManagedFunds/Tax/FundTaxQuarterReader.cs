@@ -34,7 +34,7 @@ internal static class FundTaxQuarterReader
         await Of(db, fund).SingleOrDefaultAsync(row => row.PublicId == quarterId, cancellationToken)
         ?? throw new NotFoundException("Fund tax quarter", quarterId);
 
-    /// <summary>R40, §8.1: a quarter with its totals, its release and its payment.</summary>
+    /// <summary>R40, §8.1: a quarter with its totals, its release and its payments.</summary>
     public static async Task<FundTaxQuarterDto> ItemAsync(
         IApplicationDbContext db, ManagedFund fund, FundTaxQuarter quarter, CancellationToken cancellationToken)
     {
@@ -48,16 +48,31 @@ internal static class FundTaxQuarterReader
             .OrderBy(row => row.Date)
             .Select(row => row.Date)
             .ToListAsync(cancellationToken);
-        var personIds = new[] { quarter.ReleasedByUserId, quarter.PaymentRecordedByUserId }.OfType<int>().ToList();
+        var records = await (
+                from part in db.FundTaxPaymentParts.IgnoreQueryFilters()
+                join payment in db.FundTaxPayments.IgnoreQueryFilters() on part.FundTaxPaymentId equals payment.Id
+                join line in db.BankStatementLines.IgnoreQueryFilters() on payment.StatementLineId equals line.Id
+                join transaction in db.Transactions.IgnoreQueryFilters() on payment.TransactionId equals transaction.Id
+                where part.FundTaxQuarterId == quarter.Id
+                orderby payment.Id
+                select new
+                {
+                    payment.PublicId,
+                    part.Amount,
+                    LineId = line.PublicId,
+                    TransactionId = transaction.PublicId,
+                    LineAmount = line.Amount,
+                    payment.Difference,
+                    payment.DifferenceReason,
+                    QuarterCount = payment.Parts.Count,
+                    payment.RecordedByUserId,
+                    payment.RecordedAt
+                })
+            .ToListAsync(cancellationToken);
+        var personIds = records.Select(row => (int?)row.RecordedByUserId).Append(quarter.ReleasedByUserId).OfType<int>().Distinct().ToList();
         var people = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(user => personIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => new UnitPricePersonDto(user.PublicId, user.Name), cancellationToken);
-        var statementLineId = await db.BankStatementLines.IgnoreQueryFilters()
-            .Where(row => row.Id == quarter.PaymentStatementLineId)
-            .Select(row => (Guid?)row.PublicId).SingleOrDefaultAsync(cancellationToken);
-        var transactionId = await db.Transactions.IgnoreQueryFilters()
-            .Where(row => row.Id == quarter.PaymentTransactionId)
-            .Select(row => (Guid?)row.PublicId).SingleOrDefaultAsync(cancellationToken);
 
         int? CountOf(FundTaxLineOutcome outcome) =>
             quarter.Status == FundTaxQuarterStatus.Applied ? lines.Count(line => line.Outcome == outcome) : null;
@@ -74,17 +89,23 @@ internal static class FundTaxQuarterReader
                 : null,
             fund.BaseCurrency.Trim(), lines.Count, quarter.AttributedAmount, totals, quarter.TaxPayable, quarter.AppliedDay, quarter.Price,
             quarter.AppliedAt, quarter.PaymentStatus.ToString(), FundTaxRules.PaymentDueOn(quarter.To), FundTaxRules.AdjustmentDueOn(quarter.To),
-            Payment(quarter, statementLineId, transactionId, quarter.PaymentRecordedByUserId is { } by ? people[by] : null),
+            Payment(
+                quarter,
+                [
+                    .. records.Select(row => new FundTaxPaymentRecordDto(
+                        row.PublicId, Math.Abs(row.Amount), row.LineId, row.TransactionId, row.LineAmount, row.Difference, row.DifferenceReason,
+                        row.QuarterCount, people[row.RecordedByUserId], row.RecordedAt))
+                ]),
             quarter.WorkedOutAt, [.. quarter.Allowed.Select(step => step.ToString())], Convert.ToBase64String(quarter.RowVersion ?? []));
     }
 
-    /// <summary>R29: the size of the tax and which way it goes, when there is any.</summary>
-    private static FundTaxPaymentDto Payment(FundTaxQuarter quarter, Guid? statementLineId, Guid? transactionId, UnitPricePersonDto? recordedBy) =>
+    /// <summary>R29: the size of the tax, which way it goes and what is left of it, when there is any.</summary>
+    private static FundTaxPaymentDto Payment(FundTaxQuarter quarter, IReadOnlyList<FundTaxPaymentRecordDto> records) =>
         quarter.TaxPayable is { } payable and not 0m
             ? new FundTaxPaymentDto(
-                quarter.PaymentStatus.ToString(), Math.Abs(payable), payable > 0m ? "ToInlandRevenue" : "FromInlandRevenue", statementLineId,
-                transactionId, recordedBy, quarter.PaymentRecordedAt)
-            : new FundTaxPaymentDto(quarter.PaymentStatus.ToString(), null, null, null, null, null, null);
+                quarter.PaymentStatus.ToString(), Math.Abs(payable), payable > 0m ? "ToInlandRevenue" : "FromInlandRevenue", quarter.Outstanding,
+                quarter.PaymentRecordedAt, records)
+            : new FundTaxPaymentDto(quarter.PaymentStatus.ToString(), null, null, null, null, records);
 
     /// <summary>The names of a comma-separated filter that is validated.</summary>
     public static List<TEnum> Parse<TEnum>(string? names)

@@ -1569,13 +1569,18 @@ public class TenantCompositeKeysSchemaTests
             UPDATE [FundTaxQuarters]
             SET [Complete] = 0, [ReleaseReason] = N'Note', [ReleasedByUserId] = @{p}_adviser, [ReleasedAt] = SYSDATETIMEOFFSET() WHERE [Id] = @tquarter;
             """),
-        ("FK_FundTaxQuarters_BankStatementLines_TenantId_PaymentStatementLineId", "BankStatementLines",
-            OwnUnitRows() + FundTaxQuarterRow() + AppliedQuarter() + ClientMoney("@{p}_tenant", "cma") + StatementLineRow("@{p}_tenant") + PaidQuarter()),
-        ("FK_FundTaxQuarters_Transactions_TenantId_PaymentTransactionId", "Transactions",
-            OwnUnitRows() + FundTaxQuarterRow() + AppliedQuarter() + ClientMoney("@a_tenant", "cma") + StatementLineRow() + PaidQuarter("@{p}_buy")),
-        ("FK_FundTaxQuarters_Users_TenantId_PaymentRecordedByUserId", "Users",
-            OwnUnitRows() + FundTaxQuarterRow() + AppliedQuarter() + ClientMoney("@a_tenant", "cma") + StatementLineRow()
-            + PaidQuarter(recordedBy: "@{p}_adviser")),
+        ("FK_FundTaxPayments_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ClientMoney("@a_tenant", "cma") + StatementLineRow() + ManagedFundRow("{p}") + FundTaxPaymentRow(fund: "@{p}_fund")),
+        ("FK_FundTaxPayments_BankStatementLines_TenantId_StatementLineId", "BankStatementLines",
+            OwnFundRow() + ClientMoney("@{p}_tenant", "cma") + StatementLineRow("@{p}_tenant") + FundTaxPaymentRow()),
+        ("FK_FundTaxPayments_Transactions_TenantId_TransactionId", "Transactions",
+            OwnFundRow() + ClientMoney("@a_tenant", "cma") + StatementLineRow() + FundTaxPaymentRow(transaction: "@{p}_buy")),
+        ("FK_FundTaxPayments_Users_TenantId_RecordedByUserId", "Users",
+            OwnFundRow() + ClientMoney("@a_tenant", "cma") + StatementLineRow() + FundTaxPaymentRow(recordedBy: "@{p}_adviser")),
+        ("FK_FundTaxPaymentParts_FundTaxPayments_TenantId_FundTaxPaymentId", "FundTaxPayments",
+            OwnUnitRows() + FundTaxQuarterRow() + OtherFundTaxPaymentRows() + FundTaxPaymentPartRow()),
+        ("FK_FundTaxPaymentParts_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters",
+            OwnFundRow() + ClientMoney("@a_tenant", "cma") + StatementLineRow() + FundTaxPaymentRow() + OtherFundTaxLineRows() + FundTaxPaymentPartRow()),
         ("FK_FundTaxLines_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters",
             OtherFundValuationRows() + FundTaxQuarterRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun") + FundTaxLineRow()),
         ("FK_FundTaxLines_Accounts_TenantId_AccountId", "Accounts",
@@ -1599,12 +1604,12 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [FundValuationLines] ([TenantId], [FundValuationId], [Kind], [AccountId], [FundTaxQuarterId], [Currency], [Amount], [Status], [Value])
             VALUES (@a_tenant, @own_fvaluation, 8, @a_brokerage, @tquarter, 'NZD', 5, 0, 5);
             """),
-        ("FK_BankStatementLines_FundTaxQuarters_TenantId_FundTaxQuarterId", "FundTaxQuarters",
-            ClientMoney("@a_tenant", "cma") + OtherFundTaxLineRows() + StatementLineRow() + """
+        ("FK_BankStatementLines_FundTaxPayments_TenantId_FundTaxPaymentId", "FundTaxPayments",
+            OtherFundTaxPaymentRows() + ClientMoney("@a_tenant", "own_cma", "NZD") + StatementLineRow(bank: "@own_cma", variable: "own_sline") + """
             UPDATE [BankStatementLines]
             SET [Status] = 1, [MatchMethod] = 12, [MatchedAt] = SYSDATETIMEOFFSET(), [MatchedAccountId] = @a_brokerage, [MatchedTransactionId] = @a_buy,
-                [FundTaxQuarterId] = @tquarter
-            WHERE [Id] = @sline;
+                [FundTaxPaymentId] = @tpayment
+            WHERE [Id] = @own_sline;
             """),
         ("FK_PricingErrorDeals_FundTaxLines_TenantId_FundTaxLineId", "FundTaxLines",
             OwnDealOfAnErrorRows() + OtherFundTaxLineRows() + """
@@ -1784,22 +1789,34 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
-    private static string PaidQuarter(string transaction = "@a_buy", string recordedBy = "@a_adviser") => $"""
-        UPDATE [FundTaxQuarters]
-        SET [PaymentStatus] = 2, [PaymentStatementLineId] = @sline, [PaymentTransactionId] = {transaction}, [PaymentRecordedByUserId] = {recordedBy},
-            [PaymentRecordedAt] = SYSDATETIMEOFFSET()
-        WHERE [Id] = @tquarter;
+    /// <summary>A payment of the line <c>@sline</c> in <c>@tpayment</c> (script 0116).</summary>
+    private static string FundTaxPaymentRow(
+        string tenant = "@a_tenant", string fund = "@own_fund", string transaction = "@a_buy", string recordedBy = "@a_adviser") => $"""
+        INSERT INTO [FundTaxPayments]
+            ([PublicId], [TenantId], [ManagedFundId], [StatementLineId], [TransactionId], [Amount], [Difference], [RecordedByUserId], [RecordedAt])
+        VALUES (NEWID(), {tenant}, {fund}, @sline, {transaction}, 5, 0, {recordedBy}, SYSDATETIMEOFFSET());
+        DECLARE @tpayment int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A payment (<c>@tpayment</c>) of the tenant that owns the parent row.</summary>
+    private static string OtherFundTaxPaymentRows() =>
+        ManagedFundRow("{p}") + ClientMoney("@{p}_tenant", "cma") + StatementLineRow("@{p}_tenant")
+        + FundTaxPaymentRow("@{p}_tenant", "@{p}_fund", "@{p}_buy", "@{p}_adviser");
+
+    private static string FundTaxPaymentPartRow() => """
+        INSERT INTO [FundTaxPaymentParts] ([TenantId], [FundTaxPaymentId], [FundTaxQuarterId], [Amount]) VALUES (@a_tenant, @tpayment, @tquarter, 5);
 
         """;
 
     /// <summary>A line of the bank account <c>@cma</c> that nobody handled, in <c>@sline</c>.</summary>
-    private static string StatementLineRow(string tenant = "@a_tenant") => $"""
+    private static string StatementLineRow(string tenant = "@a_tenant", string bank = "@cma", string variable = "sline") => $"""
         INSERT INTO [BankStatementLines]
             ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency],
              [ReceivedAt], [Status], [Created], [CreatedBy])
-        VALUES (NEWID(), {tenant}, @cma, N'simulator', CONVERT(nvarchar(100), NEWID()), '2026-11-25', 1, 5, 'NZD',
+        VALUES (NEWID(), {tenant}, {bank}, N'simulator', CONVERT(nvarchar(100), NEWID()), '2026-11-25', 1, 5, 'NZD',
                 SYSDATETIMEOFFSET(), 0, SYSDATETIMEOFFSET(), N'test');
-        DECLARE @sline int = SCOPE_IDENTITY();
+        DECLARE @{variable} int = SCOPE_IDENTITY();
 
         """;
 
@@ -3137,7 +3154,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines", "InlandRevenueFiles", "FundUpdateSettings", "FundTargetInvestmentMixes", "FundUpdateReleases", "FundLimitChecks", "FundLimitBreaches"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines", "StoredValuationLines", "FundTaxSettings", "FundIncomes", "FundIncomeLines", "CustomerInvestorRateNotices", "FundAttributions", "FundTaxQuarters", "FundTaxLines", "FundTaxPayments", "InlandRevenueFiles", "FundUpdateSettings", "FundTargetInvestmentMixes", "FundUpdateReleases", "FundLimitChecks", "FundLimitBreaches"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

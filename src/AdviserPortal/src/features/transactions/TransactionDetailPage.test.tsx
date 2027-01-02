@@ -1337,10 +1337,31 @@ describe("TransactionDetailPage of the tax of a fund (adviser-portal-fund-tax FT
     expect(within(root).getByText(sentence)).toBeInTheDocument();
     expect(screen.queryByText(other)).not.toBeInTheDocument();
     expect(within(root).getByText("A recorded tax payment is corrected by an adjustment.")).toBeInTheDocument();
-    expect(within(root).getByRole("link", { name: "Tax quarter" })).toHaveAttribute("href", quarterPage);
+    expect(within(root).getByRole("link", { name: "Quarter 3 of tax year 2028" })).toHaveAttribute("href", quarterPage);
+    expect(root).not.toHaveTextContent(/120\.53|difference/);
     expect(await section(ofBank)).toHaveTextContent("IRD 2028Q3");
     expect(screen.getByText("Source: Tax payment of a managed fund")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("names every quarter of one payment with its amount, and the difference with its reason", async () => {
+    const other = "9c1b7c52-9a40-4d18-b6f3-0c5d2e8a7f42";
+    show(taxPaymentTransaction({
+      fundTaxPayment: {
+        managedFundId: fundId, difference: -0.34, differenceReason: "Interest of Inland Revenue.",
+        quarters: [
+          { fundTaxQuarterId: quarterId, taxYear: 2028, quarter: 3, amount: 120.53 },
+          { fundTaxQuarterId: other, taxYear: 2028, quarter: 4, amount: -51.87 },
+        ],
+      },
+    }));
+
+    const root = await section("Fund tax payment");
+    expect(within(root).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Quarter 3 of tax year 2028: 120.53 NZD", "Quarter 4 of tax year 2028: -51.87 NZD",
+    ]);
+    expect(within(root).getByRole("link", { name: "Quarter 4 of tax year 2028" })).toHaveAttribute("href", `${T}/quarters/${other}`);
+    expect(root).toHaveTextContent("The bank's line has a difference of 0.34 NZD from these amounts: Interest of Inland Revenue.");
   });
 
   it("has neither section on another deal in units", async () => {

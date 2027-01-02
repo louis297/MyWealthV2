@@ -15,6 +15,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
 | 2027-01-02 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
+| 2027-01-02 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
+| 2027-01-02 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-02 | [API design](api-design.md) | accepted | . |
 | 2027-01-02 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | accepted | backoffice |
@@ -29,6 +31,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2027-01-02 | [Database design](database-design.md) | draft | . |
 | 2027-01-02 | [Domain model](domain-model.md) | accepted | . |
+| 2027-01-02 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2027-01-02 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2027-01-02 | [Corporate actions](features/corporate-actions.md) | accepted | features |
 | 2027-01-02 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
@@ -48,6 +51,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund](features/rich-seed-fund-tax.md) | accepted | features |
 | 2027-01-02 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2027-01-02 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
+| 2027-01-02 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2027-01-02 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2027-01-02 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2027-01-02 | [Function plan](function-plan.md) | draft | . |
@@ -59,10 +63,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
-| 2027-01-01 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | accepted | adviser-portal |
-| 2027-01-01 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
@@ -91,7 +93,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Future plans](future-plans.md) | note | . |
 | 2026-12-29 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-28 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
-| 2026-12-28 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-28 | [Closed tax year](features/closed-tax-year.md) | accepted | features |
 | 2026-12-28 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-28 | [Customer statement](features/customer-statement.md) | accepted | features |
@@ -104,7 +105,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-28 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-28 | [Outbox](features/outbox.md) | accepted | features |
-| 2026-12-28 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Fees](adviser-portal/adviser-portal-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Ledger check](adviser-portal/adviser-portal-ledger-check.md) | accepted | adviser-portal |

@@ -364,6 +364,65 @@ public class FundIncomeTests : TestBase
         (await world.StoredAsync()).Select(row => (row.Date, Dividends(row).Count)).ShouldBe([(Friday, 0), (Saturday, 0), (Sunday, 1), (Monday, 0)]);
     }
 
+    /// <summary>R12, fund-limits R25: no day follows the last PIE day, so its income counts every dividend with an ex day through it, also one
+    /// that became effective after the fund valuation of that day was stored.</summary>
+    [Test]
+    public async Task OnTheLastPieDay_EveryDividendThatNoDayHasCounted_IsCounted()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.EndAsync(world.FundId, Sunday);
+        await FundIncomeDb.ClassifyAsync(world.Globex);
+        await world.RunAsync(Monday);
+        (await world.StoredAsync()).ShouldBeEmpty();
+        var late = await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, DateTimeOffset.UtcNow);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Monday, DateTimeOffset.UtcNow);
+        await FundDividends.InsertAsync(world.Usd, world.Acme, Friday, DateTimeOffset.UtcNow, notApplied: EntitlementReason.NoHolding);
+        await FundIncomeDb.ClassifyAsync(world.Globex, (2021, FifTreatment.Attributing));
+
+        await world.RunAsync(Tuesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => (row.Date, Dividends(row).Count)).ShouldBe([(Friday, 0), (Saturday, 0), (Sunday, 1)]);
+        var line = Dividends(stored[2]).Single();
+        (line.CorporateActionEntitlementId, line.ExDay, line.Amount).ShouldBe((late, Friday, 4_050m));
+    }
+
+    /// <summary>R12, R24, R28: a dividend that became known after the income of the last PIE day was stored changes nothing that is stored, and the
+    /// read of the tax settings lists it.</summary>
+    [Test]
+    public async Task ADividendLearnedAfterTheLastPieDay_IsListed_AndCountedOnNoDay()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.EndAsync(world.FundId, Sunday);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Saturday, FundValuationDb.At(Saturday, 0));
+        await world.RunAsync(Saturday);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, DateTimeOffset.UtcNow);
+        (await UncountedAsync()).ShouldBeEmpty();
+        await world.RunAsync(Monday);
+        (await UncountedAsync()).ShouldBeEmpty();
+        await FundDividends.InsertAsync(world.Usd, world.Acme, Sunday, DateTimeOffset.UtcNow);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Sunday, DateTimeOffset.UtcNow);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Monday, DateTimeOffset.UtcNow);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Thursday, DateTimeOffset.UtcNow);
+        await FundDividends.InsertAsync(world.Usd, world.Globex, Saturday, DateTimeOffset.UtcNow, notApplied: EntitlementReason.NoHolding);
+
+        await world.RunAsync(Tuesday);
+
+        (await world.StoredAsync()).Select(row => (row.Date, Dividends(row).Count)).ShouldBe([(Friday, 0), (Saturday, 1), (Sunday, 1)]);
+        var uncounted = await UncountedAsync();
+        uncounted.Select(row => (
+                FundHttp.Text(row, "symbol"), FundHttp.Text(row, "exDay"), FundHttp.Text(row, "currency"), row.GetProperty("grossAmount").GetDecimal(),
+                row.GetProperty("imputationCredit").GetDecimal(), row.GetProperty("foreignTax").GetDecimal()))
+            .ShouldBe([("ACME.SIM", "2021-03-07", "USD", 1_440m, 0m, 216m), ("KORU", "2021-03-07", "NZD", 3_000m, 1_050m, 0m)]);
+        uncounted.Select(row => (row.GetProperty("accountId").GetGuid(), row.GetProperty("instrumentId").GetGuid()))
+            .ShouldBe([(world.Usd, world.Acme), (world.Nzd, world.Koru)]);
+        var action = uncounted[1].GetProperty("corporateActionId").GetGuid();
+        (await FundChargeHttp.GetAsync(world.Admin, $"/corporate-actions/{action}")).GetProperty("id").GetGuid().ShouldBe(action);
+
+        async Task<List<JsonElement>> UncountedAsync() =>
+            [.. (await FundChargeHttp.GetAsync(world.Admin, FundIncomeHttp.SettingsPath(world.FundId))).GetProperty("uncountedDividends").EnumerateArray()];
+    }
+
     /// <summary>R17, R21: no rate row leaves a mark, and an Instrument that nobody classified holds the income, though the fund does not hold
     /// it at the start of the day.</summary>
     [Test]

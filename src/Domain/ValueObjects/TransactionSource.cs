@@ -214,16 +214,16 @@ public sealed class TransactionSource : ValueObject
         return new TransactionSource(TransactionSourceKind.FundTax, linePublicId);
     }
 
-    /// <summary>The source of what a managed fund paid Inland Revenue, or was refunded: the fund tax quarter's PublicId (fund-tax
-    /// R29).</summary>
-    public static TransactionSource FundTaxPayment(Guid quarterPublicId)
+    /// <summary>The source of what a managed fund paid Inland Revenue, or was refunded: the fund tax payment's PublicId (fund-tax
+    /// R29). One that was recorded before script 0116 has the PublicId of its quarter.</summary>
+    public static TransactionSource FundTaxPayment(Guid paymentPublicId)
     {
-        if (quarterPublicId == Guid.Empty)
+        if (paymentPublicId == Guid.Empty)
         {
-            throw new DomainException("A fund tax payment source needs the fund tax quarter's PublicId.");
+            throw new DomainException("A fund tax payment source needs the fund tax payment's PublicId.");
         }
 
-        return new TransactionSource(TransactionSourceKind.FundTaxPayment, quarterPublicId);
+        return new TransactionSource(TransactionSourceKind.FundTaxPayment, paymentPublicId);
     }
 
     /// <summary>The source as stored on a Transaction row.</summary>

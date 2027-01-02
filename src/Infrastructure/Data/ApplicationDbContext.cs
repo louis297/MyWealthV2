@@ -183,6 +183,12 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxLine> FundTaxLines =>
         Set<MyWealthV2.Domain.ManagedFunds.FundTaxLine>();
 
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxPayment> FundTaxPayments =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundTaxPayment>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxPaymentPart> FundTaxPaymentParts =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundTaxPaymentPart>();
+
     public DbSet<MyWealthV2.Domain.ManagedFunds.InlandRevenueFile> InlandRevenueFiles =>
         Set<MyWealthV2.Domain.ManagedFunds.InlandRevenueFile>();
 

@@ -16,12 +16,6 @@ namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
 [Parallelizable]
 public class FundLastPieDayTests : TestBase
 {
-    private static Task EndAsync(Guid fundId, DateOnly day) => FundIncomeDb.InDbAsync(db => db.FundTaxSettings.IgnoreQueryFilters()
-        .Where(row => db.ManagedFunds.IgnoreQueryFilters().Any(fund => fund.Id == row.ManagedFundId && fund.PublicId == fundId))
-        .ExecuteUpdateAsync(row => row.SetProperty(item => item.MultiRatePieTo, day)
-            .SetProperty(item => item.LastDayStatedByUserId, item => item.StatedByUserId)
-            .SetProperty(item => item.LastDayStatedByName, "Tess Admin").SetProperty(item => item.LastDayStatedAt, FundValuationDb.At(day))));
-
     /// <summary>The world with the income of the two days, 5,000.00 and -800.00, and the last PIE day on the second.</summary>
     private static async Task<FundTaxWorld> CreateAsync()
     {
@@ -29,7 +23,7 @@ public class FundLastPieDayTests : TestBase
         await world.RunAsync(Thursday);
         await FundIncomeDb.StateAsync(world.FundId, Wednesday);
         await FundTaxDb.AddIncomesAsync(world.FundId, (Wednesday, 5_000.00m, 350.00m, 0m, true), (Thursday, -800.00m, 0m, 0m, true));
-        await EndAsync(world.FundId, Thursday);
+        await FundIncomeDb.EndAsync(world.FundId, Thursday);
         return world;
     }
 
@@ -86,7 +80,7 @@ public class FundLastPieDayTests : TestBase
     {
         var world = await LaunchAsync();
         await FundIncomeDb.StateAsync(world.FundId, Wednesday);
-        await EndAsync(world.FundId, Thursday);
+        await FundIncomeDb.EndAsync(world.FundId, Thursday);
 
         await world.RunAsync(Sunday);
 
@@ -106,7 +100,7 @@ public class FundLastPieDayTests : TestBase
     {
         var world = await FundUpdateWorld.WithFiguresAsync();
         var last = new DateOnly(2000, 3, 29);
-        await EndAsync(world.FundId, last);
+        await FundIncomeDb.EndAsync(world.FundId, last);
         await FundIncomeDb.InDbAsync(db => db.ManagedFunds.IgnoreQueryFilters().Where(row => row.PublicId == world.FundId)
             .ExecuteUpdateAsync(row => row.SetProperty(item => item.IncomeThrough, last).SetProperty(item => item.AttributedThrough, last)));
 

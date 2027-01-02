@@ -198,8 +198,13 @@ public sealed record TransactionPricingErrorPaymentDto(Guid ManagedFundId, Guid 
 public sealed record TransactionFundTaxDto(
     Guid ManagedFundId, string ManagedFundName, Guid FundTaxQuarterId, Guid FundTaxLineId, int TaxYear, DateOnly From, DateOnly To, string Outcome);
 
-/// <summary>Fund-tax R42: the quarter behind what a fund paid Inland Revenue, or was refunded.</summary>
-public sealed record TransactionFundTaxPaymentDto(Guid ManagedFundId, Guid FundTaxQuarterId);
+/// <summary>Fund-tax R42: the payment of the tax of a managed fund to Inland Revenue, or its refund, with what it settled of each quarter and
+/// the difference of the bank's line (R46).</summary>
+public sealed record TransactionFundTaxPaymentDto(
+    Guid ManagedFundId, decimal Difference, string? DifferenceReason, IReadOnlyList<TransactionFundTaxPaymentQuarterDto> Quarters);
+
+/// <summary>Fund-tax R42: <c>Amount</c> is above 0 for a tax and below 0 for a refund.</summary>
+public sealed record TransactionFundTaxPaymentQuarterDto(Guid FundTaxQuarterId, int TaxYear, int Quarter, decimal Amount);
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>
 public sealed class TransactionExecutionDto

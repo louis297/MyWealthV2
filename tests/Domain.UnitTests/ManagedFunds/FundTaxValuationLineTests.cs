@@ -15,7 +15,7 @@ public class FundTaxValuationLineTests
         var quarter = Applied();
         quarter.Id = 61;
 
-        var line = FundValuationLine.ForTax(quarter, 12, "NZD");
+        var line = FundValuationLine.ForTax(quarter, 0m, 12, "NZD").ShouldNotBeNull();
 
         (line.TenantId, line.Kind, line.Side, line.AccountId, line.FundTaxQuarterId)
             .ShouldBe((quarter.TenantId, FundValuationLineKind.TaxPayable, FundValuationLineSide.Liability, 12, 61));
@@ -25,19 +25,29 @@ public class FundTaxValuationLineTests
     [Test]
     public void WhatTheFundIsOwed_IsAnAsset()
     {
-        var line = FundValuationLine.ForTax(AppliedCredits(), 12, "NZD");
+        var line = FundValuationLine.ForTax(AppliedCredits(), 0m, 12, "NZD").ShouldNotBeNull();
 
         (line.Kind, line.Side, line.Amount, line.Value)
             .ShouldBe((FundValuationLineKind.TaxReceivable, FundValuationLineSide.Asset, 51.87m, 51.87m));
     }
 
+    /// <summary>What is settled and booked is not owed any more.</summary>
+    [Test]
+    public void AQuarterThatIsSettledInPart_HasALineOfTheRest()
+    {
+        FundValuationLine.ForTax(Applied(), 100m, 12, "NZD").ShouldNotBeNull().Amount.ShouldBe(20.53m);
+        FundValuationLine.ForTax(AppliedCredits(), 50m, 12, "NZD").ShouldNotBeNull().Amount.ShouldBe(1.87m);
+        FundValuationLine.ForTax(Applied(), 120.53m, 12, "NZD").ShouldBeNull();
+        Should.Throw<DomainException>(() => FundValuationLine.ForTax(Applied(), 120.54m, 12, "NZD"));
+    }
+
     [Test]
     public void AQuarterWithNothingToPay_HasNoLine()
     {
-        Should.Throw<DomainException>(() => FundValuationLine.ForTax(WithOutcomes(), 12, "NZD"))
+        Should.Throw<DomainException>(() => FundValuationLine.ForTax(WithOutcomes(), 0m, 12, "NZD"))
             .Message.ShouldBe("Tax is owed for a quarter that is applied and has an amount to pay.");
         var empty = WorkedOut(inputs: []);
         empty.MarkApplied(Monday, Price, RunId, At);
-        Should.Throw<DomainException>(() => FundValuationLine.ForTax(empty, 12, "NZD"));
+        Should.Throw<DomainException>(() => FundValuationLine.ForTax(empty, 0m, 12, "NZD"));
     }
 }

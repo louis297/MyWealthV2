@@ -21,6 +21,7 @@ public sealed record FundTaxSettingsDto(
     DateOnly? IncomeThrough,
     DateOnly? AttributedThrough,
     FundIncomeWaitDto? WaitingFor,
+    IReadOnlyList<UncountedDividendDto> UncountedDividends,
     UnitPricePersonDto StatedBy,
     DateTimeOffset StatedAt,
     DateOnly? MultiRatePieTo,
@@ -34,6 +35,21 @@ public sealed record FundTaxSettingsDto(
 public sealed record FundIncomeWaitDto(DateOnly Date, IReadOnlyList<FundIncomeInstrumentDto> Instruments);
 
 public sealed record FundIncomeInstrumentDto(Guid InstrumentId, string Symbol, string Name);
+
+/// <summary>Fund-income R28: a dividend of a fund account that no day of income counts any more, because it became known after the income of
+/// the last PIE day was stored. The figures are those of the entitlement, in the currency of the dividend.</summary>
+public sealed record UncountedDividendDto(
+    Guid CorporateActionId,
+    Guid InstrumentId,
+    string Symbol,
+    string Name,
+    Guid AccountId,
+    string AccountName,
+    DateOnly ExDay,
+    string Currency,
+    decimal GrossAmount,
+    decimal ImputationCredit,
+    decimal ForeignTax);
 
 public sealed record CreatedFundTaxSettingsDto(Guid Id);
 
@@ -61,6 +77,7 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
         return new FundTaxSettingsDto(
             settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(today) ? "InEffect" : "Pending",
             "Day", "Quarterly", fund.IncomeThrough, fund.AttributedThrough, await WaitingForAsync(fund, settings, cancellationToken),
+            await UncountedDividendsAsync(fund, settings, cancellationToken),
             people[settings.StatedByUserId], settings.StatedAt, settings.MultiRatePieTo,
             settings.LastDayStatedByUserId is { } lastDayBy ? new UnitPricePersonDto(people[lastDayBy].Id, settings.LastDayStatedByName!) : null,
             settings.LastDayStatedAt, settings.HasEnded(today),
@@ -82,6 +99,41 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
         return sources.Unclassified is { Count: > 0 } instruments
             ? new FundIncomeWaitDto(day, [.. instruments.Select(row => new FundIncomeInstrumentDto(row.PublicId, row.Symbol, row.Name))])
             : null;
+    }
+
+    /// <summary>R28: what no day of income can count any more; none before the income of the last PIE day is stored.</summary>
+    private async Task<IReadOnlyList<UncountedDividendDto>> UncountedDividendsAsync(
+        ManagedFund fund, FundTaxSettings settings, CancellationToken cancellationToken)
+    {
+        if (settings.MultiRatePieTo is not { } last || !(fund.IncomeThrough >= last))
+        {
+            return [];
+        }
+
+        var dividends = await FundIncomeSources.UncountedAsync(db, fund, settings, last, cancellationToken);
+        if (dividends.Count == 0)
+        {
+            return [];
+        }
+
+        var accountIds = dividends.Select(row => row.Entitlement.AccountId).ToList();
+        var accounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking().Where(row => accountIds.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, row => (Id: row.PublicId, row.Name), cancellationToken);
+        var instrumentIds = dividends.Select(row => row.Dividend.InstrumentId).ToList();
+        var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking().Where(row => instrumentIds.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, row => (Id: row.PublicId, row.Symbol, row.Name), cancellationToken);
+        return
+        [
+            .. dividends.Select(row =>
+                {
+                    var (account, instrument) = (accounts[row.Entitlement.AccountId], instruments[row.Dividend.InstrumentId]);
+                    return new UncountedDividendDto(
+                        row.Dividend.PublicId, instrument.Id, instrument.Symbol, instrument.Name, account.Id, account.Name,
+                        FundValuationRules.ExDay(row.Dividend), row.Currency.Trim(), row.Entitlement.GrossAmount ?? 0m,
+                        row.Entitlement.ImputationCredit ?? 0m, row.Entitlement.ForeignTax ?? 0m);
+                })
+                .OrderBy(row => row.ExDay).ThenBy(row => row.Symbol, StringComparer.Ordinal)
+        ];
     }
 }
 

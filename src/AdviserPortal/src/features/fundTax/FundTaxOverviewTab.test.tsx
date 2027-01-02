@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, json, problem } from "@/test/fees";
-import { attributedFund, attributedReads, notApplied, quartersCall, quarterSummary, renderTax, settingsCall, T, taxedFund, taxSettings } from "@/test/fundTax";
+import { attributedFund, attributedReads, dueSummary, notApplied, quartersCall, quarterSummary, renderTax, settingsCall, T, taxedFund, taxSettings } from "@/test/fundTax";
 import { F, noContent, page, queriesTo, requestsOf } from "@/test/managedFunds";
 
 const untaxed = (overrides: Record<string, unknown> = {}) => taxedFund({ multiRatePieFrom: null, incomeThrough: null, ...overrides });
@@ -220,8 +220,8 @@ describe("What the tax of a fund has come to, on Overview (adviser-portal-fund-t
       [quartersCall]: page([
         quarterSummary({ id: "q-4", quarter: 4, ...notApplied, status: "Held", complete: false }),
         quarterSummary({ id: "q-3", quarter: 3, ...notApplied, status: "Ready" }),
-        quarterSummary({ id: "q-2", quarter: 2, paymentStatus: "Due" }),
-        quarterSummary({ id: "q-1", quarter: 1, paymentStatus: "Due", taxPayable: -42 }),
+        dueSummary({ id: "q-2", quarter: 2, outstanding: 20.53 }),
+        dueSummary({ id: "q-1", quarter: 1, taxPayable: -42, outstanding: 42 }),
       ]),
     });
 
@@ -229,7 +229,7 @@ describe("What the tax of a fund has come to, on Overview (adviser-portal-fund-t
     await waitFor(() => expect(within(block).getAllByRole("listitem").map((item) => [item.textContent, item.classList.contains(waits)])).toEqual([
       ["Quarter 4 of tax year 2028 is held: a person releases it.", true],
       ["Quarter 3 of tax year 2028 is ready: the next valuation run applies it.", false],
-      ["Quarter 2 of tax year 2028: 120.53 NZD to pay to Inland Revenue is not recorded as paid.", true],
+      ["Quarter 2 of tax year 2028: 20.53 NZD to pay to Inland Revenue is not recorded as paid.", true],
       ["Quarter 1 of tax year 2028: a refund from Inland Revenue is not recorded as received.", true],
     ]));
     expect(within(block).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(

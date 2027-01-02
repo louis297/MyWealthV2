@@ -241,10 +241,16 @@ export function StatementLineDetailPage() {
                 <Link to={`/managed-funds/${line.managedFundId}/pricing-errors/${line.pricingErrorId}`} className={recordLinkClass}>Pricing error</Link>
               </DetailItem>
             ) : null}
-            {line.fundTaxQuarterId && line.managedFundId ? (
+            {line.fundTaxQuarterIds && line.fundTaxQuarterIds.length > 0 && line.managedFundId ? (
               // adviser-portal-fund-tax FT38.
               <DetailItem label="Tax quarter">
-                <Link to={`/managed-funds/${line.managedFundId}/tax/quarters/${line.fundTaxQuarterId}`} className={recordLinkClass}>Tax quarter</Link>
+                <span className="flex flex-col">
+                  {line.fundTaxQuarterIds.map((quarterId, index, { length }) => (
+                    <Link key={quarterId} to={`/managed-funds/${line.managedFundId}/tax/quarters/${quarterId}`} className={recordLinkClass}>
+                      {length > 1 ? `Tax quarter (${index + 1} of ${length})` : "Tax quarter"}
+                    </Link>
+                  ))}
+                </span>
               </DetailItem>
             ) : null}
           </DetailGrid>

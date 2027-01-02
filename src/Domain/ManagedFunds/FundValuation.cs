@@ -218,8 +218,9 @@ public class FundValuationLine
     }
 
     /// <summary>Fund-tax R27: the tax of <paramref name="quarter"/> that the fund owes Inland Revenue, or is owed by it, and that has
-    /// not left or reached the account of the fund in its base currency, <paramref name="accountId"/>.</summary>
-    public static FundValuationLine ForTax(FundTaxQuarter quarter, int accountId, string baseCurrency)
+    /// not left or reached the account of the fund in its base currency, <paramref name="accountId"/>: its size less the
+    /// <paramref name="settled"/> that is booked. <c>null</c> when nothing is left.</summary>
+    public static FundValuationLine? ForTax(FundTaxQuarter quarter, decimal settled, int accountId, string baseCurrency)
     {
         ArgumentNullException.ThrowIfNull(quarter);
         if (quarter.TaxPayable is not { } payable || payable == 0m)
@@ -227,7 +228,17 @@ public class FundValuationLine
             throw new DomainException("Tax is owed for a quarter that is applied and has an amount to pay.");
         }
 
-        var amount = Math.Abs(payable);
+        var amount = Math.Abs(payable) - settled;
+        if (settled < 0m || amount < 0m)
+        {
+            throw new DomainException("No more of the tax of a quarter is settled than it has.");
+        }
+
+        if (amount == 0m)
+        {
+            return null;
+        }
+
         var line = New(
             quarter.TenantId, payable > 0m ? FundValuationLineKind.TaxPayable : FundValuationLineKind.TaxReceivable, accountId, baseCurrency, amount,
             new FundLineFold(FundValuationLineStatus.Counted, null, amount));
