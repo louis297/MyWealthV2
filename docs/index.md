@@ -15,6 +15,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
 | 2027-01-02 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
+| 2027-01-02 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-02 | [API design](api-design.md) | accepted | . |
 | 2027-01-02 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | accepted | backoffice |
@@ -59,7 +60,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
-| 2027-01-01 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the limits of a fund](adviser-portal/adviser-portal-fund-limits.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax year, the statements and the figures for Inland Revenue](adviser-portal/adviser-portal-fund-tax-statements.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |

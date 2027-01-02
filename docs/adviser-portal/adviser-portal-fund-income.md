@@ -3,7 +3,7 @@ title: "Adviser Portal — Managed funds: the tax settings and the income of a f
 status: accepted
 language: en
 created: 2026-12-29
-updated: 2027-01-01
+updated: 2027-01-02
 related:
   - README.md
   - frontend-conventions.md
@@ -208,6 +208,11 @@ Under the header, on every tab, for both roles, in the tone of something that wa
 
 **An income that is behind for another cause**, when the income of the fund is behind and `waitingFor` is `null`: "The income of this fund is worked out through <incomeThrough>, and the fund is valued through <valuedThrough>. It waits for no classification. The next valuation run takes it up; it runs every day at 13:00 UTC. If it stays behind, tell the platform team." With `incomeThrough` `null` it starts "No income of this fund is worked out yet, and …".
 
+**Dividends that no income counted**, when `uncountedDividends` of the tax settings is not empty (a fund whose last PIE day has passed; [fund-income.md](../features/fund-income.md) R28). It is the only notice then: the income of such a fund is not behind.
+
+- "These dividends went ex on or before the last day of income, <multiRatePieTo>, and became known after the income of that day was worked out. No income and no tax of this fund counts them:", then each as "<symbol> <name>, ex <exDay>: <grossAmount> <currency>", with "imputation credit <amount>" and "foreign tax <amount>" when they are not 0. For a TenantAdmin the symbol is a link to the corporate action.
+- In muted text: "The platform changes no stored day and no tax quarter. Take them to the tax adviser of the fund."
+
 The notice of a held price is not shown here. It is on the page of the fund.
 
 ### The tabs
@@ -396,6 +401,7 @@ Under the tables: "A change in the value of a holding, a buy, a conversion betwe
 | FI30 | Overview of a fund has the section "Tax, fund update and limits" with the row Tax: the two dates, or "No tax settings.", the link "Tax of the fund", and the sentence of an income that is behind. The page of a fund valuation links to the income of its day only for a day from `multiRatePieFrom` through `incomeThrough`. |
 | FI31 | A ComplianceOfficer opens `/fund-tax`, both tabs and the page of a day, reads the notice, and sees no button, no form and no dialog of this cut. The two form routes show `/forbidden`. |
 | FI32 | No page of this cut works out an amount: every figure shown is a field of a read. The words "multi-rate PIE" stand only in the label of the grid, in the sentence of the form and, for a fund with a last PIE day, in the line under the header; the words "last PIE day" stand on `/fund-tax` and in the dialog of "Remove" ([adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) FL31; accepted and landed 2027-01-01). No page of this cut holds the words "registered", "licensed" or "compliant", and no source of the page of a fund holds "PIE". The names of Inland Revenue's layout hold "PIE" too: in the column Element of the return figures and of a tax year, in the dialog of a certificate, and in the sentence of the dialog of a file that names Inland Revenue's specification ([adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md), point 5; accepted and landed 2027-01-01). |
+| FI33 | With `uncountedDividends` not empty, every tab shows the notice of the dividends that no income counted, for both roles: the last day, each dividend with its ex day, its gross amount and the credits that are not 0, and its sentence. The symbol links to the corporate action for a TenantAdmin only. With the list empty no such notice is shown. |
 
 ---
 
@@ -408,7 +414,7 @@ The pages are a feature of their own, `features/fundTax`, which the later cuts a
 | FI1, FI2 | `layouts/ShellLayout.test.tsx`: the one test of the whole order, and the current item at each path |
 | FI3, FI31 | `app/router.test.tsx`, `app/complianceOfficer.test.tsx`, `features/session/session.test.ts` |
 | FI4, FI5 | `features/fundTax/FundTaxListPage.test.tsx` |
-| FI6–FI10 | `features/fundTax/FundTaxPage.test.tsx` |
+| FI6–FI10, FI33 | `features/fundTax/FundTaxPage.test.tsx` |
 | FI11–FI14 | `features/fundTax/FundTaxOverviewTab.test.tsx` |
 | FI15–FI17 | `features/fundTax/FundTaxSettingsFormPage.test.tsx` |
 | FI18–FI20 | `features/fundTax/FundIncomeTab.test.tsx` |
@@ -510,3 +516,4 @@ Made when this file was accepted (2027-01-01). When it landed, the notes of thos
 | 2027-01-01 | [adviser-portal-fund-tax-statements.md](adviser-portal-fund-tax-statements.md) accepted: the sixth tab; the section IRD number of the fund on Overview; FI32, where the names of Inland Revenue's layout stand. Landed 2027-01-01 |
 | 2027-01-01 | [adviser-portal-fund-update.md](adviser-portal-fund-update.md) accepted: "The nav item", the item Fund updates is also an Adviser's; the second row of the section "Tax, fund update and limits". No row of this file changed. Landed 2027-01-01 |
 | 2027-01-01 | [adviser-portal-fund-limits.md](adviser-portal-fund-limits.md) accepted: the section Last PIE day on Overview, the line under the header, the bound of an income that is behind, the sentence on `/fund-tax` and the one of "Remove"; FI32, where the words of a last PIE day stand. Landed 2027-01-01 |
+| 2027-01-02 | "The notice" and FI33: the dividends that no income of a fund with a last PIE day counted ([features/fund-income.md](../features/fund-income.md) R28) |
