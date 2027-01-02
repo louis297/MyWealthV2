@@ -6,6 +6,22 @@ import type { PagedList } from "@/shared/types/page";
 /** fund-income R21: the day whose income is not worked out, and the Instruments that nobody classified for its tax year. */
 export type FundIncomeWait = { date: string; instruments: { instrumentId: string; symbol: string; name: string }[] };
 
+/** fund-income R28: a dividend that became known after the income of the last PIE day was stored, so that no day counts it. */
+export type UncountedDividend = {
+  corporateActionId: string;
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  accountId: string;
+  accountName: string;
+  exDay: string;
+  /** Of the three amounts. */
+  currency: string;
+  grossAmount: number;
+  imputationCredit: number;
+  foreignTax: number;
+};
+
 /** fund-income R28: the tax settings of a fund. The fields of its later cuts are not read here. */
 export type FundTaxSettings = {
   id: string;
@@ -16,6 +32,8 @@ export type FundTaxSettings = {
   calculationOption: string;
   incomeThrough: string | null;
   waitingFor: FundIncomeWait | null;
+  /** Empty for a fund with no last PIE day, and until the income of that day is worked out. */
+  uncountedDividends: UncountedDividend[];
   statedBy: { id: string; name: string };
   statedAt: string;
   /** fund-limits R24, R34: the last day for which the firm states the fund as one, null without one, and who stated that day. */

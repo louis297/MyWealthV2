@@ -19,8 +19,9 @@ export const incomeCall = `${F}/income`;
 /** fund-income R28: the tax settings of the fund, in effect, with an income that waits for nothing. */
 export const taxSettings = (overrides: Record<string, unknown> = {}) => ({
   id: "5f0c1d7e-0000-4000-8000-000000000001", multiRatePieFrom: "2027-10-01", state: "InEffect", attributionPeriod: "Day", calculationOption: "Quarterly",
-  incomeThrough: "2027-10-07", attributedThrough: null, waitingFor: null, statedBy: { id: "u-1", name: "Alex Admin" }, statedAt: "2027-09-20T03:14:00Z",
-  multiRatePieTo: null, lastDayStatedBy: null, lastDayStatedAt: null, ended: false, irdNumber: null, rowVersion: "AAAT", ...overrides,
+  incomeThrough: "2027-10-07", attributedThrough: null, waitingFor: null, uncountedDividends: [], statedBy: { id: "u-1", name: "Alex Admin" },
+  statedAt: "2027-09-20T03:14:00Z", multiRatePieTo: null, lastDayStatedBy: null, lastDayStatedAt: null, ended: false, irdNumber: null,
+  rowVersion: "AAAT", ...overrides,
 });
 
 /** fund-income R21: a day that waits for two Instruments. */
@@ -31,6 +32,18 @@ export const waiting = {
     { instrumentId: "i-2", symbol: "OTHER.SIM", name: "Other Limited" },
   ],
 };
+
+/** fund-income R28: two dividends that no day of income counted, one with a credit and one with foreign tax. */
+export const uncounted = [
+  {
+    corporateActionId: "ca-1", instrumentId: "i-3", symbol: "ACME.SIM", name: "Acme Corporation", accountId: "a-2", accountName: "North Balanced Fund USD",
+    exDay: "2027-10-04", currency: "USD", grossAmount: 1440, imputationCredit: 0, foreignTax: 216,
+  },
+  {
+    corporateActionId: "ca-2", instrumentId: "i-4", symbol: "KORU", name: "Koru Limited", accountId: "a-1", accountName: "North Balanced Fund NZD",
+    exDay: "2027-10-05", currency: "NZD", grossAmount: 3000, imputationCredit: 1050, foreignTax: 0,
+  },
+];
 
 /** fund-income R29: the income of 2027-10-01 of the worked example, as the list has it. */
 export const incomeSummary = (overrides: Record<string, unknown> = {}) => ({

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, problem } from "@/test/fees";
-import { incomeCall, renderTax, settingsCall, T, taxedFund, taxSettings, waiting } from "@/test/fundTax";
+import { incomeCall, renderTax, settingsCall, T, taxedFund, taxSettings, uncounted, waiting } from "@/test/fundTax";
 import { F, fundName, requestsOf } from "@/test/managedFunds";
 
 const title = `Tax of ${fundName}`;
@@ -165,6 +165,32 @@ describe("The notice of an income that is behind for another cause (adviser-port
     await waitFor(() => expect(requests.length).toBeGreaterThan(0));
     await waitFor(() => expect(screen.queryByText("Loading…")).not.toBeInTheDocument());
     expect(notice()).toBeNull();
+  });
+});
+
+describe("The notice of dividends that no income counted (adviser-portal-fund-income FI33)", () => {
+  const ended = { incomeThrough: "2027-10-05", multiRatePieTo: "2027-10-05" };
+  const answers = { [F]: taxedFund(ended), [settingsCall]: taxSettings({ ...ended, ended: true, uncountedDividends: uncounted }) };
+
+  it.each([
+    ["a TenantAdmin", T, feeUser(), ["/corporate-actions/ca-1", "/corporate-actions/ca-2"]],
+    ["a TenantAdmin", `${T}/quarters`, feeUser(), ["/corporate-actions/ca-1", "/corporate-actions/ca-2"]],
+    ["a ComplianceOfficer", T, officer(), []],
+  ])("names to %s on %s each dividend with its amounts, and what to do", async (_who, path, me, links) => {
+    renderTax(path, answers, me);
+
+    await waitFor(() => expect(notice()).not.toBeNull());
+    const block = notice() as HTMLElement;
+    expect(within(block).getByText(
+      "These dividends went ex on or before the last day of income, 2027-10-05, and became known after the income of that day was worked out. No income and no tax of this fund counts them:",
+    )).toHaveClass("text-status-attention-foreground");
+    expect(within(block).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "ACME.SIM Acme Corporation, ex 2027-10-04: 1,440.00 USD, foreign tax 216.00 USD",
+      "KORU Koru Limited, ex 2027-10-05: 3,000.00 NZD, imputation credit 1,050.00 NZD",
+    ]);
+    expect(within(block).getByText("The platform changes no stored day and no tax quarter. Take them to the tax adviser of the fund."))
+      .toHaveClass("text-muted-foreground");
+    expect(within(block).queryAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(links);
   });
 });
 
