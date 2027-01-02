@@ -2,11 +2,12 @@ import { Link, Outlet, useOutletContext, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Muted, Page, PageHeading, PageTabs, recordLinkClass, StatusBadge } from "@/components/portal";
 import { isNotFound } from "@/features/dueDiligence/problems";
-import { type FundIncomeWait, type FundTaxSettings, useGetFundTaxSettingsQuery } from "@/features/fundTax/fundTaxApi";
+import { type FundIncomeWait, type FundTaxSettings, type UncountedDividend, useGetFundTaxSettingsQuery } from "@/features/fundTax/fundTaxApi";
 import { isIncomeBehind } from "@/features/fundTax/fundTaxText";
 import { fundStatusTone, waitsClass } from "@/features/managedFunds/fundText";
 import { type ManagedFundDetail, useGetManagedFundQuery } from "@/features/managedFunds/managedFundsApi";
 import { canManageManagedFunds } from "@/features/session/roles";
+import { formatMoney } from "@/shared/format/money";
 import { cn } from "cn";
 
 type FundTaxPageContext = {
@@ -66,8 +67,34 @@ function BehindNotice({ fund }: { fund: ManagedFundDetail }) {
   );
 }
 
+/** FI33: dividends that became known after the income of the last day was worked out, so that no day counts them. */
+function UncountedNotice({ dividends, through }: { dividends: UncountedDividend[]; through: string }) {
+  // Only a TenantAdmin has the page of a corporate action.
+  const mayOpen = canManageManagedFunds(useAppSelector((state) => state.session.currentUser?.role));
+  return (
+    <div data-slot="income-notice" className="flex flex-col gap-2 text-sm">
+      <p className={waitsClass}>
+        {`These dividends went ex on or before the last day of income, ${through}, and became known after the income of that day was worked out. No income and no tax of this fund counts them:`}
+      </p>
+      <ul className={cn("flex list-disc flex-col gap-1 pl-5", waitsClass)}>
+        {dividends.map((dividend) => (
+          <li key={`${dividend.corporateActionId} ${dividend.accountId}`}>
+            {mayOpen ? (
+              <Link to={`/corporate-actions/${dividend.corporateActionId}`} className={recordLinkClass}>{dividend.symbol}</Link>
+            ) : dividend.symbol}
+            {` ${dividend.name}, ex ${dividend.exDay}: ${formatMoney(dividend.grossAmount, dividend.currency, 2)}`}
+            {dividend.imputationCredit === 0 ? null : `, imputation credit ${formatMoney(dividend.imputationCredit, dividend.currency, 2)}`}
+            {dividend.foreignTax === 0 ? null : `, foreign tax ${formatMoney(dividend.foreignTax, dividend.currency, 2)}`}
+          </li>
+        ))}
+      </ul>
+      <Muted>The platform changes no stored day and no tax quarter. Take them to the tax adviser of the fund.</Muted>
+    </div>
+  );
+}
+
 /**
- * adviser-portal-fund-income "The tax of a fund" (FI6 to FI10): the header, the notice of an income that waits and the page tabs, on
+ * adviser-portal-fund-income "The tax of a fund" (FI6 to FI10, FI33): the header, the notice of an income that waits and the page tabs, on
  * every page of the tax of a fund. A last PIE day has its line under the header (adviser-portal-fund-limits FL31). It is a page of its own, not under the tabs of the page of the fund
  * (adviser-portal-page-structure PS38). The tabs Attribution, Quarters and Unit holders are of adviser-portal-fund-tax (FT1), and Tax
  * years is of adviser-portal-fund-tax-statements (TS1).
@@ -115,6 +142,9 @@ export function FundTaxPage() {
         </p>
       )}
       {settings?.waitingFor ? <WaitingNotice waiting={settings.waitingFor} /> : settings && isIncomeBehind(fund) ? <BehindNotice fund={fund} /> : null}
+      {settings?.multiRatePieTo && settings.uncountedDividends.length > 0 ? (
+        <UncountedNotice dividends={settings.uncountedDividends} through={settings.multiRatePieTo} />
+      ) : null}
       <PageTabs label="Fund tax pages" tabs={[
           { to: base, label: "Overview", end: true, also: [`${base}/settings`] },
           { to: `${base}/income`, label: "Income" },
