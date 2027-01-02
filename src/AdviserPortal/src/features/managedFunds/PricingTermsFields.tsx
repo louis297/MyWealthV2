@@ -42,7 +42,7 @@ export const termsDraft = (terms: PricingTerms): TermsDraft => ({
   minimumCompensationAmount: String(terms.minimumCompensationAmount),
 });
 
-/** What the form refuses before it sends: the server fills a null with a starting value, and what was typed would be lost (FU16). */
+/** What the form refuses before it sends, an empty field too: the server fills a null with a starting value that nobody typed (FU16). */
 export const termsProblems = (draft: TermsDraft) =>
   numberProblems({
     PriceDecimals: draft.priceDecimals,
@@ -52,9 +52,9 @@ export const termsProblems = (draft: TermsDraft) =>
     MinimumHoldingUnits: draft.minimumHoldingUnits,
     PricingErrorThresholdPercent: draft.pricingErrorThresholdPercent,
     MinimumCompensationAmount: draft.minimumCompensationAmount,
-  });
+  }, { refuseEmpty: true });
 
-/** The fields as a body has them. An empty number is sent as null: the server asks for it or gives it its starting value. */
+/** The fields as a body has them, once `termsProblems` finds nothing. */
 export const termsOf = (draft: TermsDraft) =>
   ({
     pricingWeekdays: weekdays.filter((day) => draft.pricingWeekdays.includes(day)),

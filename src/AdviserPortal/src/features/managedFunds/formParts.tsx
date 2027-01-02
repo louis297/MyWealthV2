@@ -23,10 +23,13 @@ export function numberOf(text: string): number | null {
   return text.trim() === "" || !Number.isFinite(value) ? null : value;
 }
 
-/** The message at each field, by the name the server gives it, that holds something that is not a number. An empty field has none. */
-export const numberProblems = (typed: Record<string, string>): Record<string, string[]> =>
+/**
+ * The message at each field, by the name the server gives it, that holds something that is not a number. An empty field has one
+ * only when the form asks for it.
+ */
+export const numberProblems = (typed: Record<string, string>, { refuseEmpty = false } = {}): Record<string, string[]> =>
   Object.fromEntries(
     Object.entries(typed)
-      .filter(([, text]) => text.trim() !== "" && numberOf(text) === null)
+      .filter(([, text]) => numberOf(text) === null && (refuseEmpty || text.trim() !== ""))
       .map(([name]) => [name, ["Enter a number, with no comma and no % sign."]]),
   );
