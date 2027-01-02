@@ -163,6 +163,18 @@ public class CorporateAction : BaseAuditableEntity
 
     public string? CancelNote { get; private set; }
 
+    /// <summary>Dividends R67: why a person proposed to end the dividend, who and when; each <c>null</c> without a proposal.</summary>
+    public string? EndReason { get; private set; }
+
+    public int? EndProposedByUserId { get; private set; }
+
+    public DateTimeOffset? EndProposedAt { get; private set; }
+
+    /// <summary>Dividends R68: the second person, who ended it, and when.</summary>
+    public int? EndedByUserId { get; private set; }
+
+    public DateTimeOffset? EndedAt { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>The ratio of a split, a consolidation or a bonus issue. A dividend has none (dividends R2).</summary>
@@ -497,6 +509,23 @@ public class CorporateAction : BaseAuditableEntity
         Status = CorporateActionStatus.Effective;
         EffectiveAt = at.ToUniversalTime();
         EffectiveByUserId = byUserId;
+    }
+
+    /// <summary>Dividends R67: <paramref name="byUserId"/> proposes to end a dividend that will not be paid as it is recorded, because
+    /// the company cancelled it after it went ex or because it was entered wrongly. Nothing changes until a second person
+    /// approves it.</summary>
+    public void ProposeEnd(IReadOnlyCollection<DividendPool> entitlements, int byUserId, string reason, DateTimeOffset at)
+    {
+    }
+
+    /// <summary>Dividends R67: the proposal is taken back.</summary>
+    public void WithdrawEnd()
+    {
+    }
+
+    /// <summary>Dividends R68, R69: a second person approves the proposal.</summary>
+    public void End(IReadOnlyCollection<DividendPool> entitlements, int byUserId, DateTimeOffset at)
+    {
     }
 
     /// <summary>R24: no entitlement is <c>Pending</c> any more.</summary>
