@@ -116,14 +116,8 @@ internal static class DealingSettlementPayments
         var orders = await db.Orders.IgnoreQueryFilters()
             .Where(row => row.AccountId == id)
             .SumAsync(row => (decimal?)row.ReservedCash, cancellationToken) ?? 0m;
-        var paying = await db.DealingSettlements.IgnoreQueryFilters()
-            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Direction != DealingDirection.Applications
-                          && row.Status == DealingSettlementStatus.AwaitingPayment)
-            .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
-        var charges = await db.FundChargePayments.IgnoreQueryFilters()
-            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Status == FundChargePaymentStatus.AwaitingPayment)
-            .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
         return await TransactionCash.SumAsync(db, id, cancellationToken)
-               - await AccountCash.UnsettledAsync(db, id, cancellationToken) - orders - paying - charges;
+               - await AccountCash.UnsettledAsync(db, id, cancellationToken) - orders
+               - await DealingReservations.CommittedCashAsync(db, id, cancellationToken);
     }
 }
