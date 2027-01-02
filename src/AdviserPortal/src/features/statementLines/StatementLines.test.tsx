@@ -6,7 +6,7 @@ import { StatementLinesListPage } from "@/features/statementLines/StatementLines
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
-import { F, fundId, fundName, ofFund } from "@/test/managedFunds";
+import { F, fund, fundId, fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows, filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
@@ -928,7 +928,7 @@ describe("A bank receipt of a fund (adviser-portal-managed-funds FU39)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Example Balanced Fund USD/ }));
     expect(screen.queryByRole("button", { name: /Example Balanced Fund NZD/ })).not.toBeInTheDocument();
-    for (const choice of ["By deposit reference", "By customer", "To a migration batch", "To a dividend"]) {
+    for (const choice of ["By deposit reference", "By customer", "To a migration batch"]) {
       expect(screen.queryByRole("button", { name: choice })).not.toBeInTheDocument();
     }
     const asked = new URL(requestsTo(requests, "GET", "/accounts")[0].url).searchParams;
@@ -939,6 +939,94 @@ describe("A bank receipt of a fund (adviser-portal-managed-funds FU39)", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/statement-lines/${lineId}`));
     expect(await body(requestsTo(requests, "POST", matchPath)[0])).toEqual({ accountId, rowVersion: "AAAA", note: null });
     expect(requests.filter((request) => path(request).startsWith("/users/customers"))).toEqual([]);
+  });
+
+  describe("to a dividend (dividends R49, D98)", () => {
+    const owed = (overrides: object = {}) => ({ ...ofFund, status: "Pending", expectedAmount: 850, receivedAmount: null, ...overrides });
+    const dividendOf = (id: string, symbol: string, fundPayments: object[], currency = "USD") => ({
+      id, instrument: { id: "i-1", symbol, name: symbol }, kind: "Dividend", ratioNew: null, ratioHeld: null, exDate: "2026-11-16",
+      recordDate: null, paymentDate: null, origin: "Manual", status: "Effective", memo: null, createdBy: null, createdAt: "2026-11-16T00:00:00Z",
+      effectiveAt: "2026-11-16T00:00:00Z", effectiveBy: null, appliedAt: null, cancelledAt: null, cancelledBy: null, cancelNote: null,
+      entitlements: { total: 1, posted: 0, pending: 1, notApplied: 0 }, election: null, rowVersion: "AAAB", fundPayments,
+      dividend: { amountPerShare: 1, currency, taxSource: "Foreign", imputationCreditPerShare: 0, foreignTaxRatePercent: 15, reinvestmentPrice: null },
+      payment: { expectedAmount: 93.5, receivedAmount: null, difference: null, currency, statementLineId: null, paidAt: null },
+    });
+    const waiting = dividendOf("d-1", "ACME", [owed()]);
+
+    function renderMatch(line: object, unit: object | null, dividends: object[] = [waiting]) {
+      stubBrowser(matchPath);
+      return renderFees(
+        feeUser(),
+        [{ path: "/statement-lines/:id/match", element: <MatchStatementLinePage /> }, { path: "/statement-lines/:id", element: <p>line detail</p> }],
+        matchPath,
+        serveLine(line, (request) => {
+          if (request.method === "POST") {
+            return new Response(null, { status: 204 });
+          }
+          switch (path(request)) {
+            case F:
+              return json(fund({ unit }));
+            case "/accounts":
+              return page([fundAccount]);
+            case "/corporate-actions":
+              return page(dividends);
+            default:
+              return undefined;
+          }
+        }));
+    }
+
+    it("offers only the dividends that this fund waits for, once it has units", async () => {
+      const { requests, router } = renderMatch(fundLine, fund().unit, [
+        waiting,
+        dividendOf("d-2", "OTHERFUND", [owed({ managedFundId: "f-2", managedFundName: "Other" })]),
+        dividendOf("d-3", "RECEIVED", [owed({ receivedAmount: 850 })]),
+        dividendOf("d-4", "POSTED", [owed({ status: "Posted", receivedAmount: 850 })]),
+        dividendOf("d-5", "NZDONLY", [owed()], "NZD"),
+        dividendOf("d-6", "CUSTOMERS", []),
+      ]);
+
+      fireEvent.click(await screen.findByRole("button", { name: "ACME · owed 850.00 USD · ex 2026-11-16" }));
+      expect(screen.getAllByRole("button", { name: /· owed/ })).toHaveLength(1);
+      expect(screen.getByText("The fund has units, so this receipt can be matched to a dividend only.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Example Balanced Fund USD/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "To an account" })).not.toBeInTheDocument();
+      expect(screen.getByText("The custodian paid 500.00 USD and the fund is owed 850.00 USD. Matching books 850.00 USD on the fund's account."))
+        .toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Advice of 19 Nov" } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirm match" }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(`/statement-lines/${lineId}`));
+      expect(await body(requestsTo(requests, "POST", matchPath)[0])).toEqual({ corporateActionId: "d-1", rowVersion: "AAAA", note: "Advice of 19 Nov" });
+    });
+
+    it("offers an account or a dividend while the fund has no unit", async () => {
+      renderMatch({ ...fundLine, amount: 850 }, null);
+
+      expect(await screen.findByRole("button", { name: /Example Balanced Fund USD/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "To a dividend" }));
+      fireEvent.click(await screen.findByRole("button", { name: /ACME · owed/ }));
+      expect(screen.queryByRole("button", { name: /Example Balanced Fund USD/ })).not.toBeInTheDocument();
+      expect(screen.queryByText(/The custodian paid/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "To an account" }));
+      expect(await screen.findByRole("button", { name: /Example Balanced Fund USD/ })).toBeInTheDocument();
+    });
+
+    it.each([["with a unit", fund().unit], ["with no unit", null]])(
+      "offers only the account for the bank's interest of a fund %s (managed-funds R23)", async (_case, unit) => {
+        const { requests } = renderMatch({ ...fundLine, kind: "Interest", unmatchedReason: "NoFundAccount" }, unit);
+
+        fireEvent.click(await screen.findByRole("button", { name: /Example Balanced Fund USD/ }));
+        expect(screen.getByRole("button", { name: "Confirm match" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "To a dividend" })).not.toBeInTheDocument();
+        expect(requestsTo(requests, "GET", "/corporate-actions")).toEqual([]);
+      });
+
+    it("says when no dividend waits for the fund", async () => {
+      renderMatch(fundLine, fund().unit, [dividendOf("d-6", "CUSTOMERS", [])]);
+
+      expect(await screen.findByText(`No dividend in USD waits for the payment of ${fundName}.`)).toBeInTheDocument();
+    });
   });
 
   it("says when the fund has no open account in the currency", async () => {
