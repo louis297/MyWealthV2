@@ -16,7 +16,7 @@ using static TestApp;
 /// <summary>
 /// Rich-seed-outside-development §10.1: one whole run at a small scale outside Development, on a database shaped like
 /// the showcase after its first deploy: a bootstrap SystemAdmin, the demo seed with no people, real-shaped prices for the
-/// USD, AUD, EUR and GBP instruments from 2026-01-02 with holiday gaps, and rates for the thirty pairs. It is the only
+/// USD, AUD, EUR and GBP instruments with holiday gaps, and rates for the thirty pairs. It is the only
 /// test of the path the VPS takes and takes minutes, so it runs only when Application.FunctionalTests runs in full: its
 /// namespace, class and test names do not contain the partition name of the rich seed, and no partition names it.
 /// </summary>
@@ -28,10 +28,14 @@ public class ShowcaseSeedWholeRunTests : TestBase
 
     private static readonly RichSeedSettings Settings = RichSeedWholeRunTests.Settings with { Password = Password };
 
-    private static readonly DateOnly HistoryFrom = new(2026, 1, 2);
+    /// <summary>The first weekday from the 15th day of the seed window on, so that the seed has days to write before it on every run
+    /// day.</summary>
+    private static readonly DateOnly HistoryFrom = Enumerable.Range(14, 3).Select(SeedWindow.StartingAt(DateTimeOffset.UtcNow).DayAt)
+        .First(RichSeedMarket.IsWeekday);
 
-    /// <summary>Days the markets and the rates source were closed, so the stored history has gaps on weekdays.</summary>
-    private static readonly DateOnly[] Holidays = [new(2026, 1, 19), new(2026, 4, 3), new(2026, 4, 6), new(2026, 11, 26)];
+    /// <summary>Weekdays of the history, counted from its first day, on which the markets and the rates source were closed, so the
+    /// stored history has gaps.</summary>
+    private static readonly int[] Holidays = [11, 65, 66, 234];
 
     private static readonly Dictionary<string, decimal> UsdRates = new(StringComparer.Ordinal)
     {
@@ -202,17 +206,10 @@ public class ShowcaseSeedWholeRunTests : TestBase
         }
     }
 
-    /// <summary>Weekdays from 2026-01-02 to the day before the run day, without the holidays.</summary>
-    private static IEnumerable<DateOnly> MarketDays()
-    {
-        for (var day = HistoryFrom; day < Today; day = day.AddDays(1))
-        {
-            if (RichSeedMarket.IsWeekday(day) && !Holidays.Contains(day))
-            {
-                yield return day;
-            }
-        }
-    }
+    /// <summary>Weekdays from the first day of the history to the day before the run day, without the holidays.</summary>
+    private static IEnumerable<DateOnly> MarketDays() =>
+        Enumerable.Range(0, Today.DayNumber - HistoryFrom.DayNumber).Select(HistoryFrom.AddDays).Where(RichSeedMarket.IsWeekday)
+            .Where((_, index) => !Holidays.Contains(index));
 
     private static async Task<(int Prices, int Rates)> RealRowsAsync()
     {
