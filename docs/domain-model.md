@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-29
+updated: 2027-01-02
 related:
   - README.md
   - glossary.md
@@ -402,7 +402,7 @@ Figures of a Custodial account. None is stored on the Account; Application works
 | Figure | Is | Used for |
 | --- | --- | --- |
 | Reserved cash | The amounts of its open withdrawals, plus for each live buy order the most that what is left of it can still cost | — |
-| Available cash | Cash `SUM` minus reserved cash minus the unpaid advisory fee (`AvailableCash`); may be below 0 | Every write a person starts that lowers cash keeps it `≥ 0`, except a payout, which releases its own reservation; a write that does not lower cash is never refused for it; a fill and a recall check reserved cash alone ([features/withdrawals.md](features/withdrawals.md) R36, [features/advisory-fee-collection.md](features/advisory-fee-collection.md) R16–R18). `AvailableCash.Collectable` is what the advisory fee run may take |
+| Available cash | Cash `SUM` minus reserved cash minus the unpaid advisory fee (`AvailableCash`); may be below 0 | Every write a person starts that lowers cash keeps it `≥ 0`, except a payout, which releases its own reservation; a write that does not lower cash is never refused for it; a fill that lowers cash, a broken sell and a recall check reserved cash alone, and the first two count of what a fund owes only what is being paid ([features/orders.md](features/orders.md) R36; [features/withdrawals.md](features/withdrawals.md) R36, [features/advisory-fee-collection.md](features/advisory-fee-collection.md) R16–R18). `AvailableCash.Collectable` is what the advisory fee run may take |
 | Unsettled cash | The net cash of posted sell fills that are not settled | — |
 | Withdrawable cash | Available cash minus unsettled cash, never below 0 (`AvailableCash.Withdrawable`) | What a withdrawal, a transfer out or a conversion out may take ([features/orders.md](features/orders.md) R39–R46) |
 | Reserved quantity (per holding) | The open quantity of its live sell orders, plus its open in-kind transfers `Out` | — |

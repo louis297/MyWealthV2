@@ -87,6 +87,24 @@ public class FundTaxPostingsTests
         Should.Throw<DomainException>(() => Issued(_fund, 10.1234m, SettingsWith(_fund, 2)));
     }
 
+    /// <summary>Fund-dealing R16: the decimals of a redemption by units were checked when it was entered, so the units it asked for go as
+    /// they are, and no others.</summary>
+    [Test]
+    public void TheUnitsThatARedemptionAskedFor_CanBeCancelled_WithMoreDecimalsThanTheSettingsHaveNow()
+    {
+        var held = Issued(_fund, 10.1234m, SettingsWith(_fund, 4));
+        UnitRegisterLine Cancelled(decimal units, decimal? requested) => UnitRegisterLine.Cancel(
+            _fund, DealingFixtures.AccountOf(A), Monday, units, SettingsWith(_fund, 2), Monday, [held],
+            new UnitRegisterSource(UnitRegisterLineReason.Redemption, 402, 502) { RequestedUnits = requested }, At);
+
+        Should.NotThrow(() => Cancelled(3.4567m, 3.4567m)).SignedUnits.ShouldBe(-3.4567m);
+
+        foreach (var requested in new decimal?[] { null, 3.45m, 3.4568m })
+        {
+            Should.Throw<DomainException>(() => Cancelled(3.4567m, requested)).Message.ShouldBe("Units must be above 0, with at most 2 decimal places.");
+        }
+    }
+
     // --- The ledger (R23) ---
 
     [Test]

@@ -207,7 +207,10 @@ public sealed class DealFundDay(
             .ToListAsync(cancellationToken);
         var isApplication = instruction.Kind == DealingInstructionKind.Application;
         var source = new UnitRegisterSource(
-            isApplication ? UnitRegisterLineReason.Application : UnitRegisterLineReason.Redemption, instruction.Id, transactionId);
+            isApplication ? UnitRegisterLineReason.Application : UnitRegisterLineReason.Redemption, instruction.Id, transactionId)
+        {
+            RequestedUnits = instruction.RequestedUnits
+        };
 
         // The price of the pricing day is the latest one: the next day is not valued before this one is dealt (R13).
         return isApplication

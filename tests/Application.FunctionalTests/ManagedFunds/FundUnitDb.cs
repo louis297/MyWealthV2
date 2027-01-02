@@ -51,6 +51,19 @@ internal static class FundUnitDb
             .ExecuteUpdateAsync(row => row.SetProperty(settings => settings.UnitDecimals, decimals));
     }
 
+    /// <summary>A row with the starting settings but for the places of a unit, in effect from <paramref name="from"/>, as if the firm had
+    /// stored it the day before.</summary>
+    public static async Task AddUnitDecimalsAsync(Guid fundId, DateOnly from, int decimals)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await db.ManagedFunds.IgnoreQueryFilters().SingleAsync(row => row.PublicId == fundId);
+        var row = UnitPricingSettings.From(fund, from, UnitPricingTerms.Starting with { UnitDecimals = decimals }, from.AddDays(-1));
+        row.CreatedBy = "test";
+        db.UnitPricingSettings.Add(row);
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Units issued to an Account at a price of 1, on a line of the register and, unless <paramref name="holding"/> is
     /// false, by the Transaction that pays for them and gives the Account the holding.</summary>
     public static async Task IssueAsync(Guid fundId, Guid accountId, DateOnly day, decimal units, bool holding = true) =>
