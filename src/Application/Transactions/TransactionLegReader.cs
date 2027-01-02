@@ -221,8 +221,10 @@ internal static class TransactionLegReader
         var taxPayments = await (
                 from transaction in db.Transactions.AsNoTracking()
                 where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.FundTaxPayment
-                join quarter in db.FundTaxQuarters.AsNoTracking() on transaction.SourcePublicId equals quarter.PublicId
-                join fund in db.ManagedFunds.AsNoTracking() on quarter.ManagedFundId equals fund.Id
+                join payment in db.FundTaxPayments.AsNoTracking() on transaction.SourcePublicId equals payment.PublicId
+                join part in db.FundTaxPaymentParts.AsNoTracking() on payment.Id equals part.FundTaxPaymentId
+                join quarter in db.FundTaxQuarters.AsNoTracking() on part.FundTaxQuarterId equals quarter.Id
+                join fund in db.ManagedFunds.AsNoTracking() on payment.ManagedFundId equals fund.Id
                 select new { transaction.Id, FundId = fund.PublicId, QuarterId = quarter.PublicId })
             .ToDictionaryAsync(row => row.Id, row => new TransactionFundTaxPaymentDto(row.FundId, row.QuarterId), cancellationToken);
 

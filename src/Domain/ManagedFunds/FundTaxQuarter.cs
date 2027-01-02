@@ -3,8 +3,8 @@ namespace MyWealthV2.Domain.ManagedFunds;
 /// <summary>
 /// The tax of the unit holders of a managed fund for one quarter (docs/features/fund-tax.md R13 to R24, R29): a line per Account
 /// that was attributed income in it. Worked out once, when every day of it is attributed; held while a day of income is not
-/// complete, until a person releases it; applied at the price of a pricing day; and paid by the firm, which records the bank's
-/// line. In NZD.
+/// complete, until a person releases it; applied at the price of a pricing day; and paid by the firm, which records the lines of the
+/// bank that settle it. In NZD.
 /// </summary>
 public class FundTaxQuarter : BaseAuditableEntity
 {
@@ -70,17 +70,11 @@ public class FundTaxQuarter : BaseAuditableEntity
     public decimal PaidAmount { get; private set; }
 
     /// <summary>R29: the size of what is not settled yet; 0 before it is applied.</summary>
-    public decimal Outstanding => throw new NotImplementedException();
+    public decimal Outstanding => Math.Abs((TaxPayable ?? 0m) - PaidAmount);
 
     public FundTaxPaymentStatus PaymentStatus { get; private set; }
 
-    /// <summary>R29: the bank's line, set with the three below.</summary>
-    public int? PaymentStatementLineId { get; private set; }
-
-    public int? PaymentTransactionId { get; private set; }
-
-    public int? PaymentRecordedByUserId { get; private set; }
-
+    /// <summary>R29: when nothing was outstanding any more.</summary>
     public DateTimeOffset? PaymentRecordedAt { get; private set; }
 
     public int WorkedOutRunId { get; private set; }
@@ -187,7 +181,7 @@ public class FundTaxQuarter : BaseAuditableEntity
         }
     }
 
-    /// <summary>R29: refuses a quarter that has nothing to pay, or whose payment is recorded.</summary>
+    /// <summary>R29: refuses a quarter that has nothing to pay, or that is settled.</summary>
     public void EnsurePaymentDue()
     {
         if (PaymentStatus != FundTaxPaymentStatus.Due)
@@ -197,17 +191,19 @@ public class FundTaxQuarter : BaseAuditableEntity
     }
 
     /// <summary>R29: a payment settles <paramref name="amount"/> of it, a size. With nothing outstanding any more it is recorded.</summary>
-    public void Settle(decimal amount, DateTimeOffset now) => throw new NotImplementedException();
-
-    /// <summary>R29: the bank's line <paramref name="statementLineId"/> paid it, and <paramref name="transactionId"/> is its entry on
-    /// the fund's account.</summary>
-    public void RecordPayment(int statementLineId, int transactionId, int byUserId, DateTimeOffset now)
+    public void Settle(decimal amount, DateTimeOffset now)
     {
         EnsurePaymentDue();
-        PaymentStatus = FundTaxPaymentStatus.Recorded;
-        PaymentStatementLineId = statementLineId;
-        PaymentTransactionId = transactionId;
-        PaymentRecordedByUserId = byUserId;
-        PaymentRecordedAt = now;
+        if (amount <= 0m || amount > Outstanding)
+        {
+            throw new DomainException("A payment settles more than 0 of a quarter, and no more than is outstanding.");
+        }
+
+        PaidAmount += TaxPayable > 0m ? amount : -amount;
+        if (Outstanding == 0m)
+        {
+            PaymentStatus = FundTaxPaymentStatus.Recorded;
+            PaymentRecordedAt = now;
+        }
     }
 }

@@ -63,16 +63,20 @@ public class RecordFundTaxPaymentCommandHandler(IApplicationDbContext db, ICurre
         await EnsureLinePaysAsync(fund, quarter, line, cancellationToken);
         var account = await LockFundAccountAsync(fund, cancellationToken);
 
+        var payment = FundTaxPayment.Of(line, [new FundTaxSettlement(quarter, quarter.Outstanding)], null);
+
         // R29: it releases the reservation of the tax, so the available cash rule does not stop it.
         var booking = await flowBookedAt.DecideAsync(
-            new FlowEntry(account, line.ValueDate, line.PublicId, _ => -quarter.TaxPayable!.Value), cancellationToken);
-        var posted = Transaction.PostFundTaxPayment(account, quarter, line, booking.BookedAt);
+            new FlowEntry(account, line.ValueDate, line.PublicId, _ => -payment.Amount), cancellationToken);
+        var posted = Transaction.PostFundTaxPayment(account, payment, line, booking.BookedAt);
         db.Transactions.Add(posted);
         await db.SaveChangesAsync(cancellationToken);
 
         var by = FundChargeWrites.PersonId(currentUser);
-        line.MatchToFundTax(account.Id, posted.Id, quarter.Id, by, booking.Now);
-        quarter.RecordPayment(line.Id, posted.Id, by, booking.Now);
+        payment.Record(posted.Id, by, booking.Now);
+        db.FundTaxPayments.Add(payment);
+        await db.SaveChangesAsync(cancellationToken);
+        line.MatchToFundTax(account.Id, posted.Id, payment.Id, by, booking.Now);
     }
 
     /// <summary>400 <c>errors.StatementLineId</c> unless the line is on a bank account of the fund, active or not, in its base currency,

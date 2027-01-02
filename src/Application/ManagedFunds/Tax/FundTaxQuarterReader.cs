@@ -48,16 +48,18 @@ internal static class FundTaxQuarterReader
             .OrderBy(row => row.Date)
             .Select(row => row.Date)
             .ToListAsync(cancellationToken);
-        var personIds = new[] { quarter.ReleasedByUserId, quarter.PaymentRecordedByUserId }.OfType<int>().ToList();
+        var payment = await (
+                from part in db.FundTaxPaymentParts.IgnoreQueryFilters()
+                join row in db.FundTaxPayments.IgnoreQueryFilters() on part.FundTaxPaymentId equals row.Id
+                join line in db.BankStatementLines.IgnoreQueryFilters() on row.StatementLineId equals line.Id
+                join transaction in db.Transactions.IgnoreQueryFilters() on row.TransactionId equals transaction.Id
+                where part.FundTaxQuarterId == quarter.Id
+                select new { row.RecordedByUserId, LineId = line.PublicId, TransactionId = transaction.PublicId })
+            .SingleOrDefaultAsync(cancellationToken);
+        var personIds = new[] { quarter.ReleasedByUserId, payment?.RecordedByUserId }.OfType<int>().ToList();
         var people = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(user => personIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => new UnitPricePersonDto(user.PublicId, user.Name), cancellationToken);
-        var statementLineId = await db.BankStatementLines.IgnoreQueryFilters()
-            .Where(row => row.Id == quarter.PaymentStatementLineId)
-            .Select(row => (Guid?)row.PublicId).SingleOrDefaultAsync(cancellationToken);
-        var transactionId = await db.Transactions.IgnoreQueryFilters()
-            .Where(row => row.Id == quarter.PaymentTransactionId)
-            .Select(row => (Guid?)row.PublicId).SingleOrDefaultAsync(cancellationToken);
 
         int? CountOf(FundTaxLineOutcome outcome) =>
             quarter.Status == FundTaxQuarterStatus.Applied ? lines.Count(line => line.Outcome == outcome) : null;
@@ -74,7 +76,7 @@ internal static class FundTaxQuarterReader
                 : null,
             fund.BaseCurrency.Trim(), lines.Count, quarter.AttributedAmount, totals, quarter.TaxPayable, quarter.AppliedDay, quarter.Price,
             quarter.AppliedAt, quarter.PaymentStatus.ToString(), FundTaxRules.PaymentDueOn(quarter.To), FundTaxRules.AdjustmentDueOn(quarter.To),
-            Payment(quarter, statementLineId, transactionId, quarter.PaymentRecordedByUserId is { } by ? people[by] : null),
+            Payment(quarter, payment?.LineId, payment?.TransactionId, payment is null ? null : people[payment.RecordedByUserId]),
             quarter.WorkedOutAt, [.. quarter.Allowed.Select(step => step.ToString())], Convert.ToBase64String(quarter.RowVersion ?? []));
     }
 

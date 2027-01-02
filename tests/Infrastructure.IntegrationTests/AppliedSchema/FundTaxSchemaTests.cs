@@ -31,11 +31,11 @@ public class FundTaxSchemaTests
         (await RunAsync("""
             SELECT STRING_AGG(CONVERT(nvarchar(max), [name]), N',') WITHIN GROUP (ORDER BY [name]) FROM sys.foreign_keys
             WHERE ([name] LIKE N'FK[_]CustomerInvestorRateNotices%' OR [name] LIKE N'%FundAttribution%' OR [name] LIKE N'%FundTaxQuarter%'
-                    OR [name] LIKE N'%FundTaxLine%')
+                    OR [name] LIKE N'%FundTaxLine%' OR [name] LIKE N'%FundTaxPayment%')
                 AND [delete_referential_action] = 0 AND [update_referential_action] = 0;
             """)).ShouldBe(string.Join(',', new[]
         {
-            "FK_BankStatementLines_FundTaxQuarters_TenantId_FundTaxQuarterId",
+            "FK_BankStatementLines_FundTaxPayments_TenantId_FundTaxPaymentId",
             "FK_CustomerInvestorRateNotices_Tenants_TenantId",
             "FK_CustomerInvestorRateNotices_Users_TenantId_RecordedByUserId",
             "FK_CustomerInvestorRateNotices_Users_TenantId_UserId",
@@ -52,11 +52,16 @@ public class FundTaxSchemaTests
             "FK_FundTaxLines_Tenants_TenantId",
             "FK_FundTaxLines_Transactions_TenantId_TransactionId",
             "FK_FundTaxLines_Users_TenantId_CustomerUserId",
-            "FK_FundTaxQuarters_BankStatementLines_TenantId_PaymentStatementLineId",
+            "FK_FundTaxPaymentParts_FundTaxPayments_TenantId_FundTaxPaymentId",
+            "FK_FundTaxPaymentParts_FundTaxQuarters_TenantId_FundTaxQuarterId",
+            "FK_FundTaxPaymentParts_Tenants_TenantId",
+            "FK_FundTaxPayments_BankStatementLines_TenantId_StatementLineId",
+            "FK_FundTaxPayments_ManagedFunds_TenantId_ManagedFundId",
+            "FK_FundTaxPayments_Tenants_TenantId",
+            "FK_FundTaxPayments_Transactions_TenantId_TransactionId",
+            "FK_FundTaxPayments_Users_TenantId_RecordedByUserId",
             "FK_FundTaxQuarters_ManagedFunds_TenantId_ManagedFundId",
             "FK_FundTaxQuarters_Tenants_TenantId",
-            "FK_FundTaxQuarters_Transactions_TenantId_PaymentTransactionId",
-            "FK_FundTaxQuarters_Users_TenantId_PaymentRecordedByUserId",
             "FK_FundTaxQuarters_Users_TenantId_ReleasedByUserId",
             "FK_FundTaxQuarters_ValuationRuns_TenantId_AppliedRunId",
             "FK_FundTaxQuarters_ValuationRuns_TenantId_WorkedOutRunId",
@@ -149,7 +154,7 @@ public class FundTaxSchemaTests
     [TestCase(true, "[TaxPayable] = 120.53", "CK_FundTaxQuarters_Payment")]
     [TestCase(true, "[PaymentStatus] = 1", "CK_FundTaxQuarters_Payment")]
     [TestCase(true, "[TaxPayable] = 120.53, [PaymentStatus] = 2", "CK_FundTaxQuarters_Payment")]
-    [TestCase(true, "[TaxPayable] = 120.53, [PaymentStatus] = 1, [PaymentTransactionId] = @a_buy", "CK_FundTaxQuarters_Payment")]
+    [TestCase(true, "[TaxPayable] = 120.53, [PaymentStatus] = 1, [PaidAmount] = 120.53", "CK_FundTaxQuarters_Payment")]
     public Task AQuarter_ChangedOutsideTheChecks_Violates(bool applied, string set, string constraint) =>
         ShouldViolate(
             $"{World()}{Quarter()}{(applied ? Apply : string.Empty)} UPDATE [FundTaxQuarters] SET {set} WHERE [Id] = @quarter;", 547, constraint);
@@ -221,18 +226,21 @@ public class FundTaxSchemaTests
             "UX_FundValuationLines_FundValuationId_FundTaxQuarterId");
     }
 
-    /// <summary>R29: the line of a payment carries the account, the Transaction and the quarter. Status, method, matched at, account,
-    /// Transaction and quarter.</summary>
-    [TestCase("1, 12, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @quarter", null)]
+    /// <summary>R29: the line of a payment carries the account, the Transaction and the payment (script 0116). Status, method, matched at,
+    /// account, Transaction and payment.</summary>
+    [TestCase("1, 12, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", null)]
     [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", null)]
-    [TestCase("1, 13, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @quarter", "CK_BankStatementLines_Match")]
+    [TestCase("1, 13, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
     [TestCase("1, 12, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", "CK_BankStatementLines_Match")]
-    [TestCase("1, 12, SYSDATETIMEOFFSET(), NULL, NULL, @quarter", "CK_BankStatementLines_Match")]
-    [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @quarter", "CK_BankStatementLines_Match")]
-    [TestCase("0, NULL, NULL, NULL, NULL, @quarter", "CK_BankStatementLines_Match")]
-    public async Task AStatementLine_IsMatchedToAQuarter(string values, string? constraint)
+    [TestCase("1, 12, SYSDATETIMEOFFSET(), NULL, NULL, @payment", "CK_BankStatementLines_Match")]
+    [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
+    [TestCase("0, NULL, NULL, NULL, NULL, @payment", "CK_BankStatementLines_Match")]
+    public async Task AStatementLine_IsMatchedToAPayment(string values, string? constraint)
     {
-        var statement = $"{World()}{Quarter()}{StatementLine(values)} SELECT COUNT(*) FROM [BankStatementLines] WHERE [Id] = @statement_line;";
+        var statement = $"""
+            {World()}{StatementLine("0, NULL, NULL, NULL, NULL, NULL")}{Payment("120.53, 0, NULL")}{StatementLine(values, "line")}
+            SELECT COUNT(*) FROM [BankStatementLines] WHERE [Id] = @line;
+            """;
         if (constraint is null)
         {
             (await RunAsync(statement)).ShouldBe(1);
@@ -282,7 +290,11 @@ public class FundTaxSchemaTests
             {Erred()}{Attribution()}{AttributionLine()}{Transaction(20, 18)}
             UPDATE [ManagedFunds] SET [ValuedThrough] = '2027-12-31', [IncomeThrough] = '2027-12-31', [LastModified] = SYSDATETIMEOFFSET();
             UPDATE [ManagedFunds] SET [AttributedThrough] = '2027-12-29';
-            {StatementLine("1, 12, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @quarter")}
+            {StatementLine("0, NULL, NULL, NULL, NULL, NULL")}{Payment("121.80, 1.27, N'Interest'")}
+            UPDATE [BankStatementLines]
+            SET [Status] = 1, [MatchMethod] = 12, [MatchedAt] = SYSDATETIMEOFFSET(), [MatchedAccountId] = @a_brokerage, [MatchedTransactionId] = @a_buy,
+                [FundTaxPaymentId] = @payment;
+            INSERT INTO [FundTaxPaymentParts] ([TenantId], [FundTaxPaymentId], [FundTaxQuarterId], [Amount]) VALUES (@a_tenant, @payment, @quarter, 120.53);
             UPDATE [BankStatementLines] SET [LastModified] = SYSDATETIMEOFFSET();
             UPDATE [FundTaxLines] SET {LineApplied}, [Outcome] = 0, [Units] = 165.4511, [Amount] = 172.40, [TransactionId] = @a_buy WHERE [Id] = @line;
             UPDATE [FundTaxQuarters] SET {Released}, [LastModified] = SYSDATETIMEOFFSET() WHERE [Id] = @quarter;
@@ -317,7 +329,11 @@ public class FundTaxSchemaTests
         (quarter.AppliedDay, quarter.Price, (long?)quarter.AppliedRunId, quarter.UnitsCancelled, quarter.UnitsIssued)
             .ShouldBe((new DateOnly(2028, 1, 3), 1.0420m, id[2], 165.4511m, 49.7792m));
         (quarter.AttributedAmount, quarter.TaxPayable, quarter.PaymentStatus).ShouldBe((4_500m, 120.53m, FundTaxPaymentStatus.Recorded));
-        ((long?)quarter.PaymentStatementLineId, (long?)quarter.PaymentTransactionId, (long?)quarter.PaymentRecordedByUserId).ShouldBe((id[10], id[9], id[5]));
+        (quarter.PaidAmount, quarter.Outstanding, quarter.PaymentRecordedAt is null).ShouldBe((120.53m, 0m, false));
+        var payment = await context.Set<FundTaxPayment>().IgnoreQueryFilters().AsNoTracking().Include(item => item.Parts).SingleAsync();
+        ((long)payment.ManagedFundId, (long)payment.StatementLineId, (long)payment.TransactionId, (long)payment.RecordedByUserId).ShouldBe((id[0], id[10], id[9], id[5]));
+        (payment.Amount, payment.Difference, payment.DifferenceReason).ShouldBe((121.80m, 1.27m, "Interest"));
+        payment.Parts.Select(part => ((long)part.FundTaxQuarterId, part.Amount)).ShouldBe([(id[6], 120.53m)]);
         quarter.RowVersion.ShouldNotBeEmpty();
         var line = quarter.Lines.Single(item => item.Id == (int)id[7]);
         ((long)line.AccountId, (long)line.CustomerUserId, line.AttributedAmount, line.RatePercent, line.RateBasis, (long?)line.InvestorRateNoticeId)
@@ -330,7 +346,7 @@ public class FundTaxSchemaTests
 
         (await context.Set<UnitRegisterLine>().IgnoreQueryFilters().Select(item => EF.Property<int?>(item, "FundTaxLineId")).SingleAsync()).ShouldBe((int)id[7]);
         (await context.Set<FundValuationLine>().IgnoreQueryFilters().Select(item => EF.Property<int?>(item, "FundTaxQuarterId")).SingleAsync()).ShouldBe((int)id[6]);
-        (await context.Set<BankStatementLine>().IgnoreQueryFilters().Select(item => EF.Property<int?>(item, "FundTaxQuarterId")).SingleAsync()).ShouldBe((int)id[6]);
+        (await context.Set<BankStatementLine>().IgnoreQueryFilters().Select(item => EF.Property<int?>(item, "FundTaxPaymentId")).SingleAsync()).ShouldBe(payment.Id);
         (await context.Set<PricingErrorDeal>().IgnoreQueryFilters().Select(item => EF.Property<int?>(item, "FundTaxLineId")).SingleAsync()).ShouldBe((int)id[7]);
         (await context.Set<ValuationRun>().IgnoreQueryFilters()
             .Select(item => EF.Property<int>(item, "FundAttributionDays") * 1000 + EF.Property<int>(item, "FundTaxQuartersWorkedOut") * 100
@@ -369,7 +385,7 @@ public class FundTaxSchemaTests
         "[Complete] = 0, [ReleaseReason] = N'Note', [ReleasedByUserId] = @a_adviser, [ReleasedAt] = SYSDATETIMEOFFSET()";
 
     private const string Recorded =
-        "[PaymentStatus] = 2, [PaymentStatementLineId] = @statement_line, [PaymentTransactionId] = @a_buy, [PaymentRecordedByUserId] = @a_adviser, [PaymentRecordedAt] = SYSDATETIMEOFFSET()";
+        "[PaymentStatus] = 2, [PaidAmount] = 120.53, [PaymentRecordedAt] = SYSDATETIMEOFFSET()";
 
     /// <summary>What every applied line has, beside its outcome, its units and its amount.</summary>
     private const string LineApplied =
@@ -539,14 +555,24 @@ public class FundTaxSchemaTests
 
         """;
 
-    private static string StatementLine(string values) => $"""
+    /// <summary>The amount, the difference and the reason of a payment of <c>@statement_line</c> (script 0116).</summary>
+    private static string Payment(string values) => $"""
+
+        INSERT INTO [FundTaxPayments]
+            ([PublicId], [TenantId], [ManagedFundId], [StatementLineId], [TransactionId], [RecordedByUserId], [RecordedAt], [Amount], [Difference], [DifferenceReason])
+        VALUES (NEWID(), @a_tenant, @fund, @statement_line, @a_buy, @a_adviser, SYSDATETIMEOFFSET(), {values});
+        DECLARE @payment int = SCOPE_IDENTITY();
+
+        """;
+
+    private static string StatementLine(string values, string variable = "statement_line") => $"""
 
         INSERT INTO [BankStatementLines]
             ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency], [ReceivedAt],
-             [Created], [CreatedBy], [Status], [MatchMethod], [MatchedAt], [MatchedAccountId], [MatchedTransactionId], [FundTaxQuarterId])
+             [Created], [CreatedBy], [Status], [MatchMethod], [MatchedAt], [MatchedAccountId], [MatchedTransactionId], [FundTaxPaymentId])
         VALUES (NEWID(), @a_tenant, @fund_bank, N'simulator', CONVERT(nvarchar(100), NEWID()), '2028-01-20', 1, 120.53, 'NZD', SYSDATETIMEOFFSET(),
                 SYSDATETIMEOFFSET(), N'test', {values});
-        DECLARE @statement_line int = SCOPE_IDENTITY();
+        DECLARE @{variable} int = SCOPE_IDENTITY();
 
         """;
 

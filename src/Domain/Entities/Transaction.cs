@@ -1817,31 +1817,25 @@ public class Transaction : BaseAuditableEntity
     /// <summary>The memo of a refund of the tax of a managed fund (fund-tax R29).</summary>
     public const string FundTaxRefundMemo = "PIE tax refund";
 
-    /// <summary>The <paramref name="payment"/> of the tax of a fund on the account of the fund (fund-tax R29, R46).</summary>
-    public static Transaction PostFundTaxPayment(Account account, FundTaxPayment payment, BankStatementLine line, DateTimeOffset bookedAt) =>
-        throw new NotImplementedException();
-
     /// <summary>
-    /// The tax of <paramref name="quarter"/> on the account of its fund (fund-tax R29), from the bank's <paramref name="line"/>: a
-    /// <c>TransferOut</c> with the payment detail, or a <c>TransferIn</c> with the bank receipt detail when Inland Revenue paid the
-    /// fund. One <c>Principal</c> cash leg.
+    /// The <paramref name="payment"/> of the tax of a fund on the account of the fund (fund-tax R29, R46), from the bank's
+    /// <paramref name="line"/>: a <c>TransferOut</c> with the payment detail, or a <c>TransferIn</c> with the bank receipt detail when
+    /// Inland Revenue paid the fund. One <c>Principal</c> cash leg of the amount of the line, with its difference in it.
     /// </summary>
-    public static Transaction PostFundTaxPayment(Account account, FundTaxQuarter quarter, BankStatementLine line, DateTimeOffset bookedAt)
+    public static Transaction PostFundTaxPayment(Account account, FundTaxPayment payment, BankStatementLine line, DateTimeOffset bookedAt)
     {
         ArgumentNullException.ThrowIfNull(account);
-        ArgumentNullException.ThrowIfNull(quarter);
+        ArgumentNullException.ThrowIfNull(payment);
         ArgumentNullException.ThrowIfNull(line);
-        quarter.EnsurePaymentDue();
-        var payable = quarter.TaxPayable!.Value;
-        if (account.TenantId != quarter.TenantId || account.ManagedFundId != quarter.ManagedFundId
-            || !line.CanPayFundTax(payable) || line.Amount != Math.Abs(payable)
+        if (account.TenantId != payment.TenantId || account.ManagedFundId != payment.ManagedFundId
+            || line.Id != payment.StatementLineId || line.Amount != Math.Abs(payment.Amount)
             || !string.Equals(account.Currency.Trim(), line.Currency.Trim(), StringComparison.OrdinalIgnoreCase))
         {
-            throw new DomainException("The tax of a managed fund is paid from the account of the fund, by the bank's line of that amount.");
+            throw new DomainException("The tax of a managed fund is paid from the account of the fund, by the line of the bank that is recorded.");
         }
 
-        var isRefund = payable < 0m;
-        var source = TransactionSource.FundTaxPayment(quarter.PublicId);
+        var isRefund = payment.Amount < 0m;
+        var source = TransactionSource.FundTaxPayment(payment.PublicId);
         var transaction = new Transaction
         {
             TenantId = account.TenantId,
@@ -1852,7 +1846,7 @@ public class Transaction : BaseAuditableEntity
             SourceKind = source.Kind,
             SourcePublicId = source.PublicId,
             PublicId = Guid.NewGuid(),
-            CashLegs = [TransactionCashLeg.Create(account.TenantId, account.Id, -payable, CurrencyOf(account))]
+            CashLegs = [TransactionCashLeg.Create(account.TenantId, account.Id, -payment.Amount, CurrencyOf(account))]
         };
         if (isRefund)
         {

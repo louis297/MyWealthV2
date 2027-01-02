@@ -65,10 +65,13 @@ public class FundTaxPaymentTests : TestBase
         await ShouldRecordAsync(world, line.PublicId);
 
         var quarter = await QuarterAsync(world);
-        (quarter.PaymentStatus, quarter.PaymentStatementLineId, quarter.PaymentRecordedByUserId is null).ShouldBe((FundTaxPaymentStatus.Recorded, line.Id, false));
-        var posted = await FundTaxDb.TransactionAsync(quarter.PaymentTransactionId!.Value);
+        (quarter.PaymentStatus, quarter.PaidAmount).ShouldBe((FundTaxPaymentStatus.Recorded, 120.53m));
+        var recorded = (await FundTaxDb.PaymentsAsync(world.FundId)).ShouldHaveSingleItem();
+        (recorded.StatementLineId, recorded.Amount, recorded.Difference).ShouldBe((line.Id, 120.53m, 0m));
+        recorded.Parts.Select(part => (part.FundTaxQuarterId, part.Amount)).ShouldBe([(quarter.Id, 120.53m)]);
+        var posted = await FundTaxDb.TransactionAsync(recorded.TransactionId);
         (posted.Type, posted.Memo, posted.SourceKind, posted.SourcePublicId)
-            .ShouldBe((TransactionType.TransferOut, "PIE tax", TransactionSourceKind.FundTaxPayment, quarter.PublicId));
+            .ShouldBe((TransactionType.TransferOut, "PIE tax", TransactionSourceKind.FundTaxPayment, recorded.PublicId));
         posted.CashLegs.Select(leg => (leg.Role, leg.Amount)).ShouldBe([(CashLegRole.Principal, -120.53m)]);
         var detail = posted.PaymentDetail.ShouldNotBeNull();
         (detail.ValueDate, detail.PayeeName, detail.Reference).ShouldBe((Today, "Inland Revenue", "PIE 2022 Q3"));
@@ -76,8 +79,8 @@ public class FundTaxPaymentTests : TestBase
         (await ReservedAsync(world)).ShouldBe(reserved - 120.53m);
 
         line = await BankFeedHttp.LineAsync(line.OutsideId);
-        (line.Status, line.MatchMethod, line.FundTaxQuarterId, line.MatchedTransactionId, line.LastAction)
-            .ShouldBe((BankStatementLineStatus.Matched, StatementLineMatchMethod.FundTaxPayment, quarter.Id, posted.Id, StatementLineAction.Matched));
+        (line.Status, line.MatchMethod, line.FundTaxPaymentId, line.MatchedTransactionId, line.LastAction)
+            .ShouldBe((BankStatementLineStatus.Matched, StatementLineMatchMethod.FundTaxPayment, recorded.Id, posted.Id, StatementLineAction.Matched));
         var item = await FundTaxHttp.QuarterAsync(world.Admin, world.FundId, quarter.PublicId);
         var payment = item.GetProperty("payment");
         (FundHttp.Text(payment, "status"), FundTaxHttp.Number(payment, "amount"), FundHttp.Text(payment, "direction"))
@@ -164,7 +167,7 @@ public class FundTaxPaymentTests : TestBase
         var receipt = await LineAsync(bank, 51.87m, BankLineDirection.Credit);
         await ShouldRecordAsync(world, receipt.PublicId);
 
-        var posted = await FundTaxDb.TransactionAsync((await QuarterAsync(world)).PaymentTransactionId!.Value);
+        var posted = await FundTaxDb.TransactionAsync((await FundTaxDb.PaymentsAsync(world.FundId)).Single().TransactionId);
         (posted.Type, posted.Memo, posted.CashLegs.Single().Amount, posted.BankReceiptDetail!.PayerName)
             .ShouldBe((TransactionType.TransferIn, "PIE tax refund", 51.87m, "Inland Revenue"));
         (await ReservedAsync(world)).ShouldBe(reserved);

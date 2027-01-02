@@ -436,10 +436,9 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                                            select (int?)line.ClientMoneyAccountId).FirstOrDefault()
                                         // Fund-tax R35: and the tax of its unit holders.
                                         : transaction.SourceKind == TransactionSourceKind.FundTaxPayment
-                                            ? (from quarter in db.FundTaxQuarters.IgnoreQueryFilters()
-                                               join line in db.BankStatementLines.IgnoreQueryFilters()
-                                                   on quarter.PaymentStatementLineId equals (int?)line.Id
-                                               where quarter.TenantId == tenantId && quarter.PublicId == transaction.SourcePublicId
+                                            ? (from payment in db.FundTaxPayments.IgnoreQueryFilters()
+                                               join line in db.BankStatementLines.IgnoreQueryFilters() on payment.StatementLineId equals line.Id
+                                               where payment.TenantId == tenantId && payment.PublicId == transaction.SourcePublicId
                                                select (int?)line.ClientMoneyAccountId).FirstOrDefault()
                                             : null
                 })
