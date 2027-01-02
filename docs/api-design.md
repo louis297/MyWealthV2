@@ -1177,12 +1177,12 @@ Field rules: [features/valuation-run.md](features/valuation-run.md) and, for Ext
 | GET | `/managed-funds/{id}/attributions`, `…/{date}`, `…/{date}/lines` | `managed-funds.read` | 200 envelope; 200 item; 200 envelope |
 | GET | `/managed-funds/{id}/tax-quarters`, `…/{quarterId}`, `…/{quarterId}/lines` | `managed-funds.read` | 200 envelope; 200 item; 200 envelope |
 | POST | `/managed-funds/{id}/tax-quarters/{quarterId}/release` | `managed-funds.manage` | 204 (`{ reason, rowVersion }`) |
-| POST | `/managed-funds/{id}/tax-quarters/{quarterId}/record-payment` | `managed-funds.manage` | 204 (`{ statementLineId, rowVersion }`) |
+| POST | `/managed-funds/{id}/tax-payments` | `managed-funds.manage` | 204 (`{ statementLineId, quarters: [{ quarterId, amount, rowVersion }], differenceReason? }`) |
 | GET | `/accounts/{accountId}/fund-tax-lines` | `accounts.read` | 200 envelope, of applied quarters only |
 
 - No route writes an attribution, a tax line or an outcome: the valuation run does. A quarter is `Held`, `Ready` or `Applied`; its payment is `None`, `Due` or `Recorded`.
 - Filters: `from`, `to`, `taxYear` and `complete` of the attributions; `status`, `taxYear` and `open=true` of the quarters; `accountId`, `outcome` and `basis` of the tax lines; `basis` and `irdNumberOverdue` of the unit holders.
-- Items that exist gain fields: `investorRate`, `investorRates` and `fundTaxRate` on a tax profile; `attributedThrough` and `openFundTaxQuarters` on a managed fund, the first also on its tax settings; `fundTaxLineId` on a register line and on a deal of a pricing error, whose `kind` may be `TaxCancellation` or `TaxIssue`; `fundTax` and `fundTaxPayment` on a transaction; `fundTaxQuarterId` on a statement line and, with `taxYear` and `quarter`, on a fund valuation line of the kinds `TaxPayable` and `TaxReceivable`; `fundAttributionDays`, `fundTaxQuartersWorkedOut`, `fundTaxQuartersHeld` and `fundTaxLinesApplied` on a valuation run.
+- Items that exist gain fields: `investorRate`, `investorRates` and `fundTaxRate` on a tax profile; `attributedThrough` and `openFundTaxQuarters` on a managed fund, the first also on its tax settings; `fundTaxLineId` on a register line and on a deal of a pricing error, whose `kind` may be `TaxCancellation` or `TaxIssue`; `fundTax` and `fundTaxPayment` on a transaction; `fundTaxQuarterIds` on a statement line; `fundTaxQuarterId`, with `taxYear` and `quarter`, on a fund valuation line of the kinds `TaxPayable` and `TaxReceivable`; `fundAttributionDays`, `fundTaxQuartersWorkedOut`, `fundTaxQuartersHeld` and `fundTaxLinesApplied` on a valuation run.
 - No permission and no problem code is added.
 
 **The tax year of a fund, and the figures for Inland Revenue** ([features/fund-tax-statements.md](features/fund-tax-statements.md); accepted 2026-12-28, landed 2026-12-28):

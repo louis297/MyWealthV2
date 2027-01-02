@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-12-28
+last_updated: 2027-01-02
 related:
   - ../roadmaps/custodial-roadmap.md
   - posting.md
@@ -141,7 +141,7 @@ The source kinds. Each has a factory on `TransactionSource`; a factory that take
 | `PricingErrorCompensation` (16) | The compensation line of a pricing error | A `UnitIssue` with no cash leg, or a `UnitCompensation` ([fund-pricing-errors.md](fund-pricing-errors.md) R27, R28, R30; accepted 2026-12-27, landed 2026-12-27) | — |
 | `PricingErrorPayment` (17) | The pricing error | The `TransferIn` of a fund account that the firm's payment posts ([fund-pricing-errors.md](fund-pricing-errors.md) R33; accepted 2026-12-27, landed 2026-12-27) | — |
 | `FundTax` (18) | The unit holder tax line | A `UnitCancellation` or a `UnitIssue` with no cash leg ([fund-tax.md](fund-tax.md) R23; accepted 2026-12-28, landed 2026-12-28) | — |
-| `FundTaxPayment` (19) | The fund tax quarter | The `TransferOut` or the `TransferIn` of a fund account that records a payment to Inland Revenue, or a refund by it ([fund-tax.md](fund-tax.md) R29; accepted 2026-12-28, landed 2026-12-28) | — |
+| `FundTaxPayment` (19) | The fund tax payment | The `TransferOut` or the `TransferIn` of a fund account that records a payment to Inland Revenue, or a refund by it ([fund-tax.md](fund-tax.md) R29; accepted 2026-12-28, landed 2026-12-28) | — |
 
 ### 4.2 Reads
 
@@ -384,3 +384,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-26 | [fund-charges.md](fund-charges.md) | §4.1: the kind `FundChargePayment` (15), not reversed by hand. Accepted, landed 2026-12-26 |
 | 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | §4.1: the kinds `PricingErrorCompensation` (16) and `PricingErrorPayment` (17), not reversed by hand. R13: the message of a compensation. Accepted, landed 2026-12-27 |
 | 2026-12-28 | [fund-tax.md](fund-tax.md) | §4.1: the kinds `FundTax` (18) and `FundTaxPayment` (19), not reversed by hand. R13: the message of a cancellation or an issue for tax. Accepted 2026-12-28, landed 2026-12-28 |
+| 2027-01-02 | [fund-tax.md](fund-tax.md) R29 | §4.1: the source of `FundTaxPayment` (19) is the fund tax payment. One that was recorded before has the PublicId of its quarter |
