@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-25
+last_updated: 2027-01-03
 related:
   - posting.md
   - holdings.md
@@ -112,7 +112,7 @@ Visibility and authority are derived from leg accounts:
 | R15 | **Holdings projection.** Keyed by the security leg's `(AccountId, InstrumentId)`. Projection quantity = `SUM` of security-leg quantities with that key. Cost rules from holdings / buy-sell / split are unchanged. |
 | R16 | **Bank / Cash refuse holdings.** Checked per security leg against that leg's Account type. |
 | R17 | **Portfolio trade lock.** Portfolios R18 applies when any security leg's Account has an Active assignment. Rebalance still writes ordinary `Buy` / `Sell` on the assigned Account. |
-| R18 | **List filters.** `accountId` matches a Transaction with at least one leg on that Account. `customerId` matches a Transaction with at least one leg on an Account of that Customer. Filters are applied after the R7 visibility scope. `totalCount` counts Transactions, not legs. Sort `bookedAt`, then id (unchanged). |
+| R18 | **List filters.** `accountId` matches a Transaction with at least one leg on that Account. `customerId` matches a Transaction with at least one leg on an Account of that Customer. Filters are applied after the R7 visibility scope. `totalCount` counts Transactions, not legs. Sorted as posting R14 says, newest first. |
 | R19 | **Net worth.** Cash per Account from R10. Holdings from the projection (R15). Unchanged aggregation otherwise. |
 | R20 | **Customer Transactions report.** One row per leg account of the Customer: a transaction appears in the account it books into. The closed-account filter is evaluated per leg account. In this increment this produces the same rows as today. |
 | R21 | Idempotency (ADR 0015), immutability (posting R10), `bookedAt`, memo, reference: unchanged. `bookedAt` is set by the server when the leg accounts are Custodial (custody-modes R10). |
@@ -311,3 +311,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `accountName`, `customerName`, `symbol` and `instrumentName` on the legs (S1). §9: the pages read the names from the legs |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R6, R7: the scope of a leg account that is a fund account; no Customer on its legs. R8: the Disabled-Customer check is for a leg account that has a Customer. Accepted and landed |
+| 2027-01-03 | [posting.md](posting.md) | R18: the sort is that of posting R14, newest first |

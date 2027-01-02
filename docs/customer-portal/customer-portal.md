@@ -3,7 +3,7 @@ title: Customer Portal
 status: accepted
 language: en
 created: 2026-11-02
-updated: 2027-01-02
+updated: 2027-01-03
 related:
   - customer-portal-due-diligence.md
   - ../features/trade-confirmation.md
@@ -178,7 +178,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /accounts/{id}` | Account detail | Own account or 404. |
 | `GET /accounts/{id}/holdings` | Account detail | Own account or 404. |
 | `GET /accounts/{id}/cash-balance` | Account detail | Own account or 404. |
-| `GET /transactions?accountId=` | Account detail activity | Own account or 404. |
+| `GET /transactions?accountId=&page=&pageSize=20` | Account detail activity | Own account or 404. Newest first ([posting](../features/posting.md) R14). |
 | `GET /dealing-funds?pageSize=100`, `GET /dealing-instructions?accountId=&pageSize=20` | Account detail, an account held on the platform; the first when it has a holding | The names and the last prices of the funds of the firm, and the Customer's own applications and redemptions ([customer-portal-fund-units.md](customer-portal-fund-units.md); accepted and landed 2026-12-27). A failed read leaves the page as it is without them. |
 | `GET /users/me/tax-profile` | Profile page | Own tax profile (C28), with the masked IRD number, the rate the Customer told the firm, the rates that can be recorded and the rate a fund uses ([customer-portal-fund-tax.md](customer-portal-fund-tax.md) C153 to C155; accepted and landed 2027-01-02). With no rate on file the page also sends `GET /dealing-funds?pageSize=100`, for its `totalCount` |
 | `GET /accounts/{id}/fund-tax-summaries?pageSize=20` | Account detail, an account held on the platform, also one that holds no unit | Own account or 404. The tax of each tax year in each fund, with its quarters ([customer-portal-fund-tax.md](customer-portal-fund-tax.md) C164 to C170; accepted and landed 2027-01-02). A failed read leaves the page without the section |
@@ -258,6 +258,7 @@ Requires the BFF and the backend prerequisites above. Do not re-test Adviser Por
 | C3 | TenantAdmin / Adviser / SystemAdmin + correct password | Hosted login for this client | No authorization code. Portal never stores that session. |
 | C4 | Customer | Dashboard | Per-currency net worth and the self breakdowns, as the tables By currency, Top holdings and By account type of C79–C81. Closed accounts excluded. The top holdings are listed in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11), with that value in the column "In NZD" (C80). |
 | C5 | Customer | Accounts list | Only own accounts. Click through to detail shows cash, holdings, activity. |
+| C177 | Customer with Transactions on an account | Account page activity | The newest first, 20 to a page, in the order of the server. With more than 20 there is a pager under the table, "Previous", "<page> / <pages>" and "Next", which reads the page it goes to. With 20 or fewer there is none. |
 | C6 | Customer | Open another customer’s account id | “Not found” on that URL. Not 403. |
 | C7 | Customer | Reports page | Only Customer-scoped granted + active reports. Generate sets `customerId` to self. History shows only own executions. Download when Succeeded. A report whose `allowedTriggers` has neither `manual` nor `scheduled` is not in the dropdown, and its executions are not in History (C100; accepted 2026-12-09, landed 2026-12-09). Two such reports, the Pricing Error Notice and the Fund Exit Notice, are in the panel "Notices" under History ([customer-portal-fund-tax.md](customer-portal-fund-tax.md) C175; accepted and landed 2027-01-02). |
 | C8 | Customer | `POST /reports/request` with another customerId | 404 from `webapi`, passed through. |
@@ -641,3 +642,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md) | The row above landed as written. No other row changed |
 | 2026-12-27 | [customer-portal-fund-units.md](customer-portal-fund-units.md) | Current slice, API calls, Acceptance: what the page of an account shows of units, and the section that points to C140–C152. Accepted, landed 2026-12-27 |
 | 2027-01-02 | [customer-portal-fund-tax.md](customer-portal-fund-tax.md) | Current slice, Routes: what `/profile`, `/accounts/:id` and `/reports` gain. API calls used by the portal: the tax profile, the tax summaries, the fund updates and the two notices. Reports page (field bindings): the form of the Fund Tax Statement. C7, C28, C100: the panel "Notices", the IRD number and the part "Managed funds". Acceptance: the paragraph that points to C153–C176. Accepted and landed 2027-01-02 |
+| 2027-01-03 | [posting](../features/posting.md) | C177: the activity is newest first and has a pager. API calls used by the portal: the page of the transactions call. Found in a review of the managed fund: the page showed the oldest 20 and no way to the others |
