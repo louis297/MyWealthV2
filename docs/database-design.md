@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-29
+updated: 2027-01-02
 related:
   - README.md
   - glossary.md
@@ -458,6 +458,7 @@ Beyond PK / unique constraints already listed:
 0112_fund_tax_statements.sql               -- InlandRevenueFiles; three columns on CustomerTaxProfiles, one on FundTaxSettings; three Reports rows
 0113_fund_update.sql                       -- FundUpdateSettings, FundKeyPersonnel, FundTargetInvestmentMixes, FundTargetInvestmentMixRows, FundUpdateReleases; one Reports row
 0114_fund_limits.sql                       -- FundLimitChecks, FundLimitCheckLines, FundLimitBreaches, FundLimitBreachAssessments; columns on FundTargetInvestmentMixRows, FundTaxSettings, ManagedFunds, ValuationRuns; one Reports row
+0115_dividend_ends.sql                     -- the end of a dividend on CorporateActions; EntitlementReason 0–3 on CorporateActionEntitlements
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -736,6 +737,8 @@ Dividends ([features/dividends.md](features/dividends.md) §6.1, script `0057_di
 - `TransactionDividendDetails` (§11.4), `Accounts.ReinvestDividends` (§11.3) and `BankStatementLines.CorporateActionId` (§11.9).
 
 The receipt of a fund account's entitlement (§11.46; accepted and landed 2026-12-25; script `0104`). `CorporateActionEntitlements` gains `ReceiptLineId int NULL` and `ReceivedAmount decimal(18,4) NULL`: FK `(TenantId, ReceiptLineId)` → `BankStatementLines` RESTRICT; unique filtered `(ReceiptLineId) WHERE ReceiptLineId IS NOT NULL`; CHECK both set or both null. They are set only on the entitlement of a fund account, by a line of the fund bank account. The receipt columns of `CorporateActions` stay the receipt of the Customers' pool. No back-fill.
+
+The end of a dividend ([features/dividends.md](features/dividends.md) §6.3; script `0115`). `CorporateActions` gains `EndReason nvarchar(200) NULL`, `EndProposedByUserId int NULL`, `EndProposedAt datetimeoffset NULL`, `EndedByUserId int NULL`, `EndedAt datetimeoffset NULL`: FKs `(TenantId, EndProposedByUserId)` and `(TenantId, EndedByUserId)` → `Users` RESTRICT; `CK_CorporateActions_End` (only on a dividend, the proposal whole, the end only with a proposal and by another person). `CK_CorporateActions_EffectiveAt` lets a `Cancelled` row keep `EffectiveAt` if and only if it was ended. On `CorporateActionEntitlements` `Reason` is 0–3, and 3 (`Ended`) only on an entitlement of a dividend with no receipt.
 
 ### 11.16 Orders and execution reports (accepted)
 
@@ -1498,6 +1501,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-28 | `0112` | Fund tax statements (§11.54): table `InlandRevenueFiles`; an IRD number on `CustomerTaxProfiles` and on `FundTaxSettings`; three `Reports` rows. No back-fill. Accepted 2026-12-28, landed 2026-12-28 ([features/fund-tax-statements.md](features/fund-tax-statements.md)) |
 | 2026-12-29 | `0113` | Fund update (§11.55): tables `FundUpdateSettings`, `FundKeyPersonnel`, `FundTargetInvestmentMixes`, `FundTargetInvestmentMixRows` and `FundUpdateReleases`; one `Reports` row. No back-fill. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-update.md](features/fund-update.md)) |
 | 2026-12-29 | `0114` | Fund limits (§11.56): tables `FundLimitChecks`, `FundLimitCheckLines`, `FundLimitBreaches` and `FundLimitBreachAssessments`; columns on `FundTargetInvestmentMixRows`, `FundTaxSettings`, `ManagedFunds` and `ValuationRuns`; one `Reports` row. No back-fill. Accepted 2026-12-29, landed 2026-12-29 ([features/fund-limits.md](features/fund-limits.md)) |
+| 2027-01-02 | `0115` | The end of a dividend (§11.15): five columns with two FKs and a CHECK on `CorporateActions`, its `EffectiveAt` CHECK replaced, and the `Reason` CHECK of `CorporateActionEntitlements` widened, with a second CHECK. No back-fill ([features/dividends.md](features/dividends.md) §4.14) |
 
 ---
 

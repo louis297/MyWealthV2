@@ -65,7 +65,7 @@ public class DividendEndsSchemaTests
     {
         TheScriptIsThere();
         (await RunAsync($"{World()} {Entitlement(reason: 3)} SELECT @@ROWCOUNT;")).ShouldBe(1);
-        await ShouldViolateAsync($"{World()} {Entitlement(reason: 3, quantity: "NULL")}", "CK_CorporateActionEntitlements_Ended");
+        await ShouldViolateAsync($"{World()} {Entitlement(reason: 3, figures: "NULL, NULL, NULL, NULL")}", "CK_CorporateActionEntitlements_Ended");
         await ShouldViolateAsync($"{World()} {Entitlement(reason: 4)}", "CK_CorporateActionEntitlements_Reason");
     }
 
@@ -98,10 +98,10 @@ public class DividendEndsSchemaTests
         VALUES (NEWID(), @a_tenant, @a_instrument, 3, 7.20, 0, 0, 0, '2026-12-01', 0, 1, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
         """;
 
-    private static string Entitlement(int reason, string quantity = "100") => $"""
+    private static string Entitlement(int reason, string figures = "100, 720, 0, 0") => $"""
         INSERT INTO [CorporateActionEntitlements]
             ([TenantId], [CorporateActionId], [AccountId], [Status], [Reason], [PostedAt], [EntitledQuantity], [GrossAmount], [ImputationCredit], [ForeignTax])
-        VALUES (@a_tenant, @action, @a_brokerage, 2, {reason}, SYSDATETIMEOFFSET(), {quantity}, 720, 0, 0);
+        VALUES (@a_tenant, @action, @a_brokerage, 2, {reason}, SYSDATETIMEOFFSET(), {figures});
         """;
 
     private static async Task ShouldViolateAsync(string statement, string constraint)
