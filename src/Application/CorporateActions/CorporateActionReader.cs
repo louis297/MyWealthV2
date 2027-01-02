@@ -110,6 +110,7 @@ internal static class CorporateActionReader
                 .Where(row => dividendIds.Contains(row.CorporateActionId))
                 .ToListAsync(cancellationToken);
         var visibleAccounts = AccountScope.Readable(db, currentUser);
+        var fundPayments = await FundPaymentsAsync(db, visibleAccounts, dividendIds, cancellationToken);
         var counts = await db.CorporateActionEntitlements.AsNoTracking()
             .Where(row => actionIds.Contains(row.CorporateActionId) && visibleAccounts.Any(account => account.Id == row.AccountId))
             .GroupBy(row => new { row.CorporateActionId, row.Status })
@@ -160,10 +161,33 @@ internal static class CorporateActionReader
                         terms.AmountPerShare, instruments[row.InstrumentId].QuoteCurrency.Trim(), terms.TaxSource.ToString(),
                         terms.ImputationCreditPerShare, terms.ForeignTaxRatePercent, terms.ReinvestmentPrice)
                     : null,
+                FundPayments = [.. fundPayments[row.Id]],
                 Entitlements = new CorporateActionEntitlementCountsDto(posted + pending + notApplied, posted, pending, notApplied),
                 RowVersion = Convert.ToBase64String(row.RowVersion ?? [])
             };
         }).ToList();
+    }
+
+    /// <summary>Dividends R49, managed-funds R28: by dividend, the one entitlement of each managed fund whose account is one of
+    /// <paramref name="visibleAccounts"/>, by the name of the fund.</summary>
+    private static async Task<ILookup<int, CorporateActionFundPaymentDto>> FundPaymentsAsync(
+        IApplicationDbContext db, IQueryable<Account> visibleAccounts, List<int> dividendIds, CancellationToken cancellationToken)
+    {
+        var rows = dividendIds.Count == 0
+            ? []
+            : await (
+                    from entitlement in db.CorporateActionEntitlements.AsNoTracking()
+                    join account in visibleAccounts on entitlement.AccountId equals account.Id
+                    join fund in db.ManagedFunds on account.ManagedFundId equals fund.Id
+                    where dividendIds.Contains(entitlement.CorporateActionId)
+                    orderby fund.Name, fund.Id
+                    select new { Entitlement = entitlement, FundId = fund.PublicId, FundName = fund.Name })
+                .ToListAsync(cancellationToken);
+        return rows.ToLookup(
+            row => row.Entitlement.CorporateActionId,
+            row => new CorporateActionFundPaymentDto(
+                row.FundId, row.FundName, row.Entitlement.Status.ToString(),
+                DividendPayment.ExpectedAmount([row.Entitlement], reinvested: 0m), row.Entitlement.ReceivedAmount));
     }
 
     /// <summary>Dividends R49: the payment block; the statement line only for a TenantAdmin.</summary>
