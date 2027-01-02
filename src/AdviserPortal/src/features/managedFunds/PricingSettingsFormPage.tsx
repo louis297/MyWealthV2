@@ -14,7 +14,7 @@ import {
   useGetPricingSettingsQuery,
   useGetPricingSettingsRowQuery,
 } from "@/features/managedFunds/managedFundsApi";
-import { PricingTermsFields, startingTerms, termsDraft, termsFieldNames, termsOf } from "@/features/managedFunds/PricingTermsFields";
+import { PricingTermsFields, startingTerms, termsDraft, termsFieldNames, termsOf, termsProblems } from "@/features/managedFunds/PricingTermsFields";
 import { problemCode } from "@/shared/api/problem";
 import { cn } from "cn";
 
@@ -29,7 +29,11 @@ function SettingsForm({ from, terms, send }: { from: string; terms: PricingTerms
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setProblems(noProblems);
+    const refused = termsProblems(draft);
+    setProblems({ fields: refused, general: [] });
+    if (Object.keys(refused).length > 0) {
+      return;
+    }
     setBusy(true);
     try {
       await send({ effectiveFrom, ...termsOf(draft) });

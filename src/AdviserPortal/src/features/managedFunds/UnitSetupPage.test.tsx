@@ -76,6 +76,56 @@ describe("Set up the units of a fund (adviser-portal-managed-funds FU16)", () =>
     expect(general.compareDocumentPosition(screen.getByLabelText("Least holding (units)")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
+  it("refuses at its field what is not a number and sends nothing, until it is corrected", async () => {
+    const { requests, router } = renderFund(path, { [F]: fund({ unit: null }), [`POST ${F}/unit`]: () => json({ id: "u" }, 201) });
+    const refused = "Enter a number, with no comma and no % sign.";
+    const typed = {
+      "Launch price": ["1,0", "1"], "Price move limit (%)": ["10%", "10"], "Least application (NZD)": ["1,000", "1000"],
+      "Least holding (units)": ["ten", "10"], "Materiality threshold (%)": ["0.5 %", "0.5"], "Least compensation (NZD)": ["$5", "5"],
+    };
+
+    await screen.findByRole("heading", { level: 2, name: "Set up the units" });
+    type("Symbol", "EXBF");
+    Object.entries(typed).forEach(([label, [wrong]]) => type(label, wrong));
+    setUp();
+
+    await waitFor(() => expect(screen.queryAllByText(refused)).toHaveLength(6));
+    for (const label of Object.keys(typed)) {
+      expect(screen.getByLabelText(label).closest("[data-slot=form-part]")).toHaveTextContent(refused);
+    }
+    expect(requests.filter((request) => request.method === "POST")).toEqual([]);
+    expect(router.state.location.pathname).toBe(path);
+
+    Object.entries(typed).forEach(([label, [, right]]) => type(label, right));
+    setUp();
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${F}/unit-prices`));
+    expect(await sentTo(requests, "POST", `${F}/unit`)).toMatchObject({
+      launchPrice: 1, priceMoveLimitPercent: 10, minimumApplicationAmount: 1000, minimumHoldingUnits: 10, pricingErrorThresholdPercent: 0.5,
+      minimumCompensationAmount: 5,
+    });
+  });
+
+  it("refuses a number field of the settings that is empty, and sends nothing", async () => {
+    const { requests, router } = renderFund(path, { [F]: fund({ unit: null }), [`POST ${F}/unit`]: () => json({ id: "u" }, 201) });
+    const settings = [
+      "Price decimals", "Unit decimals", "Price move limit (%)", "Least application (NZD)", "Least holding (units)", "Materiality threshold (%)",
+      "Least compensation (NZD)",
+    ];
+
+    await screen.findByRole("heading", { level: 2, name: "Set up the units" });
+    type("Symbol", "EXBF");
+    type("Launch price", "1");
+    settings.forEach((label) => type(label, ""));
+    setUp();
+
+    for (const label of settings) {
+      expect(screen.getByLabelText(label).closest("[data-slot=form-part]")).toHaveTextContent("Enter a number, with no comma and no % sign.");
+    }
+    expect(requests.filter((request) => request.method === "POST")).toEqual([]);
+    expect(router.state.location.pathname).toBe(path);
+  });
+
   it("opens the tab Unit prices for a fund that has a unit", async () => {
     const { router } = renderFund(path);
 

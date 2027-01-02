@@ -214,7 +214,7 @@ public class TransactionRulesTests : TestBase
     }
 
     [Test]
-    public async Task List_FiltersAndSortsByBookedAtThenId()
+    public async Task List_FiltersAndIsNewestFirst()
     {
         var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var firstAccount = await OpenAccountAsync(tokens.AccessToken, customer.PublicId, "First");
@@ -231,7 +231,7 @@ public class TransactionRulesTests : TestBase
         json.RootElement.GetProperty("pageSize").GetInt32().ShouldBe(20);
         json.RootElement.GetProperty("totalCount").GetInt32().ShouldBe(2);
         var items = json.RootElement.GetProperty("items").EnumerateArray().ToList();
-        items.Select(item => item.GetProperty("id").GetGuid()).ShouldBe([earlier, later]);
+        items.Select(item => item.GetProperty("id").GetGuid()).ShouldBe([later, earlier]);
         items.ShouldAllBe(item => item.GetProperty("reversedByTransactionId").ValueKind == JsonValueKind.Null);
 
         var filtered = await TransactionHttp.Send(
@@ -243,6 +243,35 @@ public class TransactionRulesTests : TestBase
 
         (await TransactionHttp.Send(HttpMethod.Get, "/transactions?pageSize=101", tokens.AccessToken))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    // R14: page 1 holds the latest; of two with one bookedAt, the one written last is first.
+    [Test]
+    public async Task List_PagesFromTheNewestToTheOldest_ForTheCustomerToo()
+    {
+        var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
+        var account = await OpenAccountAsync(tokens.AccessToken, customer.PublicId);
+        var newest = await ReadId(await PostAsync(tokens.AccessToken, account, "TransferIn", 1m, "2026-09-24T12:00:00Z"));
+        var oldest = await ReadId(await PostAsync(tokens.AccessToken, account, "TransferIn", 2m, "2026-09-24T09:00:00Z"));
+        var first = await ReadId(await PostAsync(tokens.AccessToken, account, "TransferIn", 3m, "2026-09-24T10:00:00Z"));
+        var second = await ReadId(await PostAsync(tokens.AccessToken, account, "TransferIn", 4m, "2026-09-24T10:00:00Z"));
+        var own = await TestApp.IssueAccessTokenAsync(customer);
+
+        foreach (var token in new[] { tokens.AccessToken, own.AccessToken })
+        {
+            (await PageAsync(token, account, 1)).ShouldBe([newest, second]);
+            (await PageAsync(token, account, 2)).ShouldBe([first, oldest]);
+        }
+    }
+
+    private static async Task<List<Guid>> PageAsync(string accessToken, Guid accountId, int page)
+    {
+        var response = await TransactionHttp.Send(
+            HttpMethod.Get, $"/transactions?accountId={accountId}&page={page}&pageSize=2", accessToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("totalCount").GetInt32().ShouldBe(4);
+        return json.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ToList();
     }
 
     private static async Task<HttpResponseMessage> PostAsync(

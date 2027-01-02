@@ -3,7 +3,7 @@ title: "Adviser Portal — Managed funds: pricing errors"
 status: accepted
 language: en
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2027-01-03
 related:
   - README.md
   - frontend-conventions.md
@@ -343,7 +343,7 @@ A section, folded shut, read when it is opened. A table from the deals call, in 
 | PE25 | The list of unit prices shows the correct price, the difference and the status of a row with `pricingError`, as a link. The page of a unit price shows the section Pricing error with its sentence and its link, and "Check this day" and "Record a pricing error for this day" by the rule written. |
 | PE26 | Overview of a fund and the list of the funds show the sentence of the open pricing errors only when `unit.openPricingErrors` is above 0, as a link to the list with "Open only" ticked. |
 | PE27 | The Dashboard panel shows the line "Pricing errors" to a TenantAdmin with the sum of `unit.openPricingErrors`, from the call the shell sends today, and leaves it out with a sum of 0. It is in the sum of the title. No nav item and no folded nav group shows this count. |
-| PE28 | The table of pricing settings shows the two new columns. The form of a row and "Set up the units" show the two fields with their starting values, send nine fields, start a new row from the nine of the row in effect, and show a 400 at either field. |
+| PE28 | The table of pricing settings shows the two new columns. The form of a row and "Set up the units" show the two fields with their starting values, send nine fields, start a new row from the nine of the row in effect, and show a 400 at either field. An empty field and a value that is not a number are refused on the page (FU16 of [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md)). |
 | PE29 | The page of a Transaction with `pricingErrorCompensation` shows the section with the sentence of its type, the notice, and no "Reverse". A `UnitIssue` of a compensation shows no link "Instruction" and the sentence of a compensation in the section Unit dealing. |
 | PE30 | The page of a Transaction with `pricingErrorPayment` shows its section with the two links. |
 | PE31 | For an Adviser the section Pricing error compensation shows the fund as text and no link to the pricing error, and the notice downloads. No link to a route under `/managed-funds` is drawn for an Adviser. |
@@ -475,3 +475,4 @@ Made when this file was accepted (2026-12-29). When it landed, the notes of thos
 | 2026-12-29 | Written, for review. Fourteen points wait for confirmation |
 | 2026-12-29 | Accepted. The fourteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: the words of a notice, the filter For of History, and a tax deal with no link. Not landed |
 | 2026-12-29 | Landed. "Found while building" added. No row changed |
+| 2027-01-03 | PE28: an empty field and a value that is not a number are refused on the page |

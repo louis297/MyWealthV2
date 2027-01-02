@@ -330,7 +330,8 @@ export type UnitWorld = {
   holdings: Holding[];
   funds: Answer<DealingFund>;
   instructions: Answer<DealingInstruction>;
-  activity: Activity[];
+  /** The rows of the one page, or the answer of each page by its number. */
+  activity: Activity[] | ((page: number) => Response);
   /** The answer of the read of the fund updates of each fund, by the id of the fund. */
   fundUpdates: Record<string, Answer<ReleasedFundUpdate>>;
   fundTax: Answer<FundTaxSummary>;
@@ -398,7 +399,7 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
     fundTax: [],
     ...world,
   };
-  const { store } = renderAdvice(
+  const { store, router } = renderAdvice(
     `/accounts/${accountId}`,
     adviceWorld({ account: { ...adviceWorld().account, ...account } }),
     {
@@ -407,7 +408,9 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
       [`/accounts/${accountId}/fund-tax-summaries`]: list(fundTax),
       "/dealing-funds": list(funds),
       "/dealing-instructions": list(instructions),
-      "/transactions": list(activity),
+      "/transactions": typeof activity === "function"
+        ? (request) => activity(Number(new URL(request.url).searchParams.get("page")))
+        : list(activity),
       ...Object.fromEntries(Object.entries(fundUpdates).map(([id, answer]) => [`/dealing-funds/${id}/fund-updates`, list(answer)])),
       [`/dealing-funds/${fundId}/fund-updates/2027-12-31/download`]: pdf,
       [`/dealing-funds/${southFundId}/fund-updates/2027-12-31/download`]: pdf,
@@ -417,5 +420,5 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
     },
   );
 
-  return { sent, atRest: () => atRestAfter(store, "getHoldings") };
+  return { sent, router, atRest: () => atRestAfter(store, "getHoldings") };
 }

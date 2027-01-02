@@ -115,8 +115,8 @@ public class GetTransactionsQueryHandler(IApplicationDbContext db, ICurrentUser 
 
         var totalCount = await query.CountAsync(cancellationToken);
         var rows = await query
-            .OrderBy(row => row.transaction.BookedAt)
-            .ThenBy(row => row.transaction.Id)
+            .OrderByDescending(row => row.transaction.BookedAt)
+            .ThenByDescending(row => row.transaction.Id)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);

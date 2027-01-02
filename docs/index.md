@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2027-01-02
+updated: 2027-01-03
 ---
 
 # Docs index
@@ -14,20 +14,24 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2027-01-03 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
+| 2027-01-03 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
+| 2027-01-03 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
+| 2027-01-03 | [API design](api-design.md) | accepted | . |
+| 2027-01-03 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | accepted | customer-portal |
+| 2027-01-03 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
+| 2027-01-03 | [Leg accounts](features/leg-accounts.md) | accepted | features |
+| 2027-01-03 | [Posting](features/posting.md) | accepted | features |
 | 2027-01-02 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
-| 2027-01-02 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
-| 2027-01-02 | [API design](api-design.md) | accepted | . |
 | 2027-01-02 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2027-01-02 | [Customer Portal — Units of a managed fund: the tax, a compensation and the fund update](customer-portal/customer-portal-fund-tax.md) | accepted | customer-portal |
-| 2027-01-02 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | accepted | customer-portal |
 | 2027-01-02 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
-| 2027-01-02 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2027-01-02 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2027-01-02 | [Database design](database-design.md) | draft | . |
 | 2027-01-02 | [Domain model](domain-model.md) | accepted | . |
@@ -68,7 +72,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal — Managed funds: the returns of a fund and the fund update](adviser-portal/adviser-portal-fund-update.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
-| 2027-01-01 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
@@ -81,7 +84,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
 | 2026-12-29 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-29 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
@@ -122,7 +124,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-27 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
 | 2026-12-27 | [Period close](features/period-close.md) | accepted | features |
-| 2026-12-27 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-27 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-27 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [Accounts](features/accounts.md) | accepted | features |
@@ -159,7 +160,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-25 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-25 | [Internal transfers](features/internal-transfers.md) | accepted | features |
-| 2026-12-25 | [Leg accounts](features/leg-accounts.md) | accepted | features |
 | 2026-12-25 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
 | 2026-12-25 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-25 | [Ledger check and ledger replay records for a TenantAdmin](features/tenant-admin-ledger-reads.md) | accepted | features |

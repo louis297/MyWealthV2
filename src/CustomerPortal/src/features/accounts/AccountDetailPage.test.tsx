@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { accountId } from "@/test/advice";
 import {
@@ -59,6 +59,58 @@ describe("the activity of units (customer-portal-fund-units C148, C149)", () => 
       { label: "Units redeemed: 12,345.6789 NBF at 1.0850", lines: ["Pricing day 2027-02-16"], amount: "13,395.06 NZD" },
       { label: "Units redeemed: 0.5000 NBF at 1.0850", lines: ["Pricing day 2027-02-16"], amount: "" },
     ]);
+  });
+});
+
+describe("the pages of the activity (customer-portal C177)", () => {
+  /** As many entries as `count`, the newest first, 20 to a page; an entry is known by its units. */
+  const entries = (count: number) => (page: number) => {
+    const all = Array.from({ length: count }, (_, index) => unitIssue({ units: count - index }, { id: `t-${count - index}` }));
+    return Response.json({ items: all.slice((page - 1) * 20, page * 20), page, pageSize: 20, totalCount: count });
+  };
+  const reads = (sent: () => string[]) => sent().filter((call) => call.startsWith("GET /transactions?"));
+  const pageOf = (account: string, page: number) => `GET /transactions?accountId=${account}&page=${page}&pageSize=20`;
+  const button = (section: HTMLElement, name: string) => within(section).queryByRole("button", { name });
+  const firstLabel = (section: HTMLElement) => within(section).getAllByRole("row")[1].textContent;
+
+  it("reads the newest 20, and the page that the pager goes to", async () => {
+    const { section, sent, atRest } = await activityOf({ activity: entries(45) });
+
+    expect(reads(sent)).toEqual([pageOf(accountId, 1)]);
+    expect(firstLabel(section)).toContain("Units issued: 45.0000 NBF");
+    expect(button(section, "Next")).toBeInTheDocument();
+    expect(button(section, "Previous")).toBeDisabled();
+    expect(section).toHaveTextContent("1 / 3");
+
+    fireEvent.click(button(section, "Next")!);
+    await atRest();
+    expect(firstLabel(section)).toContain("Units issued: 25.0000 NBF");
+    expect(section).toHaveTextContent("2 / 3");
+
+    fireEvent.click(button(section, "Next")!);
+    await atRest();
+    expect(within(section).getAllByRole("row")).toHaveLength(6);
+    expect(button(section, "Next")).toBeDisabled();
+    expect(reads(sent)).toEqual([pageOf(accountId, 1), pageOf(accountId, 2), pageOf(accountId, 3)]);
+  });
+
+  it("has no pager with 20 entries", async () => {
+    const { section, rows } = await activityOf({ activity: entries(20) });
+
+    expect(rows).toHaveLength(20);
+    expect(button(section, "Next")).not.toBeInTheDocument();
+    expect(button(section, "Previous")).not.toBeInTheDocument();
+  });
+
+  it("starts at the first page of another account", async () => {
+    const { section, sent, router, atRest } = await activityOf({ activity: entries(45) });
+    expect(button(section, "Next")).toBeInTheDocument();
+    fireEvent.click(button(section, "Next")!);
+    await atRest();
+
+    await act(() => router.navigate("/accounts/another"));
+    await atRest();
+    expect(reads(sent).filter((call) => call.includes("accountId=another"))).toEqual([pageOf("another", 1)]);
   });
 });
 

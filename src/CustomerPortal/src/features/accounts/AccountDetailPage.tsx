@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
@@ -29,6 +30,7 @@ import {
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
 import { formatUnitPrice, formatUnits } from "@/features/accounts/unitFormat";
+import { Pager } from "@/shared/components/Pager";
 import { formatMoney, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
@@ -297,7 +299,10 @@ export function AccountDetailPage() {
   const account = useGetAccountQuery(id);
   const cash = useGetCashBalanceQuery(id, { skip: account.isError });
   const holdings = useGetHoldingsQuery(id, { skip: account.isError });
-  const activity = useGetActivityQuery(id, { skip: account.isError });
+  // C177: the page of the activity that was chosen for this account; another account starts at its first.
+  const [chosen, setChosen] = useState({ accountId: id, page: 1 });
+  const activityPage = chosen.accountId === id ? chosen.page : 1;
+  const activity = useGetActivityQuery({ accountId: id, page: activityPage }, { skip: account.isError });
   // C19, C20: only an Open Custodial account has deposit instructions; nothing is called for any other.
   const payable = account.data?.custodyMode === "Custodial" && account.data.status === "Open";
   const instructions = useGetDepositInstructionsQuery(id, { skip: !payable });
@@ -796,6 +801,14 @@ export function AccountDetailPage() {
               </Table>
             </CardContent>
           </Card>
+        ) : null}
+        {activity.data && activity.data.totalCount > activity.data.pageSize ? (
+          <Pager
+            page={activityPage}
+            pageSize={activity.data.pageSize}
+            totalCount={activity.data.totalCount}
+            onPage={(page) => setChosen({ accountId: id, page })}
+          />
         ) : null}
       </Section>
     </Page>

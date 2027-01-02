@@ -3,7 +3,7 @@ title: Customer Portal — Units of a managed fund
 status: accepted
 language: en
 created: 2026-12-27
-updated: 2027-01-02
+updated: 2027-01-03
 related:
   - README.md
   - customer-portal.md
@@ -124,7 +124,7 @@ A section under the holdings, shown when the read has at least one instruction o
 - Over the table: "Your adviser enters these for you. Each gets the unit price of its pricing day, which is worked out after that day, so it is not known when the instruction is entered."
 - While an application waits: under the table, "The money of an application that waits stays in this account and is set aside for it."
 - A `Dealt` instruction whose `documents.confirmation.status` is `Succeeded` has the link "Unit confirmation" in its row.
-- The section shows the newest 20 and no pager. With more than 20: "The newest 20 are shown. Ask your adviser about an older one." The activity is no way to the older ones: it reads its newest 20 as well.
+- The section shows the newest 20 and no pager. With more than 20: "The newest 20 are shown. Ask your adviser about an older one." The Transaction of an older one that was dealt is in the activity, which has a pager (C177 of [customer-portal.md](customer-portal.md)).
 - While the account has a `Dealt` redemption that is not settled, the label of the unsettled cash (C33) reads "From sales and redemptions, not settled yet": `unsettledCash` holds the money of that redemption too (fund-dealing R30).
 - No row has an action. `memo`, the people and the dealing settlement are `null` for a Customer and are not shown.
 
@@ -248,3 +248,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | 2026-12-27 | Accepted. The seven points confirmed as recommended, Q19 of the roadmap as this file writes it; "Changes to other docs" made. "Found at acceptance" added: the three fields of the list, and the folder of the tests. Not landed |
 | 2026-12-27 | Landed. "Found while building" added. Three sentences corrected: the newest 20 instructions, the decimals of a unit price, and the money of a redemption that has not arrived |
 | 2027-01-02 | [customer-portal-fund-tax.md](customer-portal-fund-tax.md) accepted: C148 and C149 hold for a row with neither `pricingErrorCompensation` nor `fundTax`. "Still open": the bullet of the tax and the fund update goes. Landed 2027-01-02 |
+| 2027-01-03 | The newest 20 instructions: the activity has a pager now, so the Transaction of an older one is found there |
