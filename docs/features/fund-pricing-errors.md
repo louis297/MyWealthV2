@@ -246,6 +246,7 @@ What the example shows:
 | A split, a consolidation or a bonus was entered by hand, with an ex date on or before the day | Seen: the valuation read puts the quantity and the price on the same basis ([account-valuation.md](account-valuation.md) R18) |
 | A price row or a rate row that was missing was inserted | Seen, unless the day is closed: a read of a closed day leaves out a late row ([closed-day-market-data.md](closed-day-market-data.md) R5) |
 | A dividend was entered late for an earlier ex day | Seen ([fund-valuation.md](fund-valuation.md) R10) |
+| A dividend that the day counted was ended by two people ([dividends.md](dividends.md) §4.14) | Seen: its line has nothing now |
 | A booking was made late on a fund account: a fill reported late, an adjustment, a Reversal | Not seen. It is booked at the platform time, never on a day before yesterday ([outside-date-booking.md](outside-date-booking.md) R6, R7), so the position of the past day is as it was |
 | A close of the data vendor was wrong | Not seen. A final price row never changes ([market-data-history.md](market-data-history.md) R4) |
 | A ledger replay restated a cost | No difference. A cost is in no net asset value ([ADR 0022](../adr/0022-derived-cost-restated-in-place.md) rule 14) |
@@ -1101,3 +1102,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2027-01-02 | [customer-portal-fund-tax.md](../customer-portal/customer-portal-fund-tax.md) accepted: §9 and "Still open", what a Customer reads is that file. No rule changed. Landed 2027-01-02 |
 | 2027-01-02 | [back-office-fund-tax.md](../backoffice/back-office-fund-tax.md) accepted: §9, what a SystemAdmin reads is that file. No rule changed. Landed 2027-01-02 |
 | 2027-01-02 | [rich-seed-fund-tax.md](rich-seed-fund-tax.md) accepted: R46, §9.1 and "Still open", the pricing error of the rich seed is that file. No rule changed. Landed 2027-01-02 |
+| 2027-01-02 | [dividends.md](dividends.md) §4.14: R8, a row for a dividend that two people ended. No rule changed |

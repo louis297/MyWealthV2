@@ -146,7 +146,7 @@ Worked examples, used by the tests (R33, R34):
 - The FIF rules. RWT is deducted from a foreign dividend whatever the Customer's FIF method; the refund of [future-plans.md](../future-plans.md) §1 step 6 is not built
 - Paying the withheld tax to Inland Revenue, the investment income report, a dividend statement or tax certificate for the Customer
 - A second receipt for one dividend (a top-up), sending an excess back, and undoing the match of a receipt to a dividend
-- A flow that reverses a paid dividend, and a dividend cancelled after it went ex (corporate-actions R32)
+- A flow that reverses a paid dividend. A dividend that the company cancelled after it went ex, or that was entered wrongly, is ended by two people while an account still waits for its payment (§4.14). Not covered: the platform does not find such a dividend by itself (corporate-actions R32), an end is not undone, and no fund income or tax that was already counted is corrected
 - Special dividends as their own kind, returns of capital, and a dividend paid in a currency other than the Instrument's quote currency
 - A list of coming dividends for the Customer, a notification, and a dividend or income report
 - A halt on trades of an Instrument around its ex-date, and market claims on trades that settle across it
@@ -189,7 +189,7 @@ Amends [corporate-actions.md](corporate-actions.md) R2–R6.
 | R3 | **Dividend terms.** `amountPerShare`: the cash dividend per share before any tax, in the Instrument's quote currency, `> 0`, at most `1 000 000`, at most 8 decimal places. `taxSource`: `NewZealand` (the company is resident in New Zealand and may attach imputation credits) or `Foreign` (the company is not, and its country may have taken tax before the dividend left). `imputationCreditPerShare`: `≥ 0`, at most 8 decimal places, not above `amountPerShare`; above 0 only with `NewZealand`. `foreignTaxRatePercent`: the share of the dividend withheld at the source, `≥ 0` and `< 100`, at most 2 decimal places; above 0 only with `Foreign`. `reinvestmentPrice`: the price per new share under the company's reinvestment plan, `> 0`, at most 8 decimal places, or `null` for a dividend with no plan. A violation → 400 at the field on hand entry (`errors.AmountPerShare`, `errors.TaxSource`, `errors.ImputationCreditPerShare`, `errors.ForeignTaxRatePercent`, `errors.ReinvestmentPrice`), and a skipped announcement on the feed (R9). The terms are per share and never hold an amount for an account. The `taxSource` is not checked against the issuer country of the Instrument, on hand entry or on the feed; the two are separate statements ([instrument-tax-attributes.md](instrument-tax-attributes.md) R23). The tax year read gives a dividend whose tax source disagrees with the issuer country as booked, with a notice ([tax-year-events.md](tax-year-events.md) R29). |
 | R4 | **Currency.** A dividend is paid in the quote currency of its Instrument. The feed already matches an announcement to an Instrument by symbol and quote currency (corporate-actions R12), and a hand-entered dividend takes the Instrument's. |
 | R5 | **Dates.** `exDate` is required. `recordDate` and `paymentDate` are optional and are stored and shown as given (corporate-actions R4). The platform does not pay on its own calendar: the custodian's payment decides (R24). |
-| R6 | **Status and the two moments.** `Announced` → `Effective` → `Applied`, or `Announced` → `Cancelled`, as corporate-actions R6. For a dividend `Effective` means it has **gone ex**: the entitlements exist with their quantities (R13) and wait. A dividend is **paid** from the moment `paidAt` is set (R29); only then are its entitlements posted (R36). `Applied`: no entitlement is `Pending` any more. A dividend that goes ex with no entitled account becomes `Applied` in the same step and expects no payment. |
+| R6 | **Status and the two moments.** `Announced` → `Effective` → `Applied`, or `Announced` → `Cancelled`, as corporate-actions R6. A dividend that is ended before anything was booked from it goes `Effective` → `Cancelled` (R69). For a dividend `Effective` means it has **gone ex**: the entitlements exist with their quantities (R13) and wait. A dividend is **paid** from the moment `paidAt` is set (R29); only then are its entitlements posted (R36). `Applied`: no entitlement is `Pending` any more. A dividend that goes ex with no entitled account becomes `Applied` in the same step and expects no payment. |
 | R7 | **A plan needs a feed.** `reinvestmentPrice` is taken only from the feed. A hand-entered dividend with `reinvestmentPrice` → 400 `errors.ReinvestmentPrice` (`Reinvestment is available only for dividends that come from a market data connection.`): the custodian must be told which event an election is for, and a hand-entered event has no id the custodian knows. |
 
 ### 4.3 Dividends on the corporate action feed (C2, S4)
@@ -219,7 +219,7 @@ Amends [corporate-actions.md](corporate-actions.md) R22 and R24.
 | --- | --- |
 | R13 | **Entitled accounts and quantities.** When a dividend is made effective (corporate-actions R22), the one `Pending` entitlement stored for every Custodial account of the Tenant that has a holding of the Instrument at that moment also stores its **entitled quantity**: the holding's quantity then, with every posted fill counted, settled or not, and reserved quantity included. The set of entitled accounts and each entitled quantity are fixed here and never change. An account that buys later gets nothing; an account that sells later keeps its entitlement. This is the platform's reading of "held before the ex-date" on its own books (§11 point 6). A fund account that holds the Instrument is one of these accounts and gets its entitlement as every account does. A managed fund has at most one entitlement per dividend, on its fund account in the quote currency ([managed-funds.md](managed-funds.md) R28; accepted and landed 2026-12-25). |
 | R14 | **Source amounts.** The same step stores on each entitlement, in the quote currency with its `DecimalPlaces` `dp`: `grossAmount = Round(entitledQuantity × amountPerShare, dp)`, `imputationCredit = Round(entitledQuantity × imputationCreditPerShare, dp)` and `foreignTax = Round(grossAmount × foreignTaxRatePercent / 100, dp)`, each rounded away from zero at the midpoint. They do not depend on the Customer and never change. An entitlement whose `grossAmount` is `0` is stored `NotApplied` with the new reason `NothingToPay`. The `Pending` entitlement of a fund account is read as a line of the fund valuation, at `grossAmount − foreignTax`, from the ex day of the dividend until its `Dividend` is booked ([fund-valuation.md](fund-valuation.md) R10, R11; accepted 2026-12-25, landed 2026-12-26). No amount of an entitlement changes. The entitlement of a fund account is also read once as income of the fund, on the ex day of the dividend: the gross, the imputation credit and the foreign tax ([fund-income.md](fund-income.md) R12; accepted 2026-12-27, landed 2026-12-28). |
-| R15 | **Expected amount.** The **expected amount** of a dividend is what the custodian should pay into the client money account: the sum over its entitlements on Accounts of Customers of `grossAmount − foreignTax`, minus the amount the custodian reinvests under an accepted election (R22). It is in the quote currency and is worked out on read from the stored figures. The expected amount, the one receipt, the election and "paid" of a dividend (R20 to R31) are about the Customers' pool: they read the entitlements of the Accounts of Customers, the client money account and the Tenant's own safekeeping account only. A dividend that no Account of a Customer is entitled to expects no payment there. The entitlement of a fund account has a receipt of its own (R24) ([managed-funds.md](managed-funds.md) R28; accepted and landed 2026-12-25). |
+| R15 | **Expected amount.** The **expected amount** of a dividend is what the custodian should pay into the client money account: the sum over its entitlements on Accounts of Customers of `grossAmount − foreignTax`, minus the amount the custodian reinvests under an accepted election (R22). An entitlement that was ended (R68) counts nothing. It is in the quote currency and is worked out on read from the stored figures. The expected amount, the one receipt, the election and "paid" of a dividend (R20 to R31) are about the Customers' pool: they read the entitlements of the Accounts of Customers, the client money account and the Tenant's own safekeeping account only. A dividend that no Account of a Customer is entitled to expects no payment there. The entitlement of a fund account has a receipt of its own (R24) ([managed-funds.md](managed-funds.md) R28; accepted and landed 2026-12-25). |
 | R16 | **Open orders stay.** A dividend that goes ex does not request the cancel of the open orders in its Instrument: the share basis does not change. The order amendment to corporate-actions R22 and orders R50 apply to `Split`, `Consolidation` and `Bonus` only. The simulator broker likewise cancels nothing (R56). |
 
 ### 4.6 The reinvestment election (C3)
@@ -302,9 +302,9 @@ Amends [account-closure.md](account-closure.md) R5 and [in-kind-transfers.md](in
 
 | ID | Rule |
 | --- | --- |
-| R49 | **Corporate action item.** Corporate-actions R35 gains: `dividend`: `{ amountPerShare, currency, taxSource, imputationCreditPerShare, foreignTaxRatePercent, reinvestmentPrice }`, `null` on another kind; `payment`: `{ expectedAmount, receivedAmount, difference, currency, statementLineId, paidAt }`, `null` until the dividend goes ex, with `receivedAmount`, `difference` (`receivedAmount − expectedAmount`) and `statementLineId` `null` until the receipt, and `statementLineId` `null` for an Adviser; `election`: `{ status, quantity, attempts, reason, sharesReceived, releasedBy, releasedAt, note }`, `null` on a dividend with no plan. `ratioNew` and `ratioHeld` are `null` on a dividend. `entitlements` counts as before. The `kind` filter of the list is new: one or more names, comma-separated; unknown → 400 `errors.Kind`. `payment` and `election` are those of the Customers' pool; the receipt of a managed fund is on the entitlement of its fund account (corporate-actions R36; [managed-funds.md](managed-funds.md) R28; accepted and landed 2026-12-25). And `fundPayments`, one item per managed fund whose account the caller can see and has an entitlement, by the name of the fund: `{ managedFundId, managedFundName, status, expectedAmount, receivedAmount }`, with the status of the entitlement, `expectedAmount` its `grossAmount − foreignTax` in the currency of the dividend, and `receivedAmount` `null` until the receipt of the fund (R24). It is empty until the dividend goes ex, on another kind, and for an Adviser, who sees no fund account ([managed-funds.md](managed-funds.md) R13). |
+| R49 | **Corporate action item.** Corporate-actions R35 gains: `dividend`: `{ amountPerShare, currency, taxSource, imputationCreditPerShare, foreignTaxRatePercent, reinvestmentPrice }`, `null` on another kind; `payment`: `{ expectedAmount, receivedAmount, difference, currency, statementLineId, paidAt }`, `null` until the dividend goes ex, with `receivedAmount`, `difference` (`receivedAmount − expectedAmount`) and `statementLineId` `null` until the receipt, and `statementLineId` `null` for an Adviser; `election`: `{ status, quantity, attempts, reason, sharesReceived, releasedBy, releasedAt, note }`, `null` on a dividend with no plan. `ratioNew` and `ratioHeld` are `null` on a dividend. `entitlements` counts as before. The `kind` filter of the list is new: one or more names, comma-separated; unknown → 400 `errors.Kind`. `payment` and `election` are those of the Customers' pool; the receipt of a managed fund is on the entitlement of its fund account (corporate-actions R36; [managed-funds.md](managed-funds.md) R28; accepted and landed 2026-12-25). And `fundPayments`, one item per managed fund whose account the caller can see and has an entitlement, by the name of the fund: `{ managedFundId, managedFundName, status, expectedAmount, receivedAmount, income }`, with the status of the entitlement, `expectedAmount` its `grossAmount − foreignTax` in the currency of the dividend, and `receivedAmount` `null` until the receipt of the fund (R24). `income` is what the income of the fund counted from the entitlement, in NZD: `{ date, amount, imputationCredit, foreignTaxCredit }`, as it is in the totals of that day ([fund-income.md](fund-income.md) R12, R18, R19), and `null` when no day counted anything; it stays when the dividend is ended (R70). The list is empty until the dividend goes ex, on another kind, and for an Adviser, who sees no fund account ([managed-funds.md](managed-funds.md) R13). And `end`, `null` without a proposal: `{ reason, proposedBy, proposedAt, approvedBy, endedAt }`, with `approvedBy` and `endedAt` `null` while the proposal is open (R67, R68). |
 | R50 | **Transaction item.** Gains `dividend`: `{ corporateActionId, instrument: { id, symbol, name }, quantity, amountPerShare, currency, taxSource, imputationCredit, reinvestedQuantity, reinvestmentPrice, exDate, recordDate, paymentDate }` on a `Dividend` (and a Reversal of one), `null` on every other Transaction. `corporateAction` (corporate-actions R37) stays `null` on a `Dividend`. A cash leg's `role` may be `Reinvestment`; a `Tax` leg's `tax.kind` may be `ForeignWithholding`. `source` is `{ "kind": "CorporateAction", "id": "<corporate action PublicId>" }`. On a hand-entered dividend `corporateActionId` is `null`, `amountPerShare` and `exDate` are `null` when they were not entered, and `source` is `{ "kind": "Manual", "id": null }` ([external-income.md](external-income.md) R26). Every caller who can read the Transaction sees all of it, the Customer included. |
-| R51 | **Entitlement item.** Corporate-actions R36 gains `entitledQuantity`, `grossAmount`, `foreignTax`, `currency` (the quote currency), `reinvests`, `participatingQuantity`, `reinvestedQuantity`, `netAmount` and `netCurrency` (the Account's, set when `Posted`); all `null` on an entitlement of another kind. `reason` may be `NothingToPay`. |
+| R51 | **Entitlement item.** Corporate-actions R36 gains `entitledQuantity`, `grossAmount`, `foreignTax`, `currency` (the quote currency), `reinvests`, `participatingQuantity`, `reinvestedQuantity`, `netAmount` and `netCurrency` (the Account's, set when `Posted`); all `null` on an entitlement of another kind. `reason` may be `NothingToPay` or `Ended` (R68). |
 | R52 | **Account item.** Gains `reinvestDividends` and `pendingDividends`, the number of `Pending` dividend entitlements on the Account. On an External account `false` and `0`. Every caller who can read the Account sees them. |
 | R53 | **Statement lines, reports and balances.** The statement line item gains `corporateActionId`; `method` may be `Dividend` and `unmatchedReason` `DividendMismatch`. Cash balance, holdings, net worth and the Adviser Balances Report sum the legs and are unchanged. In the Customer Transactions Report a dividend row shows the net in the cash amount column and the sum of its `Tax` legs in the Tax column (interest-run R38); a reinvested dividend also shows its quantity. |
 
@@ -335,6 +335,19 @@ Amends [corporate-actions.md](corporate-actions.md) R39–R47, [in-kind-transfer
 
 Policies: none new. Grants: unchanged.
 
+### 4.14 Ending a dividend that will not be paid as recorded
+
+A dividend goes ex, its entitlements are fixed, and then the company cancels it, or the firm finds that it was entered wrongly. Without these rules its entitlements wait for ever: a managed fund counts them in its value every day, and no account with one can be closed.
+
+| ID | Rule |
+| --- | --- |
+| R67 | **The proposal.** A TenantAdmin proposes to end a dividend, from the feed or entered by hand, with a `reason` (trimmed, 1–200, required). The dividend is `Effective` and is not ended, no other proposal is open, and at least one entitlement **waits for its payment**: it is `Pending`, and its pool has nothing. The pool of the Customers has something once the dividend has its receipt or its new shares (R24, R28); a managed fund, once its own entitlement has its receipt ([managed-funds.md](managed-funds.md) R28). A proposal changes nothing else. Any TenantAdmin may withdraw it while it is open, and then nothing of it is kept. |
+| R68 | **The end.** A **second** TenantAdmin approves the proposal; the person who proposed it may not. It ends the whole dividend at once: every entitlement that waits for its payment at that moment, of Customers and of funds, becomes `NotApplied` with the reason `Ended`, and is never paid. An entitlement whose pool has something is paid as if nothing had happened. When the entitlements of the Customers are ended, an election that is `Pending` or `Accepted` becomes `Lapsed`. When every pool was paid between the proposal and the approval, the approval is refused. An end is final: no route takes it back. |
+| R69 | **The status after it.** An entitlement is still `Pending`: the dividend stays `Effective`, and becomes `Applied` when the last one is posted. None is `Pending` and one is `Posted`: `Applied`. Nothing was posted: `Cancelled`, with the approver, the time and the reason as the cancel note; it keeps `effectiveAt`. A `Cancelled` dividend leaves its ex-date free, so the right one can be entered with the same ex-date (R11; corporate-actions R17). A dividend that is `Applied` does not: what was paid of it is right or is corrected with adjustments. A proposal that is open when the dividend becomes `Applied` is dropped. |
+| R70 | **What follows.** From the next day that is stored, the value of a fund no longer counts the dividend; stored days and prices stay as they are, and the check of a past price shows the difference ([fund-valuation.md](fund-valuation.md) R10, [fund-pricing-errors.md](fund-pricing-errors.md) R8). Income of a fund that was already counted from the dividend, and the tax worked out from it, stay as they are and are shown on the dividend (R49); income not counted yet is never counted ([fund-income.md](fund-income.md)). The refusal of R46 no longer holds for an ended entitlement. Money that names the dividend and comes after the end fits no entitlement: the line is `DividendMismatch` and stays in suspense (R24). |
+
+Access: `corporate-actions.manage`, as for the other changes of a corporate action. Another Tenant's dividend → 404.
+
 ---
 
 ## 5. Domain
@@ -348,9 +361,10 @@ Policies: none new. Grants: unchanged.
 | `WithholdingRates` | Static (existing) | Add `DividendRwt = 33`, `DividendNrwt = 30` |
 | `ReinvestmentElectionStatus` | Enum (new) | `None = 0`, `Pending = 1`, `Accepted = 2`, `Rejected = 3`, `Lapsed = 4` |
 | `ElectionRejectReason` | Enum (new) | `UnknownCorporateAction = 0`, `NoPlan = 1`, `NotEntitled = 2`, `TooLate = 3`, `Other = 4` |
-| `CorporateAction` | Aggregate (existing) | `RatioNew?`, `RatioHeld?` (both `null` on a dividend); `Terms?`; the receipt (`ReceiptLineId?`, `ReceivedAmount?`), `PaidAt?`; the election (`ElectionStatus?`, `ElectionQuantity?`, `SafekeepingAccountId?`, `ElectionAttempts`, `ElectionLastAttemptAt?`, `ElectionReason?`, `SharesMovementId?`, `SharesReceived?`, released by, at and note). `EnterDividend(...)`, `AnnounceDividend(...)`, `SetElection(...)`, `RecordElectionAttempt(at)`, `AcceptElection()`, `RejectElection(reason)`, `LapseElection(...)`, `TakeReceipt(lineId, amount)`, `TakeShares(movementId, quantity)`, `TryPay(at)` (R29), `Allocate(...)` (R30). `MarkApplied` of a dividend needs `PaidAt`, or no entitlement at all |
+| `CorporateAction` | Aggregate (existing) | `RatioNew?`, `RatioHeld?` (both `null` on a dividend); `Terms?`; the receipt (`ReceiptLineId?`, `ReceivedAmount?`), `PaidAt?`; the election (`ElectionStatus?`, `ElectionQuantity?`, `SafekeepingAccountId?`, `ElectionAttempts`, `ElectionLastAttemptAt?`, `ElectionReason?`, `SharesMovementId?`, `SharesReceived?`, released by, at and note). `EnterDividend(...)`, `AnnounceDividend(...)`, `SetElection(...)`, `RecordElectionAttempt(at)`, `AcceptElection()`, `RejectElection(reason)`, `LapseElection(...)`, `TakeReceipt(lineId, amount)`, `TakeShares(movementId, quantity)`, `TryPay(at)` (R29), `Allocate(...)` (R30). `MarkApplied` of a dividend needs `PaidAt`, or no entitlement at all. `ProposeEnd(entitlements, by, reason, at)`, `WithdrawEnd()`, `End(entitlements, by, at)` (R67 to R69), with `EndReason?`, `EndProposedByUserId?`, `EndProposedAt?`, `EndedByUserId?`, `EndedAt?`; a refusal is a `CorporateActionStatusException` |
 | `CorporateActionEntitlement` | Entity (existing) | `EntitledQuantity?`, `GrossAmount?`, `ImputationCredit?`, `ForeignTax?`, `Reinvests`, `ParticipatingQuantity?`, `ReinvestedQuantity?`, `NetAmount?`, `NetCurrency?`. `MarkPosted` of a dividend takes the Transaction and the net |
-| `EntitlementReason` | Enum (existing) | Add `NothingToPay = 2` |
+| `EntitlementReason` | Enum (existing) | Add `NothingToPay = 2`. `Ended = 3` (R68) |
+| `DividendPool` | Value object | An entitlement with whether it is a fund's, which decides where its receipt is (R67) |
 | `CorporateActionAnnouncement` | Aggregate (existing) | `RatioNew?`, `RatioHeld?`, and the five terms, each nullable |
 | `TransactionType` | Enum (existing) | `Dividend = 6` is active: written by `PostDividend` only |
 | `TaxKind` | Enum (existing) | Add `ForeignWithholding = 2` |
@@ -435,6 +449,15 @@ Forward only. Do not add EF migrations.
 
 Recorded in [database-design.md](../database-design.md) §9, §11.4, §11.15 and §15.
 
+### 6.3 Script `0115_dividend_ends.sql`
+
+| Table | Change | Index / FK |
+| --- | --- | --- |
+| `CorporateActions` | Add `EndReason nvarchar(200) NULL`, `EndProposedByUserId int NULL`, `EndProposedAt datetimeoffset NULL`, `EndedByUserId int NULL`, `EndedAt datetimeoffset NULL` | `CK_CorporateActions_End`: only with `Kind = 3`; the three columns of the proposal together; the two of the end together, only with a proposal, and by another person. Replace `CK_CorporateActions_EffectiveAt`: a `Cancelled` row has `EffectiveAt` if and only if it has `EndedAt`. FK `(TenantId, EndProposedByUserId)` and `(TenantId, EndedByUserId)` → `Users`, RESTRICT |
+| `CorporateActionEntitlements` | none | Widen the `Reason` CHECK to 0–3. `CK_CorporateActionEntitlements_Ended`: reason 3 only on an entitlement of a dividend with no receipt |
+
+No back-fill: no dividend was ended before. The filtered unique index on the ex-date already leaves out a `Cancelled` row (corporate-actions §6).
+
 ---
 
 ## 7. Application use cases
@@ -453,6 +476,7 @@ Recorded in [database-design.md](../database-design.md) §9, §11.4, §11.15 and
 | Command | `CreateCorporateAction`, `UpdateCorporateAction` (existing) | Kind `Dividend` and its terms (R3, R7, R11) |
 | Command | `MatchStatementLine` (existing) | `corporateActionId` (R26); `UnmatchStatementLine` refuses (R27) |
 | Command | `PayDividendInCash` (new) | R31 |
+| Command | `ProposeDividendEnd`, `WithdrawDividendEnd`, `ApproveDividendEnd` | R67, R68. One save of the dividend with its entitlements, so a receipt or a posting that is stored at the same time makes it a 409 |
 | Command | `SetAccountDividendReinvestment` (new) | R17 |
 | Command | `RequestAccountClosure` (existing) | The refusal of R46 |
 | Service | `ReconcileClientMoneyAccount` (existing) | R44, R45 |
@@ -481,7 +505,10 @@ Where each rule lives:
 | POST | `/corporate-actions` | `corporate-actions.manage` | 201 `{ "id" }`; takes kind `Dividend` (R11) | 400 / 401 / 403 / 404 |
 | PUT | `/corporate-actions/{id}` | `corporate-actions.manage` | 204; the terms of a dividend (R11) | 400 / 401 / 403 / 404 / 409 |
 | POST | `/corporate-actions/{id}/pay-in-cash` | `corporate-actions.manage` | 204 (R31) | 400 / 401 / 403 / 404 / 409 |
-| GET | `/corporate-actions`, `/corporate-actions/{id}` | unchanged | item has `dividend`, `payment`, `election`; filter `kind` (R49) | 400 |
+| POST | `/corporate-actions/{id}/propose-end` | `corporate-actions.manage` | 204; `{ "rowVersion", "reason" }` (R67) | 400 / 401 / 403 / 404 / 409 |
+| POST | `/corporate-actions/{id}/withdraw-end` | `corporate-actions.manage` | 204; `{ "rowVersion" }` (R67) | 400 / 401 / 403 / 404 / 409 |
+| POST | `/corporate-actions/{id}/approve-end` | `corporate-actions.manage` | 204; `{ "rowVersion" }` (R68) | 400 / 401 / 403 / 404 / 409 |
+| GET | `/corporate-actions`, `/corporate-actions/{id}` | unchanged | item has `dividend`, `payment`, `election`, `fundPayments`, `end`; filter `kind` (R49) | 400 |
 | GET | `/corporate-actions/{id}/entitlements` | unchanged | item has the fields of R51 | — |
 | GET | `/corporate-action-announcements` | unchanged | item has the terms (R10) | — |
 | POST | `/statement-lines/{id}/match` | unchanged, plus `corporate-actions.manage` with a dividend | 204; takes `corporateActionId` (R26) | 400 / 401 / 403 / 404 / 409 |
@@ -620,6 +647,8 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Match to a dividend without `corporate-actions.manage` | 403 |
 | Unmatch, ignore or request return of a dividend receipt | 400 `errors.Status` |
 | Pay in cash of a dividend that does not wait for shares | 400 `errors.Status` |
+| Propose to end a dividend with no reason or one of more than 200 characters | 400 `errors.Reason` |
+| Propose, withdraw or approve the end of a corporate action that is not a dividend, is not `Effective` or is already ended; a second proposal; no proposal to withdraw or approve; no account that waits; the approval by the person who proposed it (R67, R68) | 400 `errors.Status`; a stale `rowVersion` is 409 before these |
 | Reinvestment election on an External account | 400 `errors.AccountId` |
 | Closure of an account with a pending dividend | 400 `errors.AccountId` |
 | Stale `rowVersion` | 409 `stale_row_version` |
@@ -633,7 +662,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (D94–D101), [customer-portal.md](../customer-portal/customer-portal.md) (C42–C44) and [back-office.md](../backoffice/back-office.md) (BO33), amended when this spec was accepted. Neither BFF gains a prefix: `/corporate-actions`, `/accounts` and `/statement-lines` are already allowed.
+Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (D94–D101, D133), [customer-portal.md](../customer-portal/customer-portal.md) (C42–C44) and [back-office.md](../backoffice/back-office.md) (BO33), amended when this spec was accepted. Neither BFF gains a prefix: `/corporate-actions`, `/accounts` and `/statement-lines` are already allowed.
 
 **Adviser Portal**
 
@@ -647,6 +676,7 @@ Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-d
 | D99 | The page of a Custodial account shows "Reinvest dividends" with a switch for a caller with `accounts.manage`, and under it "Applies to dividends that offer a reinvestment plan. Tax is still paid in cash." An account that follows a portfolio shows "Not used while the account follows a portfolio." With `pendingDividends` above 0: "<n> dividend(s) to be paid". The closure refusal of R46 is shown as its sentence. |
 | D100 | `/transactions/:id` of a `Dividend` shows "Dividend <symbol>", "<quantity> shares × <amountPerShare>", the gross, each tax leg ("Foreign tax <rate> %", "RWT 33 %", "NRWT 30 %"), "Imputation credit <amount>" when above 0, "Reinvested: <reinvestedQuantity> shares at <reinvestmentPrice>" when present, the net cash, the three dates and a link to the corporate action; the Source line (D26) shows "Corporate action". Reverse is not offered (D27). The transactions list and account activity show "Dividend <symbol>" with the net. The new transaction form never offers `Dividend`. |
 | D101 | The bank reconciliation page labels `DividendsNotPosted` "Dividends received, not paid to customers yet" and `DividendDifference` "Dividends: difference between the custodian's payment and the customers' credits", each with a link to the Corporate actions list filtered to dividends; and `TaxWithheld` "Tax withheld from customers' interest and dividends" in place of interest-run D63's "Tax withheld from customers' interest", because R45 counts the tax of a dividend in it. |
+| D133 | The page of a dividend offers a TenantAdmin "End this dividend", and a second one "Approve the end" (§4.14), and shows what each managed fund is owed, received and counted as income. The wording is D95 and D133 of [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md). |
 
 **Customer Portal**
 
@@ -677,8 +707,8 @@ The tests are the executable form of §4. Where they live:
 | Project | Where |
 | --- | --- |
 | Domain.UnitTests | Folder `CorporateActions/` |
-| Application.FunctionalTests | Folder `CorporateActions/` |
-| Infrastructure.IntegrationTests | `AppliedSchema/DividendsSchemaTests.cs`, `CorporateActionApplyJobTests.cs` |
+| Application.FunctionalTests | Folder `CorporateActions/`; what an end does to a managed fund in `ManagedFunds/` (`FundCorporateActionTests`, `FundValuationDividendTests`, `UnitPriceCheckTests`, `FundIncomeTests`) |
+| Infrastructure.IntegrationTests | `AppliedSchema/DividendsSchemaTests.cs`, `AppliedSchema/DividendEndsSchemaTests.cs`, `CorporateActionApplyJobTests.cs` |
 | Simulator.Tests | The simulator market and custodian: dividends |
 
 ---
@@ -699,7 +729,8 @@ No new ADR. ADR 0021 applies as written: rule 1 (port `ICustodianElections`), 4 
 | Bank reconciliation | `DividendsNotPosted` (20, Timing), `DividendDifference` (21, Known); dividend `Rwt` and `Nrwt` legs in `TaxWithheld` |
 | Account closure | Refused while a dividend is to be paid on the Account |
 | Simulator | Dividends and plans from the market; an entitled position, an election route, cash to an income account and shares as a movement from the custodian; an income mode |
-| Scripts | `0057_dividends.sql`; simulator `0014_dividends.sql` |
+| Ending a dividend | Two TenantAdmins; the whole dividend, except a pool that was paid; final. `Cancelled` when nothing was booked, else `Applied` (§4.14) |
+| Scripts | `0057_dividends.sql`, `0115_dividend_ends.sql`; simulator `0014_dividends.sql` |
 | Permissions, source kinds, jobs, problem codes, events | None added |
 
 ### Points confirmed
@@ -775,3 +806,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-25 | [fund-valuation.md](fund-valuation.md) | R14, R36: a note that the entitlement of a fund account is a line of the fund valuation until it is posted. No rule changed. Accepted, landed 2026-12-26 |
 | 2026-12-27 | [fund-income.md](fund-income.md) | R14: a note that the entitlement of a fund account is income of the fund on its ex day. §2: RWT-exempt status and listed PIE dividends stay out. No rule changed. Accepted 2026-12-27, landed 2026-12-28 |
 | 2027-01-02 | R49: `fundPayments`, what each managed fund is owed and received. Found in a review of the managed fund: no page could offer the receipt of a fund to its dividend |
+| 2027-01-02 | §4.14 (R67 to R70): two people end a dividend that went ex and will not be paid as it is recorded. With it §2, R6, R15, R49 (`end`, and `income` of a fund), R51, §5, §6.3 (script `0115`), §7, §8 and §10. Found in the same review: such a dividend stayed in the value of a fund for ever, and no account with an entitlement of it could be closed |
