@@ -78,7 +78,10 @@ internal static class CorporateActionReader
             .Where(row => instrumentIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => new { Dto = new CorporateActionInstrumentDto(row.PublicId, row.Symbol, row.Name), row.QuoteCurrency }, cancellationToken);
 
-        var userIds = rows.SelectMany(row => new[] { row.EffectiveByUserId, row.CancelledByUserId, row.ReleasedByUserId })
+        var userIds = rows.SelectMany(row => new[]
+            {
+                row.EffectiveByUserId, row.CancelledByUserId, row.ReleasedByUserId, row.EndProposedByUserId, row.EndedByUserId
+            })
             .OfType<int>()
             .Distinct()
             .ToList();
@@ -162,6 +165,11 @@ internal static class CorporateActionReader
                         terms.ImputationCreditPerShare, terms.ForeignTaxRatePercent, terms.ReinvestmentPrice)
                     : null,
                 FundPayments = [.. fundPayments[row.Id]],
+                End = row is { EndReason: { } reason, EndProposedAt: { } proposedAt, EndProposedByUserId: { } proposedBy }
+                    ? new CorporateActionEndDto(
+                        reason, users.GetValueOrDefault(proposedBy), proposedAt,
+                        row.EndedByUserId is int endedBy ? users.GetValueOrDefault(endedBy) : null, row.EndedAt)
+                    : null,
                 Entitlements = new CorporateActionEntitlementCountsDto(posted + pending + notApplied, posted, pending, notApplied),
                 RowVersion = Convert.ToBase64String(row.RowVersion ?? [])
             };
