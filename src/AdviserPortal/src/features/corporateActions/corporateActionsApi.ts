@@ -178,6 +178,18 @@ export const corporateActionsApi = api.injectEndpoints({
       query: ({ id, rowVersion }) => ({ url: `/corporate-actions/${id}/apply`, method: "POST", body: { rowVersion } }),
       invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
     }),
+    proposeDividendEnd: builder.mutation<void, { id: string; rowVersion: string; reason: string }>({
+      query: ({ id, rowVersion, reason }) => ({ url: `/corporate-actions/${id}/propose-end`, method: "POST", body: { rowVersion, reason } }),
+      invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
+    }),
+    withdrawDividendEnd: builder.mutation<void, { id: string; rowVersion: string }>({
+      query: ({ id, rowVersion }) => ({ url: `/corporate-actions/${id}/withdraw-end`, method: "POST", body: { rowVersion } }),
+      invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
+    }),
+    approveDividendEnd: builder.mutation<void, { id: string; rowVersion: string }>({
+      query: ({ id, rowVersion }) => ({ url: `/corporate-actions/${id}/approve-end`, method: "POST", body: { rowVersion } }),
+      invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
+    }),
     payDividendInCash: builder.mutation<void, { id: string; rowVersion: string; note: string }>({
       query: ({ id, rowVersion, note }) => ({ url: `/corporate-actions/${id}/pay-in-cash`, method: "POST", body: { rowVersion, note } }),
       invalidatesTags: (_result, error) => (error ? [] : ["CorporateAction"]),
@@ -195,4 +207,7 @@ export const {
   useCancelCorporateActionMutation,
   useApplyCorporateActionMutation,
   usePayDividendInCashMutation,
+  useProposeDividendEndMutation,
+  useWithdrawDividendEndMutation,
+  useApproveDividendEndMutation,
 } = corporateActionsApi;

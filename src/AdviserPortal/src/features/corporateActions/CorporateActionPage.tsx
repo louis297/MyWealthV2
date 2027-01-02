@@ -12,19 +12,27 @@ import {
   useCancelCorporateActionMutation,
   useGetCorporateActionEntitlementsQuery,
   useGetCorporateActionQuery,
+  useApproveDividendEndMutation,
   usePayDividendInCashMutation,
+  useProposeDividendEndMutation,
+  useWithdrawDividendEndMutation,
 } from "@/features/corporateActions/corporateActionsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatMoney } from "@/shared/format/money";
+import { formatInstant } from "@/shared/time/instant";
 import {
   adviserScopeNote,
   applyNowConfirmation,
+  approveEndSentence,
   conflictMessage,
+  customersWait,
   dividendStatusLabel,
   electionLabel,
   entitlementLabel,
+  fundWaits,
   payInCashSentence,
   perShare,
+  proposeEndSentence,
   taxSourceLabel,
   kindLabel,
   originLabel,
@@ -45,15 +53,10 @@ function quantity(value: number | null) {
   return value == null ? "—" : String(value);
 }
 
-/** D67: Edit, Cancel and Apply now of a hand-entered corporate action that is still Announced. */
-function Actions({ action, onMessages }: { action: CorporateAction; onMessages: (messages: string[]) => void }) {
-  const [cancel, cancelling] = useCancelCorporateActionMutation();
-  const [apply, applying] = useApplyCorporateActionMutation();
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [applyOpen, setApplyOpen] = useState(false);
-  const { refetch } = useGetCorporateActionQuery(action.id);
-
-  async function run(request: () => Promise<unknown>) {
+/** Runs a change of the corporate action and shows its refusal; after a 409 the action is read again. */
+function useRun(id: string, onMessages: (messages: string[]) => void) {
+  const { refetch } = useGetCorporateActionQuery(id);
+  return async (request: () => Promise<unknown>) => {
     try {
       await request();
       onMessages([]);
@@ -66,7 +69,16 @@ function Actions({ action, onMessages }: { action: CorporateAction; onMessages: 
       const result = problemMessages(error);
       onMessages([...result.messages, ...Object.values(result.fields).flat()]);
     }
-  }
+  };
+}
+
+/** D67: Edit, Cancel and Apply now of a hand-entered corporate action that is still Announced. */
+function Actions({ action, onMessages }: { action: CorporateAction; onMessages: (messages: string[]) => void }) {
+  const [cancel, cancelling] = useCancelCorporateActionMutation();
+  const [apply, applying] = useApplyCorporateActionMutation();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [applyOpen, setApplyOpen] = useState(false);
+  const run = useRun(action.id, onMessages);
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -111,7 +123,7 @@ function Actions({ action, onMessages }: { action: CorporateAction; onMessages: 
 function PayInCash({ action, onMessages }: { action: CorporateAction; onMessages: (messages: string[]) => void }) {
   const [pay, paying] = usePayDividendInCashMutation();
   const [open, setOpen] = useState(false);
-  const { refetch } = useGetCorporateActionQuery(action.id);
+  const run = useRun(action.id, onMessages);
 
   return (
     <>
@@ -124,20 +136,122 @@ function PayInCash({ action, onMessages }: { action: CorporateAction; onMessages
         onClose={() => setOpen(false)}
         onConfirm={(note) => {
           setOpen(false);
-          void pay({ id: action.id, rowVersion: action.rowVersion, note }).unwrap().then(
-            () => onMessages([]),
-            (error: unknown) => {
-              if (problemStatus(error) === 409) {
-                onMessages([conflictMessage]);
-                void refetch();
-                return;
-              }
-              const result = problemMessages(error);
-              onMessages([...result.messages, ...Object.values(result.fields).flat()]);
-            });
+          void run(() => pay({ id: action.id, rowVersion: action.rowVersion, note }).unwrap());
         }}
       />
     </>
+  );
+}
+
+/** dividends D133: a TenantAdmin proposes to end a dividend that waits for a payment, and a second one approves it. */
+function EndDividend({ action, onMessages }: { action: CorporateAction; onMessages: (messages: string[]) => void }) {
+  const me = useAppSelector((state) => state.session.currentUser);
+  const [propose, proposing] = useProposeDividendEndMutation();
+  const [withdraw, withdrawing] = useWithdrawDividendEndMutation();
+  const [approve, approving] = useApproveDividendEndMutation();
+  const [asked, setAsked] = useState<"propose" | "approve" | null>(null);
+  const run = useRun(action.id, onMessages);
+  const { id, rowVersion, end } = action;
+  const mayEnd = me?.role === roles.tenantAdmin;
+  const waits = customersWait(action) || (action.fundPayments ?? []).some(fundWaits);
+
+  if (!end) {
+    return mayEnd && action.status === "Effective" && waits ? (
+      <div>
+        <Button size="sm" variant="outline" onClick={() => setAsked("propose")}>End this dividend</Button>
+        <NoteDialog
+          open={asked === "propose"}
+          title="End this dividend"
+          label="Why"
+          warning={proposeEndSentence}
+          busy={proposing.isLoading}
+          onClose={() => setAsked(null)}
+          onConfirm={(reason) => {
+            setAsked(null);
+            void run(() => propose({ id, rowVersion, reason }).unwrap());
+          }}
+        />
+      </div>
+    ) : null;
+  }
+
+  if (end.endedAt) {
+    return (
+      <Section title="End of this dividend">
+        <p className="text-sm">
+          {`${personName(end.approvedBy)} ended this dividend, ${formatInstant(end.endedAt)}. ${personName(end.proposedBy)} proposed it: ${end.reason}`}
+        </p>
+      </Section>
+    );
+  }
+
+  const isMine = end.proposedBy?.id === me?.id;
+  return (
+    <Section title="End of this dividend">
+      <p className="text-sm">{`${personName(end.proposedBy)} proposed to end this dividend, ${formatInstant(end.proposedAt)}: ${end.reason}`}</p>
+      <Muted>A second TenantAdmin must approve it.</Muted>
+      {mayEnd ? (
+        <div className="flex flex-wrap gap-2">
+          {isMine ? null : <Button size="sm" onClick={() => setAsked("approve")}>Approve the end</Button>}
+          <Button
+            size="sm" variant="outline" disabled={withdrawing.isLoading}
+            onClick={() => void run(() => withdraw({ id, rowVersion }).unwrap())}
+          >
+            Withdraw the proposal
+          </Button>
+        </div>
+      ) : null}
+      <Dialog open={asked === "approve"} onOpenChange={(next) => { if (!next) setAsked(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>End this dividend?</DialogTitle>
+            <DialogDescription>{approveEndSentence}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAsked(null)} disabled={approving.isLoading}>Cancel</Button>
+            <Button disabled={approving.isLoading} onClick={() => {
+              setAsked(null);
+              void run(() => approve({ id, rowVersion }).unwrap());
+            }}>End the dividend</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Section>
+  );
+}
+
+/** dividends D133: what each managed fund is owed and received, and what its income counted, which an end does not take back. */
+function FundPayments({ action, money }: { action: CorporateAction; money: (value: number) => string }) {
+  const currencies = useGetCurrenciesQuery();
+  const places = currencies.data?.find((item) => item.code === "NZD")?.decimalPlaces;
+  const nzd = (value: number) => formatMoney(value, "NZD", places);
+  return (
+    <Section title="Managed funds">
+      {action.fundPayments!.map((item) => (
+        <div key={item.managedFundId} className="flex flex-col gap-1 text-sm">
+          <p><Link to={`/managed-funds/${item.managedFundId}`} className={recordLinkClass}>{item.managedFundName}</Link></p>
+          {item.status === "NotApplied" ? (
+            <p>Not paid</p>
+          ) : (
+            <>
+              <p>{`Owed ${money(item.expectedAmount)}`}</p>
+              <p>{item.receivedAmount == null ? "Not received yet" : `The custodian paid ${money(item.receivedAmount)}`}</p>
+            </>
+          )}
+          {item.income ? (
+            <p>
+              {`Counted in the income of ${item.income.date}: ${nzd(item.income.amount)}, imputation credit ${
+                nzd(item.income.imputationCredit)}, foreign tax credit ${nzd(item.income.foreignTaxCredit)}`}
+            </p>
+          ) : null}
+          {item.income && item.status === "NotApplied" ? (
+            <p className="text-status-attention-foreground">
+              This stays in the income of the fund and in its tax. Take it to the fund's tax adviser.
+            </p>
+          ) : null}
+        </div>
+      ))}
+    </Section>
   );
 }
 
@@ -162,7 +276,10 @@ function DividendBlock({ action, places }: { action: CorporateAction; places?: n
       {payment ? (
         <Section title="Payment">
           <p className="text-sm">{`Customers are owed ${money(payment.expectedAmount)}`}</p>
-          <p className="text-sm">{payment.receivedAmount == null ? "Not received yet" : `The custodian paid ${money(payment.receivedAmount)}`}</p>
+          <p className="text-sm">
+            {payment.receivedAmount != null ? `The custodian paid ${money(payment.receivedAmount)}`
+              : action.end?.endedAt ? "No payment is expected any more." : "Not received yet"}
+          </p>
           {payment.difference != null && payment.difference !== 0 ? (
             <p className="text-sm text-status-attention-foreground">{`Difference ${money(payment.difference)}`}</p>
           ) : null}
@@ -171,6 +288,7 @@ function DividendBlock({ action, places }: { action: CorporateAction; places?: n
           ) : null}
         </Section>
       ) : null}
+      {action.fundPayments?.length ? <FundPayments action={action} money={money} /> : null}
       {election && election.status !== "None" ? (
         <Section title="Reinvestment">
           <p className="text-sm">{electionLabel(election.status, election.reason)}</p>
@@ -223,10 +341,11 @@ export function CorporateActionPage() {
               <DetailItem label="Entered by">{personName(data.createdBy)}</DetailItem>
               {data.effectiveAt ? <DetailItem label="Applied by">{personName(data.effectiveBy)}</DetailItem> : null}
               {data.cancelledAt ? <DetailItem label="Cancelled by">{personName(data.cancelledBy)}</DetailItem> : null}
-              {data.cancelNote ? <DetailItem label="Cancel note">{data.cancelNote}</DetailItem> : null}
+              {data.cancelNote && !data.end?.endedAt ? <DetailItem label="Cancel note">{data.cancelNote}</DetailItem> : null}
               {data.memo ? <DetailItem label="Memo">{data.memo}</DetailItem> : null}
             </DetailGrid>
             {isDividend ? <DividendBlock action={data} places={places} /> : <p>{ratioSentence(data.kind, data.ratioNew ?? 0, data.ratioHeld ?? 0)}</p>}
+            {isDividend ? <EndDividend action={data} onMessages={setMessages} /> : null}
             {role === roles.tenantAdmin && waitsForShares ? <PayInCash action={data} onMessages={setMessages} /> : null}
             {role === roles.tenantAdmin && data.origin === "Manual" && data.status === "Announced" ? (
               <Actions action={data} onMessages={setMessages} />

@@ -1,4 +1,6 @@
 import type { StatusTone } from "@/components/portal";
+import type { CorporateAction, DividendFundPayment } from "@/features/corporateActions/corporateActionsApi";
+
 /** D64: the label of a corporate action kind. */
 export function kindLabel(kind: string) {
   switch (kind) {
@@ -65,6 +67,23 @@ export const dividendExDateHelp =
   "The customers who hold the shares when the first price from this date arrives are entitled. They are paid when you match the custodian's payment.";
 export const payInCashSentence = "No new shares arrived for this dividend. Every customer is paid in cash.";
 
+export const proposeEndSentence =
+  "For a dividend that the company cancelled after it went ex, or that was entered wrongly. Nothing changes until a second TenantAdmin approves it.";
+export const approveEndSentence =
+  "Every account that waits for its payment, of customers and of funds, is never paid this dividend. An account whose payment was received is still paid. It cannot be undone.";
+
+/** dividends R67: an account of a customer waits for the payment of the dividend. */
+export function customersWait(action: CorporateAction) {
+  const ofFunds = (action.fundPayments ?? []).filter((item) => item.status === "Pending").length;
+  return action.status === "Effective" && action.payment != null && action.payment.receivedAmount == null
+    && action.election?.sharesReceived == null && action.entitlements.pending > ofFunds;
+}
+
+/** dividends R67: the fund waits for its own payment of the dividend. */
+export function fundWaits(payment: DividendFundPayment) {
+  return payment.status === "Pending" && payment.receivedAmount == null;
+}
+
 /** D65: the ratio as a sentence. */
 export function ratioSentence(kind: string, ratioNew: number, ratioHeld: number) {
   return kind === "Bonus"
@@ -122,6 +141,9 @@ export function entitlementLabel(status: string, reason: string | null) {
   }
   if (reason === "NothingToPay") {
     return "Nothing to pay";
+  }
+  if (reason === "Ended") {
+    return "Ended, not paid";
   }
   return status;
 }

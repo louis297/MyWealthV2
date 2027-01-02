@@ -11,6 +11,7 @@ import { problemMessages, problemStatus } from "@/features/statementLines/statem
 import { useGetStatementLineQuery, useMatchStatementLineMutation } from "@/features/statementLines/statementLinesApi";
 import { type MigrationBatchSummary, useGetMigrationBatchesQuery } from "@/features/migrationBatches/migrationBatchesApi";
 import { type CorporateAction, useGetCorporateActionsQuery } from "@/features/corporateActions/corporateActionsApi";
+import { customersWait, fundWaits } from "@/features/corporateActions/corporateActionText";
 import { useGetManagedFundQuery } from "@/features/managedFunds/managedFundsApi";
 import { formatMoney } from "@/shared/format/money";
 
@@ -97,9 +98,9 @@ export function MatchStatementLinePage() {
     .flatMap((action): WaitingDividend[] => {
       if (managedFundId) {
         const payment = action.fundPayments?.find((item) => item.managedFundId === managedFundId);
-        return payment?.status === "Pending" && payment.receivedAmount == null ? [{ action, owed: payment.expectedAmount }] : [];
+        return payment && fundWaits(payment) ? [{ action, owed: payment.expectedAmount }] : [];
       }
-      return action.payment != null && action.payment.receivedAmount == null ? [{ action, owed: action.payment.expectedAmount }] : [];
+      return customersWait(action) ? [{ action, owed: action.payment!.expectedAmount }] : [];
     });
   const owedText = selectedDividend ? formatMoney(selectedDividend.owed, receipt.currency, places) : "";
 
