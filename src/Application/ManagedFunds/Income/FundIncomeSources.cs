@@ -121,7 +121,7 @@ internal sealed class FundIncomeSources
 
     /// <summary>R12: the entitlements of the fund's accounts that no day has counted, to a dividend with an ex day from the first day of
     /// income through <paramref name="through"/>, in the order in which they were stored. One that is not applied is none of them.</summary>
-    private static async Task<List<DividendOfDay>> UncountedAsync(
+    public static async Task<List<DividendOfDay>> UncountedAsync(
         IApplicationDbContext db, ManagedFund fund, FundTaxSettings settings, DateOnly through, CancellationToken cancellationToken)
     {
         var rows = await (

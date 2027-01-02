@@ -52,7 +52,7 @@ public class FundLastPieDayRouteTests : TestBase
         var before = await SettingsAsync(world);
         before.EnumerateObject().Select(field => field.Name).ShouldBe(
         [
-            "id", "multiRatePieFrom", "state", "attributionPeriod", "calculationOption", "incomeThrough", "attributedThrough", "waitingFor", "statedBy", "statedAt",
+            "id", "multiRatePieFrom", "state", "attributionPeriod", "calculationOption", "incomeThrough", "attributedThrough", "waitingFor", "uncountedDividends", "statedBy", "statedAt",
             "multiRatePieTo", "lastDayStatedBy", "lastDayStatedAt", "ended", "irdNumber", "rowVersion"
         ]);
         ShouldHaveNoLastDay(before);
