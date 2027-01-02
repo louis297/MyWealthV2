@@ -3,7 +3,7 @@ title: Adviser Portal — Dashboard and ledger pages
 status: accepted
 language: en
 created: 2026-10-12
-updated: 2027-01-01
+updated: 2027-01-02
 related:
   - adviser-portal-due-diligence.md
   - ../features/trade-confirmation.md
@@ -466,7 +466,7 @@ Field rules: [dividends](../features/dividends.md). Calls: the existing `/corpor
 | D95 | The page of a dividend (D65) shows the terms, the dates, a Payment block ("Customers are owed <expectedAmount>", "The custodian paid <receivedAmount>" or "Not received yet", the difference in the `attention` text colour when it is not 0), the election with its status and the shares received, and the entitlements with Shares, Gross, Foreign tax, Net and "<reinvestedQuantity> new shares". |
 | D96 | The new corporate action form (D66) offers Kind "Dividend" with Amount per share, Company ("New Zealand" / "Foreign"), Imputation credit per share, Foreign tax rate, the dates and Memo, and no ratio. |
 | D97 | "Apply now" on a Manual dividend reads "Fix the entitlements now". A dividend that waits for shares offers "Pay in cash" to a TenantAdmin, with a required note. |
-| D98 | The Suspense page offers "Match to a dividend" on a credit line; a `DividendMismatch` line is labelled "Names a dividend but does not fit it"; a line matched to a dividend links to it and offers no action. |
+| D98 | The Suspense page offers "Match to a dividend" on a credit line; for a receipt of a managed fund the list has the dividends which that fund waits for, as FU39 of [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) says; a `DividendMismatch` line is labelled "Names a dividend but does not fit it"; a line matched to a dividend links to it and offers no action. |
 | D99 | The page of a Custodial account shows "Reinvest dividends" with a switch for a caller with `accounts.manage`, "Not used while the account follows a portfolio." on an assigned account, and "<n> dividend(s) to be paid". It is the section Dividends of the tab Settings (page structure PS15). |
 | D100 | `/transactions/:id` of a `Dividend` shows the dividend, each tax leg, the imputation credit, the reinvestment and the net, with a link to the corporate action; the Source line shows "Corporate action"; Reverse is not offered. A hand-entered dividend on an External account: D113. |
 | D101 | The bank reconciliation page labels `DividendsNotPosted` and `DividendDifference`, and the label of `TaxWithheld` names dividends too. |
@@ -664,3 +664,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | The routes `/accounts/:id`, `/transactions/:id`, `/withdrawals/:id` and `/transfers/:id`: what a ComplianceOfficer sees. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | Landed: what a ComplianceOfficer sees on `/accounts/:id`, `/transactions/:id`, `/withdrawals/:id` and `/transfers/:id`, as written. No rule changed |
 | 2027-01-01 | [adviser-portal-fund-tax-statements](adviser-portal-fund-tax-statements.md) | D58: the words of the item IRD number, its actions, and the two sentences of the form. Accepted, landed 2027-01-01 |
+| 2027-01-02 | [dividends.md](../features/dividends.md) R49 changed: D98, a pointer to the match of a receipt of a managed fund |

@@ -23,6 +23,16 @@ export type DividendPayment = {
   paidAt: string | null;
 };
 
+/** dividends R49: what one managed fund of the firm is owed, and what it received; in the currency of the dividend. */
+export type DividendFundPayment = {
+  managedFundId: string;
+  managedFundName: string;
+  /** The status of the fund's entitlement. */
+  status: "Pending" | "Posted" | "NotApplied";
+  expectedAmount: number;
+  receivedAmount: number | null;
+};
+
 /** dividends R49: the reinvestment election with the custodian; null on a dividend with no plan. */
 export type DividendElection = {
   status: "None" | "Pending" | "Accepted" | "Rejected" | "Lapsed";
@@ -65,6 +75,8 @@ export type CorporateAction = {
   dividend?: DividendTerms | null;
   payment?: DividendPayment | null;
   election?: DividendElection | null;
+  /** dividends R49: one per managed fund with an entitlement; empty for an Adviser. */
+  fundPayments?: DividendFundPayment[];
   rowVersion: string;
 };
 

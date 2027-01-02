@@ -27,6 +27,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2027-01-02 | [Domain model](domain-model.md) | accepted | . |
 | 2027-01-02 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2027-01-02 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2027-01-02 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2027-01-02 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
 | 2027-01-02 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
@@ -95,7 +96,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-28 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-28 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-28 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
-| 2026-12-28 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-28 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-28 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
 | 2026-12-28 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
