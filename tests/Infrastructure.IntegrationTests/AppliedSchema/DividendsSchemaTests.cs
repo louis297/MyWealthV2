@@ -178,7 +178,7 @@ public class DividendsSchemaTests
         var reason = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
             {Action()}
-            {Entitlement(status: 2, reason: "3")}
+            {Entitlement(status: 2, reason: "4")}
             """));
         reason.Number.ShouldBe(547);
         reason.Message.ShouldContain("CK_CorporateActionEntitlements_Reason");
