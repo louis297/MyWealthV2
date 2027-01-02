@@ -195,7 +195,8 @@ internal static class CorporateActionReader
             row => row.Entitlement.CorporateActionId,
             row => new CorporateActionFundPaymentDto(
                 row.FundId, row.FundName, row.Entitlement.Status.ToString(),
-                DividendPayment.ExpectedAmount([row.Entitlement], reinvested: 0m), row.Entitlement.ReceivedAmount));
+                DividendPayment.ExpectedAmount([row.Entitlement], reinvested: 0m), row.Entitlement.ReceivedAmount,
+                Income: null));
     }
 
     /// <summary>Dividends R49: the payment block; the statement line only for a TenantAdmin.</summary>

@@ -88,13 +88,19 @@ public sealed record CorporateActionPaymentDto(
     DateTimeOffset? PaidAt);
 
 /// <summary>Dividends R49, managed-funds R28: the payment of a dividend to one managed fund, in the currency of the dividend: the
-/// status of its one entitlement, what the fund is owed and what it received, <c>null</c> until its receipt.</summary>
+/// status of its one entitlement, what the fund is owed and what it received, <c>null</c> until its receipt. And what the fund
+/// income counted from it, <c>null</c> when no day counted anything.</summary>
 public sealed record CorporateActionFundPaymentDto(
     Guid ManagedFundId,
     string ManagedFundName,
     string Status,
     decimal ExpectedAmount,
-    decimal? ReceivedAmount);
+    decimal? ReceivedAmount,
+    CorporateActionFundIncomeDto? Income);
+
+/// <summary>Dividends R49: what the day <paramref name="Date"/> of the income of a fund counted from its entitlement (fund-income R12,
+/// R18, R19), in NZD. It stays when the dividend is ended (R70).</summary>
+public sealed record CorporateActionFundIncomeDto(DateOnly Date, decimal Amount, decimal ImputationCredit, decimal ForeignTaxCredit);
 
 /// <summary>Dividends R49: the election of a dividend with the custodian.</summary>
 public sealed record CorporateActionElectionDto(
