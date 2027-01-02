@@ -48,6 +48,8 @@ export type StatementLine = FundOfRecord & {
   fundChargePaymentId?: string | null;
   /** fund-tax R42: the fund tax quarter whose tax this line paid to Inland Revenue, or refunded. */
   fundTaxQuarterId?: string | null;
+  /** fund-tax R42: the quarters that the line settled some of. Empty on every other line. */
+  fundTaxQuarterIds?: string[];
   /** fund-pricing-errors R44: the pricing error that the firm paid the fund for with this line. */
   pricingErrorId?: string | null;
   /** migration-batches R30: the migration batch this line funds. */

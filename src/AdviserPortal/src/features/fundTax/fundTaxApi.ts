@@ -144,13 +144,33 @@ export type FundTaxQuarterSummary = {
   taxPayable: number | null;
   appliedDay: string | null;
   paymentStatus: string;
+  /** The size of what is left of `taxPayable`. Null until the quarter is applied. */
+  outstanding: number | null;
   /** The last day of the month after the quarter, and of the second month after it. */
   paymentDueOn: string;
   adjustmentDueOn: string;
+  rowVersion: string;
 };
 
-/** fund-tax R40, §8.1: a fund tax quarter as its page reads it. The counts and the units are null until it is applied. */
-export type FundTaxQuarter = FundTaxQuarterSummary & {
+/** fund-tax R29, R40, R46: a line of the bank that settled some of a quarter. No amount has a sign but `difference`. */
+export type FundTaxPaymentRecord = {
+  id: string;
+  /** What it settled of this quarter. */
+  amount: number;
+  statementLineId: string;
+  transactionId: string;
+  lineAmount: number;
+  /** Above 0 the fund paid more, or received less, than what was settled. */
+  difference: number;
+  differenceReason: string | null;
+  quarterCount: number;
+  recordedBy: { id: string; name: string };
+  recordedAt: string;
+};
+
+/** fund-tax R40, §8.1: a fund tax quarter as its page reads it. The counts and the units are null until it is applied. What is outstanding
+ * is in its `payment`. */
+export type FundTaxQuarter = Omit<FundTaxQuarterSummary, "outstanding"> & {
   managedFundId: string;
   incompleteDays: string[];
   release: { reason: string; by: { id: string; name: string }; at: string } | null;
@@ -174,15 +194,18 @@ export type FundTaxQuarter = FundTaxQuarterSummary & {
     status: string;
     amount: number | null;
     direction: string | null;
-    statementLineId: string | null;
-    transactionId: string | null;
-    recordedBy: { id: string; name: string } | null;
+    outstanding: number | null;
+    /** When nothing was outstanding any more. */
     recordedAt: string | null;
+    /** The oldest first. */
+    records: FundTaxPaymentRecord[];
+    statementLineId?: string | null;
+    transactionId?: string | null;
+    recordedBy?: { id: string; name: string } | null;
   };
   workedOutAt: string;
   /** The steps it takes now, the same for every role. */
   allowed: string[];
-  rowVersion: string;
 };
 
 /** fund-tax R40, §8.1: the tax of one Account for a quarter. The fields from `outcome` on are null until the quarter is applied. */

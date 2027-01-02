@@ -4,8 +4,8 @@ import { chooseOption, optionsOf } from "@/test/chooseOption";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, problem } from "@/test/fees";
 import {
-  attributedFund, attributedReads, cancelledLine, dueQuarter, exitedLine, heldQuarter, holderC, holderE, lineNotApplied, nothingToPay, quarter, quarterCall, quarterId,
-  readyQuarter, refundQuarter, release, renderTax, T, taxLine,
+  attributedFund, attributedReads, cancelledLine, dueQuarter, exitedLine, heldQuarter, holderC, holderE, lineNotApplied, nothingToPay, partQuarter,
+  paymentRecord, quarter, quarterCall, quarterId, readyQuarter, refundQuarter, release, renderTax, T, taxLine,
 } from "@/test/fundTax";
 import { F, page, queriesTo, requestsOf, tableRows } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
@@ -153,11 +153,42 @@ describe("The payment of a quarter (adviser-portal-fund-tax FT9, FT10)", () => {
     render(quarter());
 
     const block = await section("Payment");
-    expect(block).toHaveTextContent(
-      `120.53 NZD, from the fund to Inland Revenue. Recorded by Alex Admin, ${formatInstant("2028-01-21T02:40:00Z")}.`,
-    );
+    const at = formatInstant("2028-01-21T02:40:00Z");
+    expect(block).toHaveTextContent(`120.53 NZD, from the fund to Inland Revenue. Nothing is left to record since ${at}.`);
+    expect(block).toHaveTextContent(`120.53 NZD recorded by Alex Admin, ${at}.`);
+    expect(block).not.toHaveTextContent(/a difference of|The same payment|was the tax of the quarter/);
     expect(within(block).getByRole("link", { name: "Transaction" })).toHaveAttribute("href", "/transactions/t-1");
     expect(within(block).getByRole("link", { name: "Bank receipt" })).toHaveAttribute("href", "/statement-lines/s-1");
+  });
+
+  it("shows what is outstanding of a quarter that is settled in part, its tax and its payment", async () => {
+    render(partQuarter());
+
+    const block = await section("Payment");
+    expect(within(block).getByText(/^The fund owes Inland Revenue 20\.53 NZD\./)).toHaveClass(waits);
+    expect(block).toHaveTextContent("120.53 NZD was the tax of the quarter.");
+    expect(block).toHaveTextContent(`100.00 NZD recorded by Alex Admin, ${formatInstant("2028-01-21T02:40:00Z")}.`);
+    expect(within(block).getByRole("link", { name: "Record the payment" })).toBeInTheDocument();
+  });
+
+  it("names each payment, its difference with the reason, and how many quarters it settled", async () => {
+    const records = [
+      paymentRecord({ amount: 100, lineAmount: 98.5, difference: -1.5, differenceReason: "Interest of the refund.", quarterCount: 2 }),
+      paymentRecord({ id: "p-2", amount: 20.53, statementLineId: "s-2", transactionId: "t-2", lineAmount: 21.8, difference: 1.27, differenceReason: "Interest for paying late.", recordedBy: { id: "u-2", name: "Robin Admin" } }),
+    ];
+    render(quarter({ payment: { ...quarter().payment, records } }));
+
+    const items = within(await section("Payment")).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("100.00 NZD recorded by Alex Admin");
+    expect(items[0]).toHaveTextContent("The bank's line was 98.50 NZD, a difference of 1.50 NZD: Interest of the refund.");
+    expect(items[0]).toHaveTextContent("The same payment settled 2 quarters.");
+    expect(items[1]).toHaveTextContent("20.53 NZD recorded by Robin Admin");
+    expect(items[1]).toHaveTextContent("The bank's line was 21.80 NZD, a difference of 1.27 NZD: Interest for paying late.");
+    expect(items[1]).not.toHaveTextContent("The same payment");
+    expect(items.map((item) => within(item).getAllByRole("link").map((link) => link.getAttribute("href")))).toEqual([
+      ["/statement-lines/s-1", "/transactions/t-1"], ["/statement-lines/s-2", "/transactions/t-2"],
+    ]);
   });
 
   it("has no link to the bank receipt for a ComplianceOfficer", async () => {

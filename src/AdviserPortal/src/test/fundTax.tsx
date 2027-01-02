@@ -193,14 +193,23 @@ export const attributionLine = (overrides: Record<string, unknown> = {}) => ({
 export const quarterId = "3e1b7c52-9a40-4d18-b6f3-0c5d2e8a7f41";
 export const quarterSummary = (overrides: Record<string, unknown> = {}) => ({
   id: quarterId, taxYear: 2028, quarter: 3, from: "2027-12-29", to: "2027-12-31", status: "Applied", complete: true, lineCount: 5, attributedAmount: 4500,
-  taxPayable: 120.53 as number | null, appliedDay: "2028-01-03" as string | null, paymentStatus: "Recorded", paymentDueOn: "2028-01-31",
-  adjustmentDueOn: "2028-02-29", ...overrides,
+  taxPayable: 120.53 as number | null, appliedDay: "2028-01-03" as string | null, paymentStatus: "Recorded", outstanding: 0 as number | null,
+  paymentDueOn: "2028-01-31", adjustmentDueOn: "2028-02-29", rowVersion: "AAAQ", ...overrides,
 });
 
 /** What the list has of a quarter that is not applied. */
-export const notApplied = { taxPayable: null, appliedDay: null, paymentStatus: "None" };
+export const notApplied = { taxPayable: null, appliedDay: null, paymentStatus: "None", outstanding: null };
+
+/** A quarter of the list whose payment waits. */
+export const dueSummary = (overrides: Record<string, unknown> = {}) => quarterSummary({ paymentStatus: "Due", outstanding: 120.53, ...overrides });
 
 export const quarterCall = `${quartersCall}/${quarterId}`;
+
+/** fund-tax §8.1: the payment of that quarter, which one line of its amount settled. */
+export const paymentRecord = (overrides: Record<string, unknown> = {}) => ({
+  id: "p-1", amount: 120.53, statementLineId: "s-1", transactionId: "t-1", lineAmount: 120.53, difference: 0, differenceReason: null, quarterCount: 1,
+  recordedBy: { id: "u-1", name: "Alex Admin" }, recordedAt: "2028-01-21T02:40:00Z", ...overrides,
+});
 
 /** fund-tax §8.1: that quarter as its page reads it. */
 export const quarter = (overrides: Record<string, unknown> = {}) => ({
@@ -211,13 +220,12 @@ export const quarter = (overrides: Record<string, unknown> = {}) => ({
   },
   price: 1.042, appliedAt: "2028-01-05T13:01:17Z",
   payment: {
-    status: "Recorded", amount: 120.53, direction: "ToInlandRevenue", statementLineId: "s-1", transactionId: "t-1",
-    recordedBy: { id: "u-1", name: "Alex Admin" }, recordedAt: "2028-01-21T02:40:00Z",
+    status: "Recorded", amount: 120.53, direction: "ToInlandRevenue", outstanding: 0, recordedAt: "2028-01-21T02:40:00Z", records: [paymentRecord()],
   },
-  workedOutAt: "2028-01-02T13:00:53Z", allowed: [] as string[], rowVersion: "AAAQ", ...overrides,
+  workedOutAt: "2028-01-02T13:00:53Z", allowed: [] as string[], ...overrides,
 });
 
-const noPayment = { status: "None", amount: null, direction: null, statementLineId: null, transactionId: null, recordedBy: null, recordedAt: null };
+const noPayment = { status: "None", amount: null, direction: null, outstanding: null, recordedAt: null, records: [] };
 
 /** The quarter before it is applied, when nothing waits for it. */
 export const readyQuarter = (overrides: Record<string, unknown> = {}) =>
@@ -241,9 +249,17 @@ export const release = {
 
 /** The quarter applied, with its payment not recorded: to Inland Revenue, or from it. */
 export const dueQuarter = (overrides: Record<string, unknown> = {}) =>
-  quarter({ paymentStatus: "Due", payment: { ...noPayment, status: "Due", amount: 120.53, direction: "ToInlandRevenue" }, allowed: ["RecordPayment"], ...overrides });
+  quarter({ paymentStatus: "Due", payment: { ...noPayment, status: "Due", amount: 120.53, direction: "ToInlandRevenue", outstanding: 120.53 }, allowed: ["RecordPayment"], ...overrides });
 export const refundQuarter = (overrides: Record<string, unknown> = {}) =>
-  dueQuarter({ taxPayable: -42, payment: { ...noPayment, status: "Due", amount: 42, direction: "FromInlandRevenue" }, ...overrides });
+  dueQuarter({ taxPayable: -42, payment: { ...noPayment, status: "Due", amount: 42, direction: "FromInlandRevenue", outstanding: 42 }, ...overrides });
+/** The quarter after a first payment of 100.00, with the rest to come. */
+export const partQuarter = (overrides: Record<string, unknown> = {}) =>
+  dueQuarter({
+    payment: {
+      ...noPayment, status: "Due", amount: 120.53, direction: "ToInlandRevenue", outstanding: 20.53, records: [paymentRecord({ amount: 100, lineAmount: 100 })],
+    },
+    ...overrides,
+  });
 export const nothingToPay = (overrides: Record<string, unknown> = {}) => quarter({ taxPayable: 0, paymentStatus: "None", payment: noPayment, ...overrides });
 
 /** fund-tax §8.1: the tax line of C, who got units for the imputation credits. */
@@ -292,7 +308,7 @@ export const bankLine = (overrides: Record<string, unknown> = {}) => ({
   id: "s-1", clientMoneyAccountId: null, fundBankAccountId: activeBankAccount.id, managedFundId: "f", managedFundName: "Example Balanced Fund", currency: "NZD",
   direction: "Debit", kind: "Transfer", amount: 120.53, valueDate: "2028-01-20", payerName: "Inland Revenue", payerAccount: "SIM-IRD", reference: "PIE Q3",
   receivedAt: "2028-01-21T00:10:00Z", status: "Unmatched", unmatchedReason: "UnknownPayment", match: null, lastAction: null, relatedLineId: null,
-  fundTaxQuarterId: null, rowVersion: "AAAL", ...overrides,
+  fundTaxQuarterIds: [], rowVersion: "AAAL", ...overrides,
 });
 
 /** fund-tax R38, with the three fields of fund-tax-statements R45: a unit holder who notified a rate and whose IRD number is held. */
@@ -345,10 +361,13 @@ export const taxIssue = (overrides: Record<string, unknown> = {}) => {
 export const taxPaymentTransaction = (overrides: Record<string, unknown> = {}) => {
   const [leg] = unitIssue().cash;
   return unitIssue({
-    type: "TransferOut", source: { kind: "FundTaxPayment", id: quarterId }, unitDealing: null,
+    type: "TransferOut", source: { kind: "FundTaxPayment", id: "p-1" }, unitDealing: null,
     cash: [{ ...leg, accountId: fundAccountId, customerId: null, customerName: null, ...ofFund, amount: -120.53 }],
     payment: { valueDate: "2028-01-20", reference: "IRD 2028Q3", payeeName: "Inland Revenue", payeeAccount: "****0001" },
-    fundTaxPayment: { managedFundId: fundId, fundTaxQuarterId: quarterId }, ...overrides,
+    fundTaxPayment: {
+      managedFundId: fundId, difference: 0, differenceReason: null, quarters: [{ fundTaxQuarterId: quarterId, taxYear: 2028, quarter: 3, amount: 120.53 }],
+    },
+    ...overrides,
   });
 };
 

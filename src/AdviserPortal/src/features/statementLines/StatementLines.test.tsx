@@ -877,17 +877,29 @@ describe("A bank receipt of a fund (adviser-portal-managed-funds FU39)", () => {
   };
 
   it.each([["a payment", "Debit"], ["a refund", "Credit"]])(
-    "links %s of the tax of a fund to its quarter, with no action (adviser-portal-fund-tax FT38)", async (_case, direction) => {
+    "links %s of the tax of a fund to each quarter it settled, with no action (adviser-portal-fund-tax FT38)", async (_case, direction) => {
       renderLine({
-        ...fundLine, direction, status: "Matched", unmatchedReason: null, fundTaxQuarterId: "q-3",
+        ...fundLine, direction, status: "Matched", unmatchedReason: null, fundTaxQuarterIds: ["q-3", "q-4"],
         match: { accountId, customerId: null, transactionId, method: "FundTaxPayment", at: "2028-01-21T09:40:17Z" },
       });
 
-      expect(await screen.findByRole("link", { name: "Tax quarter" })).toHaveAttribute("href", `${F}/tax/quarters/q-3`);
+      const links = await screen.findAllByRole("link", { name: /^Tax quarter/ });
+      expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        ["Tax quarter (1 of 2)", `${F}/tax/quarters/q-3`], ["Tax quarter (2 of 2)", `${F}/tax/quarters/q-4`],
+      ]);
       expect(screen.getByText("Tax payment of a fund")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Tax payment" })).toHaveAttribute("href", `/transactions/${transactionId}`);
       expect(screen.queryAllByRole("button")).toEqual([]);
     });
+
+  it("links a line of one quarter with no number (adviser-portal-fund-tax FT38)", async () => {
+    renderLine({
+      ...fundLine, direction: "Debit", status: "Matched", unmatchedReason: null, fundTaxQuarterIds: ["q-3"],
+      match: { accountId, customerId: null, transactionId, method: "FundTaxPayment", at: "2028-01-21T09:40:17Z" },
+    });
+
+    expect(await screen.findByRole("link", { name: "Tax quarter" })).toHaveAttribute("href", `${F}/tax/quarters/q-3`);
+  });
 
   const mayBeTax = "If this is the fund's payment to Inland Revenue, record it on the tax quarter it pays.";
 

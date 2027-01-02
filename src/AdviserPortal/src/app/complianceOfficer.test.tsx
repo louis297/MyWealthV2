@@ -491,7 +491,7 @@ describe("the pages of the tax of the unit holders for a ComplianceOfficer (advi
     ["the tab Quarters", `${T}/quarters`, title, null, "table:Quarters", []],
     ["a quarter that is held", quarterPath, title, fundTax.heldQuarter(), "text:Held", ["Release"]],
     ["a quarter with a payment to record", quarterPath, title, fundTax.dueQuarter(), "text:The fund owes Inland Revenue 120.53 NZD.", ["Record the payment"]],
-    ["a quarter that is paid", quarterPath, title, fundTax.quarter(), "text:120.53 NZD, from the fund to Inland Revenue. Recorded by Alex Admin", ["Bank receipt"]],
+    ["a quarter that is paid", quarterPath, title, fundTax.quarter(), "text:120.53 NZD recorded by Alex Admin", ["Bank receipt"]],
     ["the tab Unit holders", `${T}/unit-holders`, title, null, "table:Unit holders", ["Tax details"]],
     ["the tax lines of an account", accountPath, officerWorld.custodial.name, null, "table:Tax lines", []],
   ])("opens %s with every line open, no action and no call outside its reads", async (_page, path, heading, quarter, shown, absent) => {

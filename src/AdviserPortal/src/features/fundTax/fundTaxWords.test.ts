@@ -20,6 +20,8 @@ const elsewhere = withoutComments(
 // (adviser-portal-fund-tax-statements, point 5).
 const layout = "./inlandRevenuePositions.ts";
 const ownWords = sources.filter(([file]) => file !== layout);
+// FT39: the form "Record the payment" nets the amounts that a person chose, and sets them against the line. Its sums stand in one source.
+const sums = "./fundTaxPaymentSums.ts";
 const found = (pattern: RegExp, files = sources) => files.flatMap(([file, text]) => [...text.matchAll(pattern)].map((match) => `${file}: ${match[0]}`));
 
 describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () => {
@@ -37,7 +39,7 @@ describe("the pages of the tax of a fund (adviser-portal-fund-income FI32)", () 
       "(?:assessableIncome|deductions|taxableAmount|notIncomeAmount|imputationCredits?|foreignTax(?:Credits)?|sourceAmount|grossAmount|openingValue|amount|quantity|fairDividendRate|rate|incompleteLines|daysInTaxYear)";
     expect(found(new RegExp(`\\.${figure}\\)?\\s+[-+*/]\\s+[\\w(]`, "g"))).toEqual([]);
     expect(found(new RegExp(`[\\w)]\\s+[-+*/]\\s+\\(?(?:\\w+\\.)+${figure}\\b`, "g"))).toEqual([]);
-    expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b/g)).toEqual([]);
+    expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b/g, sources.filter(([file]) => file !== sums))).toEqual([]);
   });
 
   it("says multi-rate PIE as what the firm states, in the grid, the form and the sentences of the last PIE day, and PIE in the names of Inland Revenue's layout only", () => {
@@ -89,7 +91,7 @@ describe("the pages of the tax of the unit holders (adviser-portal-fund-tax FT39
       "(?:(?:una|a)ttributedAmount|taxableAmount|imputationCredits?(?:Used)?|foreignTaxCredits?(?:BroughtForward|Used|CarriedForward|Forfeited)?|netTax|tax|taxPayable|(?:applied)?ratePercent|price|heldBefore|units|unitsOnIssue|unitsCancelled|unitsIssued|amount|lineCount|openFundTaxQuarters|totalCount)";
     expect(found(new RegExp(`\\.${figure}\\)?\\s+[-+*/]\\s+[\\w(]`, "gi"), all)).toEqual([]);
     expect(found(new RegExp(`[\\w)]\\s+[-+*/]\\s+\\(?(?:\\w+\\.)+${figure}\\b`, "gi"), all)).toEqual([]);
-    expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b|new Date\(|toLocale\w*\(/g, all)).toEqual([]);
+    expect(found(/Math\.\w+|\.toFixed\(|\.reduce\(|\bsumAmounts\b|new Date\(|toLocale\w*\(/g, all.filter(([file]) => file !== sums))).toEqual([]);
   });
 
   it("says investor rate and no word for the rate of the law but in the names of Inland Revenue's layout, and calls nothing late", () => {
