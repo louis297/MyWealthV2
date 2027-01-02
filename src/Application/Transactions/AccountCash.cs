@@ -31,8 +31,9 @@ internal static class AccountCash
         return withdrawals + orders + await DealingReservations.CashAsync(db, accountId, cancellationToken);
     }
 
-    /// <summary>Orders R36: the reserved cash of the Account without what <paramref name="orderId"/> reserves, for a
-    /// fill of that order, whose own reservation is worked out again.</summary>
+    /// <summary>Orders R36, trade-settlement R30: the reserved cash that a trade of <paramref name="orderId"/> must leave, without
+    /// what that order reserves, which is worked out again for a fill. The broker has done the trade, so of what a fund owes only
+    /// what is being paid counts.</summary>
     public static async Task<decimal> ReservedExceptOrderAsync(
         IApplicationDbContext db,
         int accountId,
@@ -45,7 +46,7 @@ internal static class AccountCash
         var orders = await db.Orders
             .Where(row => row.AccountId == accountId && row.Id != orderId)
             .SumAsync(row => (decimal?)row.ReservedCash, cancellationToken) ?? 0m;
-        return withdrawals + orders + await DealingReservations.CashAsync(db, accountId, cancellationToken);
+        return withdrawals + orders + await DealingReservations.CommittedCashAsync(db, accountId, cancellationToken);
     }
 
     /// <summary>Advisory-fee-collection R16: the cash balance minus reserved cash minus the unpaid advisory fee; it may

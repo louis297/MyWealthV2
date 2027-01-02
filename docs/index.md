@@ -25,7 +25,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2027-01-02 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2027-01-02 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
+| 2027-01-02 | [Domain model](domain-model.md) | accepted | . |
 | 2027-01-02 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2027-01-02 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2027-01-02 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
 | 2027-01-02 | [Fund limits: the daily check of a managed fund, and its breaches](features/fund-limits.md) | accepted | features |
 | 2027-01-02 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
@@ -33,9 +35,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2027-01-02 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
 | 2027-01-02 | [Orders and settlement](features/orders.md) | accepted | features |
+| 2027-01-02 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2027-01-02 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2027-01-02 | [Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund](features/rich-seed-fund-tax.md) | accepted | features |
 | 2027-01-02 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
+| 2027-01-02 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2027-01-02 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2027-01-02 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2027-01-02 | [Function plan](function-plan.md) | draft | . |
@@ -59,7 +63,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2027-01-01 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2027-01-01 | [A compliance role](features/compliance-role.md) | accepted | features |
-| 2027-01-01 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2027-01-01 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2027-01-01 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2027-01-01 | [Interest run](features/interest-run.md) | accepted | features |
@@ -71,7 +74,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
 | 2026-12-29 | [API design](api-design.md) | accepted | . |
 | 2026-12-29 | [Database design](database-design.md) | draft | . |
-| 2026-12-29 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-29 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-29 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
@@ -121,7 +123,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-27 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-27 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
-| 2026-12-27 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-27 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-26 | [Adjustment review](features/adjustment-review.md) | accepted | features |
@@ -253,7 +254,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-02 | [Customer Portal — Advisory fees](customer-portal/customer-portal-advisory-fees.md) | accepted | customer-portal |
 | 2026-12-02 | [Advisory fee at account closure](features/advisory-fee-at-closure.md) | accepted | features |
 | 2026-12-01 | [Stored valuations of closed days](features/closed-day-valuations.md) | accepted | features |
-| 2026-12-01 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2026-12-01 | [Ledger replay roadmap](roadmaps/ledger-replay-roadmap.md) | note | roadmaps |
 | 2026-11-30 | [Adviser Portal — Outside date booking](adviser-portal/adviser-portal-outside-date.md) | accepted | adviser-portal |
 | 2026-11-30 | [Known issue — Custodial accounts still rely on hand entry, and some writes are missing](known-issues/custodial-account-gaps.md) | open | known-issues |

@@ -121,6 +121,34 @@ internal static class DealingReservations
         return reserved;
     }
 
+    /// <summary>Orders R36, trade-settlement R30: the part of <see cref="CashAsync(IApplicationDbContext, int, CancellationToken)"/>
+    /// that a trade the broker has done must leave: the waiting applications and, on an account of a fund, its redemptions, its
+    /// compensations and its fund charges that are being paid. What the fund owes and is not paying yet does not stop the
+    /// trade.</summary>
+    public static async Task<decimal> CommittedCashAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken)
+    {
+        var applications = await WaitingApplications(db).Where(row => row.AccountId == accountId)
+            .SumAsync(row => row.RequestedAmount, cancellationToken) ?? 0m;
+        var settlements = await (
+                from settlement in db.DealingSettlements.IgnoreQueryFilters()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { FundId = (int?)settlement.ManagedFundId, settlement.Currency }
+                    equals new { FundId = account.ManagedFundId, account.Currency }
+                where account.Id == accountId && settlement.Direction != DealingDirection.Applications
+                      && settlement.Status == DealingSettlementStatus.AwaitingPayment
+                select (decimal?)settlement.Amount)
+            .SumAsync(cancellationToken) ?? 0m;
+        var charges = await (
+                from payment in db.FundChargePayments.IgnoreQueryFilters()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { FundId = (int?)payment.ManagedFundId, payment.Currency }
+                    equals new { FundId = account.ManagedFundId, account.Currency }
+                where account.Id == accountId && payment.Status == FundChargePaymentStatus.AwaitingPayment
+                select (decimal?)payment.Amount)
+            .SumAsync(cancellationToken) ?? 0m;
+        return applications + settlements + charges;
+    }
+
     /// <summary>R10: what an Account holds of the unit <paramref name="unitId"/> of a fund, and what waits to be redeemed.</summary>
     public static async Task<UnitPosition> UnitsAsync(
         IApplicationDbContext db, int accountId, int fundId, int unitId, CancellationToken cancellationToken)

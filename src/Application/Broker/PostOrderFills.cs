@@ -381,7 +381,7 @@ public sealed class PostOrderFills(
             return FillBreakHoldReason.LaterActivity;
         }
 
-        // Withdrawals R36: a broken sell takes its proceeds back; available cash must not fall below 0.
+        // R30: a broken sell takes its proceeds back; what is left must cover what stays reserved, as after a fill.
         if (order.Side == OrderSide.Sell)
         {
             var reversalCash = -original.CashLegs.Sum(leg => leg.Amount);
