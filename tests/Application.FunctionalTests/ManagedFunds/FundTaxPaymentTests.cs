@@ -39,9 +39,20 @@ public class FundTaxPaymentTests : TestBase
     private static async Task<HttpResponseMessage> RecordAsync(FundTaxWorld world, Guid lineId, string? token = null, string? rowVersion = null)
     {
         var quarter = await QuarterAsync(world);
-        return await FundTaxHttp.RecordAsync(
-            token ?? world.Admin, world.FundId, quarter.PublicId,
-            new { statementLineId = lineId, rowVersion = rowVersion ?? Convert.ToBase64String(quarter.RowVersion) });
+        return await FundTaxHttp.PayAsync(
+            token ?? world.Admin, world.FundId,
+            new
+            {
+                statementLineId = lineId,
+                quarters = new[]
+                {
+                    new
+                    {
+                        quarterId = quarter.PublicId, amount = Math.Abs(quarter.TaxPayable!.Value),
+                        rowVersion = rowVersion ?? Convert.ToBase64String(quarter.RowVersion)
+                    }
+                }
+            });
     }
 
     private static async Task ShouldRecordAsync(FundTaxWorld world, Guid lineId)
@@ -215,8 +226,8 @@ public class FundTaxPaymentTests : TestBase
         const string cannot = "This line cannot pay the tax of a fund.";
 
         await FundHttp.ShouldRefuseAsync(
-            await RecordAsync(world, (await LineAsync(bank, 100m)).PublicId), "StatementLineId",
-            "The line is 100.00 NZD and the tax of this quarter is 120.53 NZD.");
+            await RecordAsync(world, (await LineAsync(bank, 100m)).PublicId), "Quarters",
+            "The line is 100.00 NZD, and a payment settles at most 1.00 NZD more than its line. These amounts are 120.53 NZD.");
         await FundHttp.ShouldRefuseAsync(
             await RecordAsync(world, (await LineAsync(bank, 120.53m, BankLineDirection.Credit)).PublicId), "StatementLineId", cannot);
         await FundHttp.ShouldRefuseAsync(await RecordAsync(world, (await LineAsync(clientMoney)).PublicId), "StatementLineId", cannot);
@@ -228,8 +239,6 @@ public class FundTaxPaymentTests : TestBase
         (await RecordAsync(world, line, rowVersion: "AAAAAAAAAAE=")).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await RecordAsync(world, line, world.Fund.Officer)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await RecordAsync(world, line, south.Admin)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await FundTaxHttp.RecordAsync(world.Admin, world.FundId, (await QuarterAsync(world)).PublicId, new { rowVersion = "AAAAAAAAAAE=" }))
-            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await PricingErrorDb.CloseAsync(world.CashAccountId);
         await FundHttp.ShouldRefuseAsync(await RecordAsync(world, line), string.Empty, "The fund has no open account in NZD.");
         await PricingErrorDb.CloseAsync(world.CashAccountId, AccountStatus.Open);

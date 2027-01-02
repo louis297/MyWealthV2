@@ -18,8 +18,9 @@ internal static class FundTaxHttp
     public static Task<HttpResponseMessage> ReleaseAsync(string? token, Guid fundId, Guid quarterId, object body) =>
         TenantHttp.Send(HttpMethod.Post, QuartersPath(fundId, $"/{quarterId}/release"), token, body);
 
-    public static Task<HttpResponseMessage> RecordAsync(string? token, Guid fundId, Guid quarterId, object body) =>
-        TenantHttp.Send(HttpMethod.Post, QuartersPath(fundId, $"/{quarterId}/record-payment"), token, body);
+    /// <summary>Records a line of the bank as a payment of the tax of the fund (R29).</summary>
+    public static Task<HttpResponseMessage> PayAsync(string? token, Guid fundId, object body) =>
+        TenantHttp.Send(HttpMethod.Post, $"{FundHttp.Path}/{fundId}/tax-payments", token, body);
 
     public static Task<JsonElement> QuarterAsync(string token, Guid fundId, Guid quarterId) =>
         FundChargeHttp.GetAsync(token, QuartersPath(fundId, $"/{quarterId}"));
