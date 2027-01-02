@@ -307,6 +307,25 @@ public class PostOrderFillsTests : TestBase
         (await world.CashAsync()).ShouldBe((2500.00m, 2410.50m, 89.50m));
     }
 
+    /// <summary>Advisory-fee-collection R18: a sell whose fee is more than its proceeds lowers the cash, so it is checked.</summary>
+    [Test]
+    public async Task ASellFillThatCostsMoreThanItBrings_MustLeaveTheCashAWithdrawalReserves()
+    {
+        var world = await OrderWorld.CreateAsync(funding: 1000.00m);
+        await OrderHttp.InsertHoldingAsync(world.AccountId, world.InstrumentId, 4m);
+        var id = await world.PlaceAsync("Sell", 1m);
+        await CustodialHttp.RequestWithdrawalAsync(world.AccountId, 898m);
+        await BrokerHttp.SendAsync();
+        // 1.00 less the least fee of 5.00: 900.00 becomes 896.00.
+        Feed.AddFill(id, 1m, 1m);
+
+        await BrokerHttp.RunReportsAsync();
+
+        var fill = (await OrderHttp.OrderAsync(id)).Fills.Single();
+        (fill.Status, fill.HoldReason).ShouldBe((OrderFillStatus.Pending, (FillHoldReason?)FillHoldReason.InsufficientCash));
+        (await world.CashAsync()).ShouldBe((900.00m, 898.00m, 2.00m));
+    }
+
     [Test]
     public async Task ASellFillAboveTheHolding_Waits_AndIsPostedByTheNextRunAfterAnAdjustment()
     {
