@@ -119,6 +119,21 @@ internal static class CorporateActionHttp
             .ToDictionary(property => property.Name, property => property.Value.EnumerateArray().Select(item => item.GetString()!).ToArray());
     }
 
+    /// <summary>One step of the end of a dividend (dividends R67, R68), <c>propose-end</c>, <c>withdraw-end</c> or <c>approve-end</c>, with
+    /// the current <c>rowVersion</c>. Only the proposal has a reason.</summary>
+    public static async Task<HttpResponseMessage> EndStepAsync(string accessToken, Guid id, string step, string? reason = null)
+    {
+        var rowVersion = await RowVersionAsync(accessToken, id);
+        return await Send(HttpMethod.Post, $"{Root}/{id}/{step}", accessToken, step == "propose-end" ? new { rowVersion, reason } : new { rowVersion });
+    }
+
+    /// <summary>Two people end the dividend.</summary>
+    public static async Task EndAsync(string proposer, string approver, Guid id, string reason = "The company cancelled it")
+    {
+        (await EndStepAsync(proposer, id, "propose-end", reason)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await EndStepAsync(approver, id, "approve-end")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
     /// <summary>Every route of §8 under <c>/corporate-actions</c> for the action <paramref name="id"/>.</summary>
     public static IEnumerable<(HttpMethod Method, string Path, object? Body)> Routes(Guid id, Guid instrumentId)
     {

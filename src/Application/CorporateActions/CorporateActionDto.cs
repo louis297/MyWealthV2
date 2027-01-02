@@ -58,6 +58,9 @@ public sealed class CorporateActionDto
     /// caller can see; empty until the dividend goes ex, and on another kind.</summary>
     public IReadOnlyList<CorporateActionFundPaymentDto> FundPayments { get; init; } = [];
 
+    /// <summary>Dividends R49, R67: the open proposal to end the dividend, or its end; <c>null</c> without one.</summary>
+    public CorporateActionEndDto? End { get; init; }
+
     public required CorporateActionEntitlementCountsDto Entitlements { get; init; }
 
     public required string RowVersion { get; init; }
@@ -103,6 +106,15 @@ public sealed record CorporateActionElectionDto(
     PersonRefDto? ReleasedBy,
     DateTimeOffset? ReleasedAt,
     string? Note);
+
+/// <summary>Dividends R49, R67, R68: why a person proposed to end the dividend, and the second person who ended it; both of the
+/// latter are <c>null</c> while the proposal is open.</summary>
+public sealed record CorporateActionEndDto(
+    string Reason,
+    PersonRefDto? ProposedBy,
+    DateTimeOffset ProposedAt,
+    PersonRefDto? ApprovedBy,
+    DateTimeOffset? EndedAt);
 
 /// <summary>R35: the entitlements the caller can see, by status; all 0 before the action is effective.</summary>
 public sealed record CorporateActionEntitlementCountsDto(int Total, int Posted, int Pending, int NotApplied);

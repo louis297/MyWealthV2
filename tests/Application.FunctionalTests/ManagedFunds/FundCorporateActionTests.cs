@@ -259,6 +259,48 @@ public class FundCorporateActionTests : TestBase
         FundPayments(await ItemAsync(world.Funds.Adviser, id)).ShouldBeEmpty();
     }
 
+    /// <summary>Dividends R67 to R69: the fund was paid and the Customers were not, so only theirs is ended. What the fund received is
+    /// booked, and the dividend is Applied: its ex-date is taken.</summary>
+    [Test]
+    public async Task TheEndOfADividend_LeavesTheFundThatHasItsReceipt()
+    {
+        var world = await CreateAsync();
+        var id = await GoExAsync(world);
+        await world.ReceiveAsync(world.FundBank, 850.00m);
+
+        await EndAsync(world.Admin, world.Funds.SecondAdmin, id);
+
+        var item = await ItemAsync(world.Admin, id);
+        (FundHttp.Text(item, "status"), item.GetProperty("payment").GetProperty("expectedAmount").GetDecimal()).ShouldBe(("Effective", 0m));
+        FundPayments(item).ShouldBe([(world.Funds.FundId, "North Balanced Fund", "Pending", 850.00m, 850.00m)]);
+        (await world.ReceiveAsync(world.ClientMoney, 93.50m)).UnmatchedReason.ShouldBe(UnmatchedReason.DividendMismatch);
+        (await RunApplyAsync()).Posted.ShouldBe(1);
+        (await EntitlementItemsAsync(world.Admin, id)).Select(row => (FundHttp.Text(row, "status"), FundHttp.Text(row, "reason")))
+            .ShouldBe([("NotApplied", "Ended"), ("NotApplied", "Ended"), ("Posted", null)]);
+        FundHttp.Text(await ItemAsync(world.Admin, id), "status").ShouldBe("Applied");
+    }
+
+    /// <summary>Managed-funds R28, dividends R68, R70: a fund whose dividend is ended is owed nothing, and its account can be
+    /// closed.</summary>
+    [Test]
+    public async Task TheEndOfADividend_LeavesAFundAccountThatCanBeClosed()
+    {
+        var world = await CreateAsync();
+        var id = await GoExAsync(world);
+        var account = await FundAccountHttp.FindAsync(world.FundAccount);
+        (await PendingDividendsAsync()).ShouldBe(1);
+
+        await EndAsync(world.Admin, world.Funds.SecondAdmin, id);
+
+        FundPayments(await ItemAsync(world.Admin, id)).ShouldBe([(world.Funds.FundId, "North Balanced Fund", "NotApplied", 0m, null)]);
+        (await PendingDividendsAsync()).ShouldBe(0);
+        (await EntitlementsAsync(id)).Single(row => row.AccountId == account.Id).Reason.ShouldBe(EntitlementReason.Ended);
+        (await world.ReceiveAsync(world.FundBank, 850.00m)).UnmatchedReason.ShouldBe(UnmatchedReason.DividendMismatch);
+
+        async Task<int> PendingDividendsAsync() =>
+            (await FundAccountHttp.ItemAsync(world.Admin, world.FundAccount)).GetProperty("pendingDividends").GetInt32();
+    }
+
     private static List<(Guid Fund, string? Name, string? Status, decimal Expected, decimal? Received)> FundPayments(JsonElement item) =>
         item.GetProperty("fundPayments").EnumerateArray()
             .Select(row => (row.GetProperty("managedFundId").GetGuid(), FundHttp.Text(row, "managedFundName"), FundHttp.Text(row, "status"),
