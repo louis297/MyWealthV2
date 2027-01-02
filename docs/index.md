@@ -32,10 +32,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Fund tax statements: the statement of a tax year, and the figures for Inland Revenue](features/fund-tax-statements.md) | accepted | features |
 | 2027-01-02 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2027-01-02 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
+| 2027-01-02 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2027-01-02 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2027-01-02 | [Rich seed: the tax, a pricing error, the fund update and the limits of the seeded fund](features/rich-seed-fund-tax.md) | accepted | features |
 | 2027-01-02 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2027-01-02 | [Valuation run](features/valuation-run.md) | accepted | features |
+| 2027-01-02 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2027-01-02 | [Function plan](function-plan.md) | draft | . |
 | 2027-01-02 | [Documentation](README.md) | draft | . |
 | 2027-01-02 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
@@ -77,7 +79,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-29 | [Managed funds](features/managed-funds.md) | accepted | features |
-| 2026-12-29 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-29 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-29 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-29 | [Feature Specs](features/README.md) | draft | features |
@@ -121,7 +122,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-27 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-27 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
-| 2026-12-27 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-27 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-26 | [Adjustment review](features/adjustment-review.md) | accepted | features |

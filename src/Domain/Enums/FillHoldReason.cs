@@ -3,7 +3,7 @@ namespace MyWealthV2.Domain.Enums;
 /// <summary>Why a fill waits to be posted (orders R36).</summary>
 public enum FillHoldReason
 {
-    /// <summary>The cash after the fill would be below the cash that stays reserved.</summary>
+    /// <summary>The fill lowers the cash, and what is left would be below the cash that stays reserved.</summary>
     InsufficientCash = 0,
 
     /// <summary>A sell's quantity is more than the holding.</summary>

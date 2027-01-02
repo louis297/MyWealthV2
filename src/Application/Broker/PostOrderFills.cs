@@ -147,15 +147,19 @@ public sealed class PostOrderFills(
             ? -Round(gross * fxRate) - feeLeg
             : Round(fill.Quantity * fill.Price * fxRate) - feeLeg;
 
-        // R36: the cash after the fill must cover what stays reserved: the other reservations of the Account, and
-        // what this order still reserves once the fill is posted (R39).
+        // R36: when the fill lowers the cash, what is left must cover what stays reserved: the other reservations of the
+        // Account, and what this order still reserves once the fill is posted (R39). A fill that does not lower it is never
+        // held for cash: the sales of a fund raise the money that it owes.
         var cashSum = await TransactionCash.SumAsync(db, account.Id, cancellationToken);
-        var reservedByOthers = await AccountCash.ReservedExceptOrderAsync(db, account.Id, order.Id, cancellationToken);
-        var reservedAfter = reservedByOthers + order.ReservedCashAfterPosting(fill, gross, fee, fees);
-        if (!AvailableCash.Allows(cashSum + cash, reservedAfter, 0m))
+        if (cash < 0m)
         {
-            fill.Hold(FillHoldReason.InsufficientCash);
-            return false;
+            var reservedByOthers = await AccountCash.ReservedExceptOrderAsync(db, account.Id, order.Id, cancellationToken);
+            var reservedAfter = reservedByOthers + order.ReservedCashAfterPosting(fill, gross, fee, fees);
+            if (!AvailableCash.Allows(cashSum + cash, reservedAfter, 0m))
+            {
+                fill.Hold(FillHoldReason.InsufficientCash);
+                return false;
+            }
         }
 
         // Outside-date booking R35: the fill takes its trade date while that day is open for the Account and the entry
