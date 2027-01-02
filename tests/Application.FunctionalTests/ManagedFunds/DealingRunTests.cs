@@ -144,6 +144,29 @@ public class DealingRunTests : TestBase
         (await DealingDb.ThroughAsync(world.FundId)).ShouldBe((Day(6), Day(6), Day(6)));
     }
 
+    /// <summary>R16: a firm that lowers its unit decimals from the very pricing day that a redemption waits for, or from the day it is
+    /// moved on to, still redeems the units that were asked for, and the fund goes on.</summary>
+    [TestCase(1)]
+    [TestCase(5)]
+    public async Task ARedemptionByUnits_IsDealtAsAsked_WithFewerDecimals(int day)
+    {
+        var world = await DealingWorld.CreateAsync();
+        var id = await DealingDb.RedeemAsync(world.FundId, world.HolderId, RedemptionForm.Units, 12_345.6789m, Day(day));
+        // Day 5 is a Saturday: what waits for it moves on to the Monday, day 7.
+        var dealtOn = day == 5 ? 7 : day;
+        await FundUnitDb.AddUnitDecimalsAsync(world.FundId, Day(dealtOn), 2);
+
+        var run = await world.Units.RunAsync(dealtOn);
+
+        (run.FundsFailed, run.InstructionsDealt).ShouldBe((0, 1));
+        var dealt = await DealingHttp.FindAsync(id);
+        (dealt.Status, dealt.PricingDay, dealt.Units, dealt.AllUnits).ShouldBe((DealingInstructionStatus.Dealt, Day(dealtOn), 12_345.6789m, false));
+        (await DealingDb.LinesAsync(world.FundId))[^1].SignedUnits.ShouldBe(-12_345.6789m);
+        (await DealingDb.HoldingAsync(world.HolderId))!.Quantity.ShouldBe(987_654.3211m);
+        (await world.Units.RunAsync(dealtOn + 1)).FundsFailed.ShouldBe(0);
+        (await DealingDb.ThroughAsync(world.FundId)).ShouldBe((Day(dealtOn + 1), Day(dealtOn + 1), Day(dealtOn + 1)));
+    }
+
     /// <summary>R17: nothing is posted, the reservation is released, and it is not tried again.</summary>
     [Test]
     public async Task AnInstructionWithNoUnitToMove_IsRejected()

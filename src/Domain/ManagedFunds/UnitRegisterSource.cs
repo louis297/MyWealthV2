@@ -4,6 +4,9 @@ namespace MyWealthV2.Domain.ManagedFunds;
 /// Transaction that moved the units on the account.</summary>
 public sealed record UnitRegisterSource(UnitRegisterLineReason Reason, int? DealingInstructionId, int TransactionId)
 {
+    /// <summary>Fund-dealing R16: the units that a redemption by units asked for; none for any other source.</summary>
+    public decimal? RequestedUnits { get; init; }
+
     /// <summary>Fund-pricing-errors R27: the compensation line, in the place of an instruction.</summary>
     public int? PricingErrorCompensationLineId { get; init; }
 
