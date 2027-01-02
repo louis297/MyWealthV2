@@ -197,6 +197,7 @@ public static class FundTaxReturnReport
     private static string Payment(FundTaxQuarter quarter) => quarter switch
     {
         { PaymentRecordedAt: { } at } => $"recorded on {FundTaxText.Day(DateOnly.FromDateTime(at.UtcDateTime))}",
+        { PaymentStatus: FundTaxPaymentStatus.Due, PaidAmount: not 0m } => $"recorded in part, {FundTaxText.Amount(quarter.Outstanding)} outstanding",
         { PaymentStatus: FundTaxPaymentStatus.Due } => "not recorded",
         _ => "none to make"
     };

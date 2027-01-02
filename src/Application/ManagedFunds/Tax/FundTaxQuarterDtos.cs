@@ -3,7 +3,8 @@ using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 
 namespace MyWealthV2.Application.ManagedFunds.Tax;
 
-/// <summary>Fund-tax R40: a fund tax quarter in the list.</summary>
+/// <summary>Fund-tax R40: a fund tax quarter in the list. <c>Outstanding</c> is the size of what is left of the tax, and <c>null</c> until
+/// the quarter is applied.</summary>
 public sealed record FundTaxQuarterSummaryDto(
     Guid Id,
     int TaxYear,
@@ -17,8 +18,10 @@ public sealed record FundTaxQuarterSummaryDto(
     decimal? TaxPayable,
     DateOnly? AppliedDay,
     string PaymentStatus,
+    decimal? Outstanding,
     DateOnly PaymentDueOn,
-    DateOnly AdjustmentDueOn);
+    DateOnly AdjustmentDueOn,
+    string RowVersion);
 
 /// <summary>Fund-tax R40, §8.1: one fund tax quarter.</summary>
 public sealed record FundTaxQuarterDto(
@@ -65,16 +68,31 @@ public sealed record FundTaxTotalsDto(
     decimal ForeignTaxCreditsUsed,
     decimal ImputationCreditsUsed);
 
-/// <summary>Fund-tax R29, R40: what the fund pays Inland Revenue for the quarter, or is paid. Everything but <c>Status</c> is
-/// <c>null</c> when there is nothing to pay.</summary>
+/// <summary>Fund-tax R29, R40: what the fund pays Inland Revenue for the quarter, or is paid, and the payments that settled some of it, the
+/// oldest first. The amounts and the direction are <c>null</c> when there is nothing to pay. <c>RecordedAt</c> is when nothing was
+/// outstanding any more.</summary>
 public sealed record FundTaxPaymentDto(
     string Status,
     decimal? Amount,
     string? Direction,
-    Guid? StatementLineId,
-    Guid? TransactionId,
-    UnitPricePersonDto? RecordedBy,
-    DateTimeOffset? RecordedAt);
+    decimal? Outstanding,
+    DateTimeOffset? RecordedAt,
+    IReadOnlyList<FundTaxPaymentRecordDto> Records);
+
+/// <summary>Fund-tax R29, R46: a line of the bank that settled some of the quarter. <c>Amount</c> is what it settled of this quarter and
+/// <c>LineAmount</c> what it moved, both sizes. <c>Difference</c> is above 0 when the fund paid more, or received less, than the
+/// <c>QuarterCount</c> quarters that the payment settled had.</summary>
+public sealed record FundTaxPaymentRecordDto(
+    Guid Id,
+    decimal Amount,
+    Guid StatementLineId,
+    Guid TransactionId,
+    decimal LineAmount,
+    decimal Difference,
+    string? DifferenceReason,
+    int QuarterCount,
+    UnitPricePersonDto RecordedBy,
+    DateTimeOffset RecordedAt);
 
 /// <summary>Fund-tax R40, §8.1: the tax of one Account for a quarter. The fields from <c>Outcome</c> on are <c>null</c> until the
 /// quarter is applied.</summary>

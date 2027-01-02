@@ -194,7 +194,7 @@ internal static class TransactionLegReader
                 select new { transaction.Id, FundId = fund.PublicId, ErrorId = error.PublicId })
             .ToDictionaryAsync(row => row.Id, row => new TransactionPricingErrorPaymentDto(row.FundId, row.ErrorId), cancellationToken);
 
-        // Fund-tax R42: the tax line is the source of the units, and the quarter that of the money.
+        // Fund-tax R42: the tax line is the source of the units, and the payment that of the money.
         var taxes = await (
                 from transaction in db.Transactions.AsNoTracking()
                 where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.FundTax
@@ -218,15 +218,28 @@ internal static class TransactionLegReader
                 row => new TransactionFundTaxDto(
                     row.FundId, row.Name, row.QuarterId, row.LineId, row.TaxYear, row.From, row.To, row.Outcome.ToString()!),
                 cancellationToken);
-        var taxPayments = await (
-                from transaction in db.Transactions.AsNoTracking()
-                where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.FundTaxPayment
-                join payment in db.FundTaxPayments.AsNoTracking() on transaction.SourcePublicId equals payment.PublicId
-                join part in db.FundTaxPaymentParts.AsNoTracking() on payment.Id equals part.FundTaxPaymentId
-                join quarter in db.FundTaxQuarters.AsNoTracking() on part.FundTaxQuarterId equals quarter.Id
-                join fund in db.ManagedFunds.AsNoTracking() on payment.ManagedFundId equals fund.Id
-                select new { transaction.Id, FundId = fund.PublicId, QuarterId = quarter.PublicId })
-            .ToDictionaryAsync(row => row.Id, row => new TransactionFundTaxPaymentDto(row.FundId, row.QuarterId), cancellationToken);
+        var taxPayments = (await (
+                    from transaction in db.Transactions.AsNoTracking()
+                    where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.FundTaxPayment
+                    join payment in db.FundTaxPayments.AsNoTracking() on transaction.SourcePublicId equals payment.PublicId
+                    join fund in db.ManagedFunds.AsNoTracking() on payment.ManagedFundId equals fund.Id
+                    join part in db.FundTaxPaymentParts.AsNoTracking() on payment.Id equals part.FundTaxPaymentId
+                    join quarter in db.FundTaxQuarters.AsNoTracking() on part.FundTaxQuarterId equals quarter.Id
+                    orderby quarter.To
+                    select new
+                    {
+                        transaction.Id,
+                        FundId = fund.PublicId,
+                        payment.Difference,
+                        payment.DifferenceReason,
+                        Quarter = new TransactionFundTaxPaymentQuarterDto(quarter.PublicId, quarter.TaxYear, quarter.Quarter, part.Amount)
+                    })
+                .ToListAsync(cancellationToken))
+            .GroupBy(row => row.Id)
+            .ToDictionary(
+                group => group.Key,
+                group => new TransactionFundTaxPaymentDto(
+                    group.First().FundId, group.First().Difference, group.First().DifferenceReason, [.. group.Select(row => row.Quarter)]));
 
         // Orders R38: the execution of a fill; the order is the source of the fill or of the Transaction a Reversal
         // undoes, and whether it settled is on the fill.
