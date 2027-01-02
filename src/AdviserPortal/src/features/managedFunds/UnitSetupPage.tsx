@@ -4,10 +4,10 @@ import { FormActions, Messages, Muted, Section, TextField } from "@/components/p
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
-import { FormPart, numberOf } from "@/features/managedFunds/formParts";
+import { FormPart, numberOf, numberProblems } from "@/features/managedFunds/formParts";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { useSetUpFundUnitMutation } from "@/features/managedFunds/managedFundsApi";
-import { PricingTermsFields, startingTerms, termsDraft, termsFieldNames, termsOf } from "@/features/managedFunds/PricingTermsFields";
+import { PricingTermsFields, startingTerms, termsDraft, termsFieldNames, termsOf, termsProblems } from "@/features/managedFunds/PricingTermsFields";
 import { cn } from "cn";
 
 /** adviser-portal-managed-funds "Set up the units" (FU16). */
@@ -27,7 +27,11 @@ export function UnitSetupPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setProblems(noProblems);
+    const refused = { ...numberProblems({ LaunchPrice: launchPrice }), ...termsProblems(terms) };
+    setProblems({ fields: refused, general: [] });
+    if (Object.keys(refused).length > 0) {
+      return;
+    }
     try {
       await setUp({
         fundId: fund.id,

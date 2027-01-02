@@ -14,8 +14,19 @@ export function FormPart({ hints = [], messages, children }: { hints?: string[];
   );
 }
 
-/** What was typed as a number, or null for an empty field and for what is no number: the server says what is wrong with it. */
+/**
+ * What was typed as a number, or null for an empty field and for what is no number. The server says what is wrong with a null
+ * where it asks for the field; where it fills a missing field with a value of its own, the form asks `numberProblems` first.
+ */
 export function numberOf(text: string): number | null {
   const value = Number(text);
   return text.trim() === "" || !Number.isFinite(value) ? null : value;
 }
+
+/** The message at each field, by the name the server gives it, that holds something that is not a number. An empty field has none. */
+export const numberProblems = (typed: Record<string, string>): Record<string, string[]> =>
+  Object.fromEntries(
+    Object.entries(typed)
+      .filter(([, text]) => text.trim() !== "" && numberOf(text) === null)
+      .map(([name]) => [name, ["Enter a number, with no comma and no % sign."]]),
+  );

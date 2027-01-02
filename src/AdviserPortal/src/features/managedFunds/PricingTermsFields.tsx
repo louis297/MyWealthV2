@@ -1,7 +1,7 @@
 import { TextField } from "@/components/portal";
 import { ChoiceBox } from "@/features/dueDiligence/formFields";
 import { FieldMessages } from "@/features/dueDiligence/problems";
-import { FormPart, numberOf } from "@/features/managedFunds/formParts";
+import { FormPart, numberOf, numberProblems } from "@/features/managedFunds/formParts";
 import type { PricingTerms } from "@/features/managedFunds/managedFundsApi";
 import { formatAmount } from "@/shared/format/money";
 
@@ -42,7 +42,19 @@ export const termsDraft = (terms: PricingTerms): TermsDraft => ({
   minimumCompensationAmount: String(terms.minimumCompensationAmount),
 });
 
-/** The fields as a body has them. An empty number is sent as null, and the server says at the field what it asks. */
+/** What the form refuses before it sends: the server fills a null with a starting value, and what was typed would be lost (FU16). */
+export const termsProblems = (draft: TermsDraft) =>
+  numberProblems({
+    PriceDecimals: draft.priceDecimals,
+    UnitDecimals: draft.unitDecimals,
+    PriceMoveLimitPercent: draft.priceMoveLimitPercent,
+    MinimumApplicationAmount: draft.minimumApplicationAmount,
+    MinimumHoldingUnits: draft.minimumHoldingUnits,
+    PricingErrorThresholdPercent: draft.pricingErrorThresholdPercent,
+    MinimumCompensationAmount: draft.minimumCompensationAmount,
+  });
+
+/** The fields as a body has them. An empty number is sent as null: the server asks for it or gives it its starting value. */
 export const termsOf = (draft: TermsDraft) =>
   ({
     pricingWeekdays: weekdays.filter((day) => draft.pricingWeekdays.includes(day)),
