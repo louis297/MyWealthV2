@@ -35,6 +35,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-02 | [Fund tax: the income attributed to each unit holder, and the tax of a quarter](features/fund-tax.md) | accepted | features |
 | 2027-01-02 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2027-01-02 | [Fund update: the return of a managed fund, and the document of a quarter](features/fund-update.md) | accepted | features |
+| 2027-01-02 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2027-01-02 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2027-01-02 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2027-01-02 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
@@ -80,7 +81,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-29 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-29 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
-| 2026-12-29 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2026-12-29 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-29 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-29 | [Feature Specs](features/README.md) | draft | features |

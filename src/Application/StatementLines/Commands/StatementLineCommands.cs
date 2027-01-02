@@ -175,12 +175,14 @@ public class MatchStatementLineCommandHandler(
         }
 
         // Managed-funds R20, R22: a receipt is cash of the pool whose bank account holds it.
-        if (CustodyPool.Of(account) != await BankDeposits.PoolAsync(db, line, cancellationToken))
+        var pool = await BankDeposits.PoolAsync(db, line, cancellationToken);
+        if (CustodyPool.Of(account) != pool)
         {
             throw AccountIdError(MatchStatementLineCommand.OtherPoolMessage);
         }
 
-        if (await BankDeposits.IsOfAFundWithAUnitAsync(db, account, cancellationToken))
+        // Fund-dealing R34: the bank's interest is the income of the fund and no money that comes in for units.
+        if (!BankDeposits.IsFundInterest(line, pool) && await BankDeposits.IsOfAFundWithAUnitAsync(db, account, cancellationToken))
         {
             throw AccountIdError("Money comes into a fund with units by an application.");
         }
