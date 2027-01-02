@@ -106,6 +106,26 @@ describe("Set up the units of a fund (adviser-portal-managed-funds FU16)", () =>
     });
   });
 
+  it("refuses a number field of the settings that is empty, and sends nothing", async () => {
+    const { requests, router } = renderFund(path, { [F]: fund({ unit: null }), [`POST ${F}/unit`]: () => json({ id: "u" }, 201) });
+    const settings = [
+      "Price decimals", "Unit decimals", "Price move limit (%)", "Least application (NZD)", "Least holding (units)", "Materiality threshold (%)",
+      "Least compensation (NZD)",
+    ];
+
+    await screen.findByRole("heading", { level: 2, name: "Set up the units" });
+    type("Symbol", "EXBF");
+    type("Launch price", "1");
+    settings.forEach((label) => type(label, ""));
+    setUp();
+
+    for (const label of settings) {
+      expect(screen.getByLabelText(label).closest("[data-slot=form-part]")).toHaveTextContent("Enter a number, with no comma and no % sign.");
+    }
+    expect(requests.filter((request) => request.method === "POST")).toEqual([]);
+    expect(router.state.location.pathname).toBe(path);
+  });
+
   it("opens the tab Unit prices for a fund that has a unit", async () => {
     const { router } = renderFund(path);
 

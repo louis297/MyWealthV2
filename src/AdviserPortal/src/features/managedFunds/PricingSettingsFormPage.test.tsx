@@ -100,10 +100,26 @@ describe("The form of a row of pricing settings (adviser-portal-managed-funds FU
     expect(screen.getByText("At most 8.").closest("[data-slot=form-part]")).toContainElement(screen.getByLabelText("Price decimals"));
   });
 
-  it.each([
+  const forms = [
     { form: "a new row", path: fresh, reads: { [rows]: page([settingsRow()]) }, method: "POST", to: rows },
     { form: "a pending row", path: edit, reads: { [`${rows}/s-2`]: pending }, method: "PUT", to: `${rows}/s-2` },
-  ])("refuses what is not a number at its field on the form of $form, and sends nothing until it is corrected", async ({ path, reads, method, to }) => {
+  ];
+
+  it.each(forms)("refuses a number field that is empty on the form of $form, and sends nothing", async ({ path, reads, method, to }) => {
+    const { requests } = renderFund(path, { ...reads, [`${method} ${to}`]: noContent });
+
+    await screen.findByLabelText("From");
+    type("Price move limit (%)", "");
+    type("Least compensation (NZD)", " ");
+    save();
+
+    for (const label of ["Price move limit (%)", "Least compensation (NZD)"]) {
+      expect(screen.getByLabelText(label).closest("[data-slot=form-part]")).toHaveTextContent("Enter a number, with no comma and no % sign.");
+    }
+    expect(requestsOf(requests, method, to)).toEqual([]);
+  });
+
+  it.each(forms)("refuses what is not a number at its field on the form of $form, and sends nothing until it is corrected", async ({ path, reads, method, to }) => {
     const { requests } = renderFund(path, { ...reads, [`${method} ${to}`]: noContent });
     const refused = "Enter a number, with no comma and no % sign.";
 
