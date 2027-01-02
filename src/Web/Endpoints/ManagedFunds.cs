@@ -124,7 +124,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(MakeInlandRevenueFile, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetInlandRevenueFiles, "{id}/inland-revenue-files").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(ReleaseFundTaxQuarter, "{id}/tax-quarters/{quarterId}/release").RequireAuthorization(Policies.ManagedFundsManage);
-        groupBuilder.MapPost(RecordFundTaxPayment, "{id}/tax-quarters/{quarterId}/record-payment").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(RecordFundTaxPayment, "{id}/tax-payments").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(MakeFundExitNotices, "{id}/tax-quarters/{quarterId}/exit-notices").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
@@ -851,12 +851,11 @@ public class ManagedFunds : IEndpointGroup
         return TypedResults.NoContent();
     }
 
-    [EndpointSummary("Record the payment of the tax of a quarter")]
-    [EndpointDescription("Joins the line of the fund's bank account that paid Inland Revenue, or that is its refund, to the quarter, and posts it on the fund's account. TenantAdmin only (fund-tax R29).")]
-    public static async Task<NoContent> RecordFundTaxPayment(ISender sender, Guid id, Guid quarterId, RecordFundTaxPaymentCommand command)
+    [EndpointSummary("Record a payment of the tax of a fund")]
+    [EndpointDescription("Says what the line of the fund's bank account that paid Inland Revenue, or that is its refund, settles of one or more quarters, and why its amount differs, and posts it on the fund's account. TenantAdmin only (fund-tax R29, R46).")]
+    public static async Task<NoContent> RecordFundTaxPayment(ISender sender, Guid id, RecordFundTaxPaymentCommand command)
     {
         command.FundId = id;
-        command.QuarterId = quarterId;
         await sender.Send(command);
         return TypedResults.NoContent();
     }
