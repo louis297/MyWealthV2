@@ -2,8 +2,11 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Application.BankFeed;
 using MyWealthV2.Application.FunctionalTests.BankFeed;
+using MyWealthV2.Application.FunctionalTests.BankReconciliations;
 using MyWealthV2.Application.FunctionalTests.Custody;
+using MyWealthV2.Application.FunctionalTests.LedgerChecks;
 using MyWealthV2.Application.FunctionalTests.Tenants;
+using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 
@@ -17,15 +20,18 @@ public class FundTaxPaymentPartTests : TestBase
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
     /// <summary>The PublicId of a new line of the bank account of the fund that nothing explains.</summary>
-    private static async Task<Guid> LineAsync(FundTaxWorld world, decimal amount, BankLineDirection direction = BankLineDirection.Debit)
+    private static async Task<Guid> LineAsync(FundWorld world, decimal amount, BankLineDirection direction = BankLineDirection.Debit)
     {
-        var bank = await FundOutsideHttp.BankAccountAsync(world.Fund.Fund, "NZD");
+        var bank = await FundOutsideHttp.BankAccountAsync(world.Fund, "NZD");
         var line = new BankFeedLine(
             "fake-" + Guid.NewGuid().ToString("N"), Today, direction, amount, "NZD", "Inland Revenue", "03-0049-0001100-27", "PIE 2022");
         BankFeedHttp.Feed.Add(bank.AccountNumber, line);
         await BankFeedHttp.RunAsync();
         return (await BankFeedHttp.LineAsync(line.Id!)).PublicId;
     }
+
+    private static Task<Guid> LineAsync(FundTaxWorld world, decimal amount, BankLineDirection direction = BankLineDirection.Debit) =>
+        LineAsync(world.Fund, amount, direction);
 
     private static object Settle(FundTaxQuarter quarter, decimal amount) =>
         new { quarterId = quarter.PublicId, amount, rowVersion = Convert.ToBase64String(quarter.RowVersion) };
@@ -86,6 +92,77 @@ public class FundTaxPaymentPartTests : TestBase
         quarter = await QuarterAsync(world);
         (quarter.PaymentStatus, quarter.PaidAmount, quarter.PaymentRecordedAt is null).ShouldBe((FundTaxPaymentStatus.Recorded, 120.53m, false));
         (await FundTaxDb.PaymentsAsync(world.FundId)).Select(row => row.Amount).ShouldBe([100m, 20.53m]);
+    }
+
+    /// <summary>R27, R28, R35: what is left is owed and reserved. The difference reaches the net asset value on the day the payment is
+    /// booked.</summary>
+    [Test]
+    public async Task WhatIsOutstanding_IsOwedAndReserved_UntilTheLastPayment()
+    {
+        var world = await FundTaxWorld.AppliedAsync();
+        var bank = await FundOutsideHttp.BankAccountAsync(world.Fund.Fund, "NZD");
+        async Task<decimal> ReservedAsync()
+        {
+            var reserved = (await FundAccountHttp.ItemAsync(world.Admin, world.CashAccountId)).GetProperty("reservedCash").GetDecimal();
+            await BankFeedHttp.PullAsync();
+            var run = await FundHttp.JsonAsync(
+                await BankReconciliationHttp.PostAsync(world.Admin, new { fundBankAccountId = bank.PublicId }), HttpStatusCode.Created);
+            (await BankReconciliationHttp.GetAsync(world.Admin, run.GetProperty("id").GetGuid())).GetProperty("reservedCash").GetDecimal().ShouldBe(reserved);
+            return reserved;
+        }
+
+        async Task<(decimal? Tax, decimal Assets)> ValuedAsync(DateOnly day)
+        {
+            await FundTaxDb.BookPaymentOnAsync(world.FundId, day);
+            await world.RunAsync(day);
+            var valuation = (await FundValuationDb.StoredAsync(world.FundId)).Single(row => row.Date == day);
+            return (valuation.Lines.SingleOrDefault(line => line.Kind == FundValuationLineKind.TaxPayable)?.Amount, valuation.NetAssetValue);
+        }
+
+        var all = await ReservedAsync();
+        await world.RunAsync(FundTaxWorld.Monday.AddDays(1));
+        var before = (await FundValuationDb.StoredAsync(world.FundId))[^1].NetAssetValue;
+
+        await ShouldPayAsync(world, await LineAsync(world, 100m), null, Settle(await QuarterAsync(world), 100m));
+
+        (await ReservedAsync()).ShouldBe(all - 100m);
+        (await ValuedAsync(FundTaxWorld.Monday.AddDays(2))).ShouldBe((20.53m, before));
+
+        await ShouldPayAsync(world, await LineAsync(world, 21.80m), "Interest.", Settle(await QuarterAsync(world), 20.53m));
+
+        (await ReservedAsync()).ShouldBe(all - 120.53m);
+        (await ValuedAsync(FundTaxWorld.Monday.AddDays(3))).ShouldBe((null, before - 1.27m));
+    }
+
+    /// <summary>R34: a payment that had another amount than the tax does not keep the account of the fund open.</summary>
+    [Test]
+    public async Task TheAccountOfTheFund_CanBeClosed_OnceNothingIsOutstanding()
+    {
+        var fund = await FundWorld.ForAsync("North Advisory", "north-advisory", "NZD");
+        await FundValuationDb.StartOnAsync(fund.FundId, FundTaxWorld.Tuesday);
+        var account = await FundValuationDb.AddAccountAsync(fund.FundId, "NZD", FundTaxWorld.Tuesday);
+        await FundUnitHttp.SetUpAsync(fund.Admin, fund.FundId);
+        await FundIncomeDb.StateAsync(fund.FundId, FundTaxWorld.Wednesday);
+        await ValuationRunDb.RunAsync(fund.Tenant.Id, FundTaxWorld.Friday);
+        await ValuationRunDb.RunAsync(fund.Tenant.Id, FundTaxWorld.Monday);
+        // A quarter of a fund that has no unit any more, with a tax that waits.
+        await FundIncomeDb.InDbAsync(db => db.FundTaxQuarters.IgnoreQueryFilters()
+            .ExecuteUpdateAsync(row => row.SetProperty(item => item.TaxPayable, 120.53m).SetProperty(item => item.PaymentStatus, FundTaxPaymentStatus.Due)));
+        async Task PayAsync(decimal line, decimal amount, string? reason)
+        {
+            var quarter = (await FundTaxDb.QuartersAsync(fund.FundId)).ShouldHaveSingleItem();
+            var body = new { statementLineId = await LineAsync(fund, line), quarters = new[] { Settle(quarter, amount) }, differenceReason = reason };
+            (await FundTaxHttp.PayAsync(fund.Admin, fund.FundId, body)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+            await PostedBeforeTheEntryCheck.InsertCashAsync(account, "TransferIn", line, FundValuationDb.At(FundTaxWorld.Monday).ToString("o"));
+        }
+
+        await PayAsync(100m, 100m, null);
+        await FundHttp.ShouldRefuseAsync(
+            await FundAccountHttp.SetOpenAsync(fund.Admin, account, open: false), string.Empty,
+            "Cannot close an account while tax of the fund is not applied or not paid.");
+
+        await PayAsync(21.80m, 20.53m, "Interest.");
+        (await FundAccountHttp.SetOpenAsync(fund.Admin, account, open: false)).IsSuccessStatusCode.ShouldBeTrue();
     }
 
     /// <summary>R46: a return that was rounded is settled, and a debt is not written off with a small line.</summary>
