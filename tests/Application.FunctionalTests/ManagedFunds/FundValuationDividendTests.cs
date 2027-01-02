@@ -134,6 +134,26 @@ public class FundValuationDividendTests : TestBase
             .ShouldBe([.. Enumerable.Repeat(70_000m, 4), .. Enumerable.Repeat(71_224m, 6)]);
     }
 
+    /// <summary>R10, R20, dividends R70: a dividend that was entered ten times too high and is ended by two people. The days that are stored
+    /// keep it, the next one does not have it, and the right one, entered with the same ex-date, counts from then on.</summary>
+    [Test]
+    public async Task ADividendThatWasEnded_IsNoLineOfTheNextDay_AndTheRightOneTakesItsPlace()
+    {
+        var world = await CreateAsync();
+        var (exDate, instrument) = (Start.AddDays(1), world.Holders.InstrumentId);
+        await FundDividends.InsertAsync(world.Account, instrument, exDate, At(exDate), gross: 14_400.00m, foreignTax: 2_160.00m);
+        await world.RunAsync(Start.AddDays(3));
+
+        await CorporateActionHttp.EndAsync(
+            world.Funds.Admin, world.Funds.SecondAdmin, (await ActionsOfAsync(world.Funds.Tenant.Id)).Single().PublicId, "Entered ten times too high");
+        await world.RunAsync(Start.AddDays(5));
+        await FundDividends.InsertAsync(world.Account, instrument, exDate, At(Start.AddDays(6)));
+        await world.RunAsync();
+
+        (await world.StoredAsync()).Select(row => row.NetAssetValue).ShouldBe(
+            [70_000m, .. Enumerable.Repeat(82_240m, 3), .. Enumerable.Repeat(70_000m, 2), .. Enumerable.Repeat(71_224m, 4)]);
+    }
+
     /// <summary>R11, R12: the amount is the gross less the foreign tax, folded at the rate row that folds the account.</summary>
     [Test]
     public async Task ADividendLine_IsFoldedIntoTheBaseCurrency()

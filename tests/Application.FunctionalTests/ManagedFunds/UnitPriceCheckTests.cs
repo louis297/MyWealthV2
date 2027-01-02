@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using MyWealthV2.Application.FunctionalTests.CorporateActions;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Valuations;
@@ -107,6 +108,29 @@ public class UnitPriceCheckTests : TestBase
         lines.ShouldBe([
             ("Account", "Asset", 1_000_000m, 1_000_000m, 1_000_000m, 1_000_000m, 0m),
             ("DividendReceivable", "Asset", 0m, 1_224.00m, 0m, 1_224.00m, 1_224.00m)
+        ]);
+    }
+
+    /// <summary>R7, R8, dividends R70: a dividend that was counted and is ended is on the stored side only.</summary>
+    [Test]
+    public async Task ADividendThatWasEnded_IsALine_WithNothingNow()
+    {
+        var world = await FundUnitWorld.CreateAsync();
+        await world.LaunchAsync();
+        var share = await CustodialHttp.CreateInstrumentAsync(world.Admin, "ACME.SIM", "NZD", price: null);
+        await FundDividends.InsertAsync(world.CashAccountId, share, FundUnitWorld.Day(1), FundValuationDb.At(FundUnitWorld.Day(1)));
+        await world.RunAsync(2);
+        var id = (await CorporateActionHttp.GetAsync(world.Admin, CorporateActionHttp.Root)).GetProperty("items")[0].GetProperty("id").GetGuid();
+
+        await CorporateActionHttp.EndAsync(world.Admin, world.SecondAdmin, id);
+
+        (await ChecksAsync(world.Admin, world.FundId, FundUnitWorld.Day(0), FundUnitWorld.Day(2))).Select(Figures).ShouldBe([
+            (Text(FundUnitWorld.Day(1)), 1.0012m, 1_001_224.00m, 1_000_000m, 1.0000m, 0.12m, false),
+            (Text(FundUnitWorld.Day(2)), 1.0012m, 1_001_224.00m, 1_000_000m, 1.0000m, 0.12m, false)
+        ]);
+        (await CheckAsync(world.Admin, world.FundId, FundUnitWorld.Day(2))).GetProperty("lines").EnumerateArray().Select(Line).ShouldBe([
+            ("Account", "Asset", 1_000_000m, 1_000_000m, 1_000_000m, 1_000_000m, 0m),
+            ("DividendReceivable", "Asset", 1_224.00m, 0m, 1_224.00m, 0m, -1_224.00m)
         ]);
     }
 
