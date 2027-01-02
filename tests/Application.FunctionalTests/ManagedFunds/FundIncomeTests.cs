@@ -364,6 +364,29 @@ public class FundIncomeTests : TestBase
         (await world.StoredAsync()).Select(row => (row.Date, Dividends(row).Count)).ShouldBe([(Friday, 0), (Saturday, 0), (Sunday, 1), (Monday, 0)]);
     }
 
+    /// <summary>R12, fund-limits R25: no day follows the last PIE day, so its income counts every dividend with an ex day through it, also one
+    /// that became effective after the fund valuation of that day was stored.</summary>
+    [Test]
+    public async Task OnTheLastPieDay_EveryDividendThatNoDayHasCounted_IsCounted()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.EndAsync(world.FundId, Sunday);
+        await FundIncomeDb.ClassifyAsync(world.Globex);
+        await world.RunAsync(Monday);
+        (await world.StoredAsync()).ShouldBeEmpty();
+        var late = await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, DateTimeOffset.UtcNow);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Monday, DateTimeOffset.UtcNow);
+        await FundDividends.InsertAsync(world.Usd, world.Acme, Friday, DateTimeOffset.UtcNow, notApplied: EntitlementReason.NoHolding);
+        await FundIncomeDb.ClassifyAsync(world.Globex, (2021, FifTreatment.Attributing));
+
+        await world.RunAsync(Tuesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => (row.Date, Dividends(row).Count)).ShouldBe([(Friday, 0), (Saturday, 0), (Sunday, 1)]);
+        var line = Dividends(stored[2]).Single();
+        (line.CorporateActionEntitlementId, line.ExDay, line.Amount).ShouldBe((late, Friday, 4_050m));
+    }
+
     /// <summary>R17, R21: no rate row leaves a mark, and an Instrument that nobody classified holds the income, though the fund does not hold
     /// it at the start of the day.</summary>
     [Test]
