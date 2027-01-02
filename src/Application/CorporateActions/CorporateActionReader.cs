@@ -6,6 +6,7 @@ using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Domain.CorporateActions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ManagedFunds;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -191,12 +192,33 @@ internal static class CorporateActionReader
                     orderby fund.Name, fund.Id
                     select new { Entitlement = entitlement, FundId = fund.PublicId, FundName = fund.Name })
                 .ToListAsync(cancellationToken);
+        var entitlementIds = rows.Select(row => row.Entitlement.Id).ToList();
+        var counted = entitlementIds.Count == 0
+            ? []
+            : await (
+                    from line in db.FundIncomeLines.AsNoTracking()
+                    join day in db.FundIncomes on line.FundIncomeId equals day.Id
+                    where line.CorporateActionEntitlementId != null && entitlementIds.Contains(line.CorporateActionEntitlementId.Value)
+                    select new { EntitlementId = line.CorporateActionEntitlementId!.Value, day.Date, Line = line })
+                .ToDictionaryAsync(row => row.EntitlementId, row => Income(row.Date, row.Line), cancellationToken);
         return rows.ToLookup(
             row => row.Entitlement.CorporateActionId,
             row => new CorporateActionFundPaymentDto(
                 row.FundId, row.FundName, row.Entitlement.Status.ToString(),
                 DividendPayment.ExpectedAmount([row.Entitlement], reinvested: 0m), row.Entitlement.ReceivedAmount,
-                Income: null));
+                counted.GetValueOrDefault(row.Entitlement.Id)));
+    }
+
+    /// <summary>Dividends R49: what the totals of the day took from the line; nothing from one that was not worked out.</summary>
+    private static CorporateActionFundIncomeDto? Income(DateOnly date, FundIncomeLine line)
+    {
+        if (line.Status == FundIncomeLineStatus.NotWorkedOut)
+        {
+            return null;
+        }
+
+        var totals = FundIncomeRules.Totals([line.Figures]);
+        return new CorporateActionFundIncomeDto(date, totals.AssessableIncome, totals.ImputationCredits, totals.ForeignTaxCredits);
     }
 
     /// <summary>Dividends R49: the payment block; the statement line only for a TenantAdmin.</summary>
