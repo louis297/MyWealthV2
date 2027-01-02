@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2027-01-02
+updated: 2027-01-03
 ---
 
 # Docs index
@@ -14,10 +14,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2027-01-03 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
+| 2027-01-03 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Managed funds: the tax settings and the income of a fund](adviser-portal/adviser-portal-fund-income.md) | accepted | adviser-portal |
 | 2027-01-02 | [Adviser Portal — Managed funds: the tax of each unit holder](adviser-portal/adviser-portal-fund-tax.md) | accepted | adviser-portal |
-| 2027-01-02 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
 | 2027-01-02 | [API design](api-design.md) | accepted | . |
 | 2027-01-02 | [Back Office — Managed funds: pricing errors, tax and limits](backoffice/back-office-fund-tax.md) | accepted | backoffice |
 | 2027-01-02 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
@@ -81,7 +82,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2027-01-01 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-29 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
-| 2026-12-29 | [Adviser Portal — Managed funds: pricing errors](adviser-portal/adviser-portal-fund-pricing-errors.md) | accepted | adviser-portal |
 | 2026-12-29 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-29 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-29 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
