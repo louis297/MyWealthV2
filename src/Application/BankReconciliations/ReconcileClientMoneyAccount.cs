@@ -485,7 +485,7 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                 .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId
                               && row.PaymentStatus == FundTaxPaymentStatus.Due && row.TaxPayable > 0m
                               && db.ManagedFunds.IgnoreQueryFilters().Any(fund => fund.Id == fundId && fund.BaseCurrency == currency))
-                .SumAsync(row => row.TaxPayable, cancellationToken) ?? 0m;
+                .SumAsync(row => row.TaxPayable - row.PaidAmount, cancellationToken) ?? 0m;
         }
 
         var inFlight = await db.OutgoingPayments.IgnoreQueryFilters().AsNoTracking()

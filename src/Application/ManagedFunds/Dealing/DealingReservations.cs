@@ -102,7 +102,7 @@ internal static class DealingReservations
             reserved[row.AccountId] = reserved.GetValueOrDefault(row.AccountId) + row.Sum;
         }
 
-        // Fund-tax R28: what the fund owes Inland Revenue, from the day the tax is applied until its payment is posted.
+        // Fund-tax R28: what the fund owes Inland Revenue, from the day the tax is applied until the payments that settle it are posted.
         var tax = await (
                 from quarter in db.FundTaxQuarters.IgnoreQueryFilters().AsNoTracking()
                 join fund in db.ManagedFunds.IgnoreQueryFilters() on quarter.ManagedFundId equals fund.Id
@@ -111,7 +111,7 @@ internal static class DealingReservations
                 where accountIds.Contains(account.Id) && quarter.PaymentStatus == FundTaxPaymentStatus.Due && quarter.TaxPayable > 0m
                 group quarter by account.Id
                 into grouped
-                select new { AccountId = grouped.Key, Sum = grouped.Sum(row => row.TaxPayable!.Value) })
+                select new { AccountId = grouped.Key, Sum = grouped.Sum(row => row.TaxPayable!.Value - row.PaidAmount) })
             .ToListAsync(cancellationToken);
         foreach (var row in tax)
         {
