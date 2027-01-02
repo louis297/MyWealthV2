@@ -108,6 +108,8 @@ public class FundTaxQuarterConfiguration : IEntityTypeConfiguration<FundTaxQuart
     {
         builder.ToTable("FundTaxQuarters");
         builder.Ignore(quarter => quarter.Allowed);
+        builder.Ignore(quarter => quarter.Outstanding);
+        builder.Ignore(quarter => quarter.PaidAmount);
         builder.Property(quarter => quarter.PublicId).IsRequired();
         builder.Property(quarter => quarter.Quarter).HasConversion<byte>().HasColumnType("tinyint").IsRequired();
         builder.Property(quarter => quarter.From).HasColumnName("FromDate").HasColumnType("date").IsRequired();

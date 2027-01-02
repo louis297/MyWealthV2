@@ -1817,6 +1817,10 @@ public class Transaction : BaseAuditableEntity
     /// <summary>The memo of a refund of the tax of a managed fund (fund-tax R29).</summary>
     public const string FundTaxRefundMemo = "PIE tax refund";
 
+    /// <summary>The <paramref name="payment"/> of the tax of a fund on the account of the fund (fund-tax R29, R46).</summary>
+    public static Transaction PostFundTaxPayment(Account account, FundTaxPayment payment, BankStatementLine line, DateTimeOffset bookedAt) =>
+        throw new NotImplementedException();
+
     /// <summary>
     /// The tax of <paramref name="quarter"/> on the account of its fund (fund-tax R29), from the bank's <paramref name="line"/>: a
     /// <c>TransferOut</c> with the payment detail, or a <c>TransferIn</c> with the bank receipt detail when Inland Revenue paid the

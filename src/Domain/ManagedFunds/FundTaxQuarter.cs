@@ -66,6 +66,12 @@ public class FundTaxQuarter : BaseAuditableEntity
     /// <summary>R24: above 0 what the fund owes Inland Revenue, below 0 what it is owed.</summary>
     public decimal? TaxPayable { get; private set; }
 
+    /// <summary>R29: the sum of what payments settled of it, with the sign of <see cref="TaxPayable"/>.</summary>
+    public decimal PaidAmount { get; private set; }
+
+    /// <summary>R29: the size of what is not settled yet; 0 before it is applied.</summary>
+    public decimal Outstanding => throw new NotImplementedException();
+
     public FundTaxPaymentStatus PaymentStatus { get; private set; }
 
     /// <summary>R29: the bank's line, set with the three below.</summary>
@@ -189,6 +195,9 @@ public class FundTaxQuarter : BaseAuditableEntity
             throw new FundTaxQuarterStatusException(NoPaymentMessage);
         }
     }
+
+    /// <summary>R29: a payment settles <paramref name="amount"/> of it, a size. With nothing outstanding any more it is recorded.</summary>
+    public void Settle(decimal amount, DateTimeOffset now) => throw new NotImplementedException();
 
     /// <summary>R29: the bank's line <paramref name="statementLineId"/> paid it, and <paramref name="transactionId"/> is its entry on
     /// the fund's account.</summary>
