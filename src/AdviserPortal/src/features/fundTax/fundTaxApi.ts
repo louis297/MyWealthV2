@@ -199,9 +199,6 @@ export type FundTaxQuarter = Omit<FundTaxQuarterSummary, "outstanding"> & {
     recordedAt: string | null;
     /** The oldest first. */
     records: FundTaxPaymentRecord[];
-    statementLineId?: string | null;
-    transactionId?: string | null;
-    recordedBy?: { id: string; name: string } | null;
   };
   workedOutAt: string;
   /** The steps it takes now, the same for every role. */
@@ -544,9 +541,15 @@ export const fundTaxApi = api.injectEndpoints({
       query: ({ fundId, quarterId }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/exit-notices`, method: "POST" }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund"]),
     }),
-    // fund-tax R29. It posts a Transaction on the account of the fund and matches the line of the bank.
-    recordFundTaxPayment: builder.mutation<void, { fundId: string; quarterId: string; body: { statementLineId: string; rowVersion: string } }>({
-      query: ({ fundId, quarterId, body }) => ({ url: `${base(fundId)}/tax-quarters/${quarterId}/record-payment`, method: "POST", body }),
+    // fund-tax R29, R46. It posts a Transaction on the account of the fund and matches the line of the bank.
+    recordFundTaxPayment: builder.mutation<
+      void,
+      {
+        fundId: string;
+        body: { statementLineId: string; quarters: { quarterId: string; amount: number; rowVersion: string }[]; differenceReason?: string };
+      }
+    >({
+      query: ({ fundId, body }) => ({ url: `${base(fundId)}/tax-payments`, method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["ManagedFund", "StatementLine", "Transaction", "Account"]),
     }),
     stateFundTaxSettings: builder.mutation<{ id: string }, { fundId: string; body: StatedDay }>({

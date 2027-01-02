@@ -159,7 +159,6 @@ export type Transaction = {
     differenceReason: string | null;
     /** `amount` is above 0 for a tax and below 0 for a refund. */
     quarters: { fundTaxQuarterId: string; taxYear: number; quarter: number; amount: number }[];
-    fundTaxQuarterId?: string;
   } | null;
 };
 

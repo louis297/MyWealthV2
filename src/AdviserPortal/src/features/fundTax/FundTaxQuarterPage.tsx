@@ -4,9 +4,10 @@ import { DetailItem, Messages, Muted, recordLinkClass, Section } from "@/compone
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { isNotFound } from "@/features/dueDiligence/problems";
-import { type FundTaxQuarter, useGetFundTaxQuarterQuery, useReleaseFundTaxQuarterMutation } from "@/features/fundTax/fundTaxApi";
+import { type FundTaxPaymentRecord, type FundTaxQuarter, useGetFundTaxQuarterQuery, useReleaseFundTaxQuarterMutation } from "@/features/fundTax/fundTaxApi";
 import { FundTaxLines } from "@/features/fundTax/FundTaxLines";
 import { useFundTaxPage } from "@/features/fundTax/FundTaxPage";
+import { sizeOf } from "@/features/fundTax/fundTaxPaymentSums";
 import {
   amountsIn,
   centsText,
@@ -147,14 +148,49 @@ function Applied({ quarter }: { quarter: FundTaxQuarter }) {
   );
 }
 
-/** FT9: what the fund owes Inland Revenue for the quarter, or is owed, and what a person recorded of it. */
-function PaymentState({ quarter }: { quarter: FundTaxQuarter }) {
+/** FT9: a line of the bank that settled some of the quarter, with its difference and the other quarters it settled. */
+function PaymentRecord({ record, currency }: { record: FundTaxPaymentRecord; currency: string }) {
   const { mayWrite } = useFundTaxPage();
+  return (
+    <li className="flex flex-col gap-1 text-sm">
+      <p className="flex flex-wrap gap-x-4 gap-y-1">
+        <span>{`${formatMoney(record.amount, currency, 2)} recorded by ${record.recordedBy.name}, ${formatInstant(record.recordedAt)}.`}</span>
+        {mayWrite ? <Link to={`/statement-lines/${record.statementLineId}`} className={recordLinkClass}>Bank receipt</Link> : null}
+        <Link to={`/transactions/${record.transactionId}`} className={recordLinkClass}>Transaction</Link>
+      </p>
+      {record.difference === 0 ? null : (
+        <p>
+          {`The bank's line was ${formatMoney(record.lineAmount, currency, 2)}, a difference of ${formatMoney(sizeOf(record.difference), currency, 2)}: ${record.differenceReason}`}
+        </p>
+      )}
+      {record.quarterCount > 1 ? <p>{`The same payment settled ${record.quarterCount} quarters.`}</p> : null}
+    </li>
+  );
+}
+
+/** FT9: the payments that settled some of the quarter, the oldest first. */
+function PaymentRecords({ quarter }: { quarter: FundTaxQuarter }) {
+  const { status, amount, records } = quarter.payment;
+  if (records.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      {status === "Due" ? <p className="text-sm">{`${formatMoney(amount ?? 0, quarter.currency, 2)} was the tax of the quarter.`}</p> : null}
+      <ul className="flex flex-col gap-2">
+        {records.map((record) => <PaymentRecord key={record.id} record={record} currency={quarter.currency} />)}
+      </ul>
+    </>
+  );
+}
+
+/** FT9: what the fund owes Inland Revenue for the quarter, or is owed. */
+function PaymentState({ quarter }: { quarter: FundTaxQuarter }) {
   const { payment } = quarter;
   if (quarter.status !== "Applied") {
     return <Muted>What the fund owes is known when the quarter is applied.</Muted>;
   }
-  const amount = formatMoney(payment.amount ?? 0, quarter.currency, 2);
+  const outstanding = formatMoney(payment.outstanding ?? 0, quarter.currency, 2);
   switch (payment.status) {
     case "None":
       return <p className="text-sm">Nothing to pay: the amounts of the lines add up to 0.</p>;
@@ -162,29 +198,23 @@ function PaymentState({ quarter }: { quarter: FundTaxQuarter }) {
       return payment.direction === "FromInlandRevenue" ? (
         <>
           <p className={cn("text-sm", waitsClass)}>
-            {`Inland Revenue owes the fund ${amount}. When the refund has arrived on the fund's bank account, record the bank's line here.`}
+            {`Inland Revenue owes the fund ${outstanding}. When the refund has arrived on the fund's bank account, record the bank's line here.`}
           </p>
           <Muted>Until then the amount is an asset in the fund&apos;s net asset value.</Muted>
         </>
       ) : (
         <>
           <p className={cn("text-sm", waitsClass)}>
-            {`The fund owes Inland Revenue ${amount}. Your firm pays it from the fund's bank account, outside the platform. When the bank's line has arrived, record it here.`}
+            {`The fund owes Inland Revenue ${outstanding}. Your firm pays it from the fund's bank account, outside the platform. When the bank's line has arrived, record it here.`}
           </p>
           <Muted>Until then the amount is a liability in the fund&apos;s net asset value, and that much of the fund&apos;s cash is reserved.</Muted>
         </>
       );
     case "Recorded":
       return (
-        <>
-          <p className="text-sm">
-            {`${amount}, ${directionWords[payment.direction ?? ""] ?? payment.direction}. Recorded by ${payment.recordedBy?.name}, ${formatInstant(payment.recordedAt ?? "")}.`}
-          </p>
-          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {mayWrite ? <Link to={`/statement-lines/${payment.statementLineId}`} className={recordLinkClass}>Bank receipt</Link> : null}
-            <Link to={`/transactions/${payment.transactionId}`} className={recordLinkClass}>Transaction</Link>
-          </p>
-        </>
+        <p className="text-sm">
+          {`${formatMoney(payment.amount ?? 0, quarter.currency, 2)}, ${directionWords[payment.direction ?? ""] ?? payment.direction}. Nothing is left to record since ${formatInstant(payment.recordedAt ?? "")}.`}
+        </p>
       );
     default:
       return <p className="text-sm">{payment.status}</p>;
@@ -199,6 +229,7 @@ function Payment({ quarter, actions }: { quarter: FundTaxQuarter; actions?: Reac
         {quarter.status === "Applied" && quarter.payment.status !== "None" ? (
           // FT10: no tone and no mark on a day that has passed.
           <>
+            <PaymentRecords quarter={quarter} />
             <p className="text-sm">
               {`One month after the quarter: ${quarter.paymentDueOn}. Two months after the quarter: ${quarter.adjustmentDueOn}.`}
             </p>
