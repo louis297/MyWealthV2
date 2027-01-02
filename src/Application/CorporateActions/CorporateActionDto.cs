@@ -54,6 +54,10 @@ public sealed class CorporateActionDto
     /// <summary>Dividends R49: the reinvestment election; <c>null</c> on a dividend with no plan and on another kind.</summary>
     public CorporateActionElectionDto? Election { get; init; }
 
+    /// <summary>Dividends R49: what each managed fund of the firm is owed for the dividend, for the funds whose accounts the
+    /// caller can see; empty until the dividend goes ex, and on another kind.</summary>
+    public IReadOnlyList<CorporateActionFundPaymentDto> FundPayments { get; init; } = [];
+
     public required CorporateActionEntitlementCountsDto Entitlements { get; init; }
 
     public required string RowVersion { get; init; }
@@ -79,6 +83,15 @@ public sealed record CorporateActionPaymentDto(
     string Currency,
     Guid? StatementLineId,
     DateTimeOffset? PaidAt);
+
+/// <summary>Dividends R49, managed-funds R28: the payment of a dividend to one managed fund, in the currency of the dividend: the
+/// status of its one entitlement, what the fund is owed and what it received, <c>null</c> until its receipt.</summary>
+public sealed record CorporateActionFundPaymentDto(
+    Guid ManagedFundId,
+    string ManagedFundName,
+    string Status,
+    decimal ExpectedAmount,
+    decimal? ReceivedAmount);
 
 /// <summary>Dividends R49: the election of a dividend with the custodian.</summary>
 public sealed record CorporateActionElectionDto(

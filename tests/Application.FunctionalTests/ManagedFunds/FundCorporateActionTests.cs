@@ -229,6 +229,43 @@ public class FundCorporateActionTests : TestBase
         (await RunApplyAsync()).Posted.ShouldBe(2);
     }
 
+    /// <summary>Dividends R49: the item says what each fund is owed beside what the Customers are, so that a person can match the
+    /// receipt of the fund. Whoever cannot see the account of a fund does not read it.</summary>
+    [Test]
+    public async Task TheItemOfADividend_SaysWhatEachFundIsOwed_AndWhatItReceived()
+    {
+        var world = await CreateAsync();
+        var second = await FundOutsideHttp.InsertFundAsync(world.Funds.Tenant.Id, "South Growth Fund", "USD");
+        var account = await world.Funds.OpenAsync(fundId: second.PublicId);
+        await FundAccountHttp.AddCashAsync(account, 50_000m);
+        await OrderHttp.InsertHoldingAsync(account, world.Holders.InstrumentId, 200m);
+        await DeliverAsync(DividendWorld.Item(rate: 15m));
+        var id = await world.ActionIdAsync();
+        FundPayments(await ItemAsync(world.Admin, id)).ShouldBeEmpty();
+
+        await DeliverAsync(DividendWorld.Item(version: 2, status: PartyActionStatus.Effective, rate: 15m));
+        FundPayments(await ItemAsync(world.Admin, id)).ShouldBe([
+            (world.Funds.FundId, "North Balanced Fund", "Pending", 850.00m, null),
+            (second.PublicId, "South Growth Fund", "Pending", 170.00m, null)
+        ]);
+
+        await world.ReceiveAsync(world.FundBank, 849.99m);
+        (await RunApplyAsync()).Posted.ShouldBe(1);
+        var list = (await GetAsync(world.Admin, $"{Root}?kind=Dividend&status=Effective")).GetProperty("items").EnumerateArray().Single();
+        FundPayments(list).ShouldBe([
+            (world.Funds.FundId, "North Balanced Fund", "Posted", 850.00m, 849.99m),
+            (second.PublicId, "South Growth Fund", "Pending", 170.00m, null)
+        ]);
+        FundPayments(await ItemAsync(world.Funds.Adviser, id)).ShouldBeEmpty();
+    }
+
+    private static List<(Guid Fund, string? Name, string? Status, decimal Expected, decimal? Received)> FundPayments(JsonElement item) =>
+        item.GetProperty("fundPayments").EnumerateArray()
+            .Select(row => (row.GetProperty("managedFundId").GetGuid(), FundHttp.Text(row, "managedFundName"), FundHttp.Text(row, "status"),
+                row.GetProperty("expectedAmount").GetDecimal(),
+                row.GetProperty("receivedAmount") is { ValueKind: JsonValueKind.Number } received ? received.GetDecimal() : (decimal?)null))
+            .ToList();
+
     [Test]
     public async Task ADividendThatOnlyTheFundIsEntitledTo_ExpectsNothingFromTheCustomers_AndIsAppliedWithTheFund()
     {
