@@ -492,8 +492,9 @@ export const accountsApi = api.injectEndpoints({
     getAccountDealingInstructions: builder.query<PagedList<DealingInstruction>, string>({
       query: (accountId) => `/dealing-instructions?accountId=${encodeURIComponent(accountId)}&pageSize=20`,
     }),
-    getActivity: builder.query<PagedList<Activity>, string>({
-      query: (id) => `/transactions?accountId=${encodeURIComponent(id)}&page=1&pageSize=20`,
+    /** customer-portal C177: a page of the Transactions on one account, newest first. */
+    getActivity: builder.query<PagedList<Activity>, { accountId: string; page: number }>({
+      query: ({ accountId, page }) => `/transactions?accountId=${encodeURIComponent(accountId)}&page=${page}&pageSize=20`,
       providesTags: ["Transaction"],
     }),
   }),
