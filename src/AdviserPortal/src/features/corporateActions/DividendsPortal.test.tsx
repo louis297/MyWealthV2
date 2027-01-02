@@ -207,6 +207,129 @@ describe("Dividends (dividends D94–D101)", () => {
     });
   });
 
+  describe("the end of a dividend (dividends R67 to R70, D133)", () => {
+    const routes = [{ path: "/corporate-actions/:id", element: <CorporateActionPage /> }];
+    const itemPath = `/corporate-actions/${actionId}`;
+    const me = { id: feeUser().id, name: feeUser().name };
+    const tia = { id: "tia", name: "Tia Admin" };
+    const fundPayment = { managedFundId: "f-1", managedFundName: "Example Balanced Fund", status: "Pending" as const, expectedAmount: 850, receivedAmount: null, income: null };
+    const unpaid = { expectedAmount: 93.5, receivedAmount: null, difference: null, currency: "USD", statementLineId: null, paidAt: null };
+    const waiting = (overrides: Partial<CorporateAction> = {}) => dividend({ payment: unpaid, election: null, ...overrides });
+    const proposed = (by = tia) => ({ reason: "Entered ten times too high", proposedBy: by, proposedAt: "2026-12-09T03:15:02Z", approvedBy: null, endedAt: null });
+
+    function open(item: CorporateAction, user = feeUser(), status = 204) {
+      return renderFees(user, routes, itemPath, (request) => {
+        if (request.method === "POST") {
+          return status === 204 ? new Response(null, { status }) : json({ title: "Conflict", status, code: "stale_row_version" }, status);
+        }
+        return path(request) === `/api${itemPath}` ? json(item) : path(request) === `/api${itemPath}/entitlements` ? page([entitlement({ status: "NotApplied", reason: "Ended", transactionId: null })]) : undefined;
+      });
+    }
+
+    it("proposes the end of a dividend that waits for its payment, with a reason", async () => {
+      const { requests } = open(waiting());
+
+      fireEvent.click(await screen.findByRole("button", { name: "End this dividend" }));
+      expect(screen.getByText(/Nothing changes until a second TenantAdmin approves it\./)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Why"), { target: { value: "The company cancelled it" } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+      await waitFor(() => expect(requestsTo(requests, "POST", `${itemPath}/propose-end`)).toHaveLength(1));
+      expect(await requestsTo(requests, "POST", `${itemPath}/propose-end`)[0].json()).toEqual({ rowVersion: "AAAA", reason: "The company cancelled it" });
+    });
+
+    it.each<[string, CorporateAction]>([
+      ["that every pool was paid", dividend({ election: null, fundPayments: [{ ...fundPayment, receivedAmount: 850 }] })],
+      ["that did not go ex", waiting({ status: "Announced", payment: null })],
+      ["that is applied", waiting({ status: "Applied" })],
+    ])("offers no end of a dividend %s", async (_case, item) => {
+      open(item);
+
+      await screen.findByText("Foreign company");
+      expect(screen.queryByRole("button", { name: "End this dividend" })).not.toBeInTheDocument();
+    });
+
+    it("offers the end while only a fund waits for its payment", async () => {
+      open(dividend({ election: null, entitlements: { total: 3, posted: 2, pending: 1, notApplied: 0 }, fundPayments: [fundPayment] }));
+
+      expect(await screen.findByRole("button", { name: "End this dividend" })).toBeInTheDocument();
+    });
+
+    it("lets a second TenantAdmin approve the end after a last question", async () => {
+      const { requests } = open(waiting({ end: proposed() }));
+
+      expect(await screen.findByText(/^Tia Admin proposed to end this dividend, .*: Entered ten times too high$/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Withdraw the proposal" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "End this dividend" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Approve the end" }));
+      expect(requestsTo(requests, "POST", `${itemPath}/approve-end`)).toHaveLength(0);
+      expect(screen.getByText(/It cannot be undone\./)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "End the dividend" }));
+
+      await waitFor(() => expect(requestsTo(requests, "POST", `${itemPath}/approve-end`)).toHaveLength(1));
+      expect(await requestsTo(requests, "POST", `${itemPath}/approve-end`)[0].json()).toEqual({ rowVersion: "AAAA" });
+    });
+
+    it("lets the person who proposed it withdraw only, and says who must approve", async () => {
+      const { requests } = open(waiting({ end: proposed(me) }));
+
+      expect(await screen.findByText("A second TenantAdmin must approve it.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Approve the end" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Withdraw the proposal" }));
+
+      await waitFor(() => expect(requestsTo(requests, "POST", `${itemPath}/withdraw-end`)).toHaveLength(1));
+      expect(await requestsTo(requests, "POST", `${itemPath}/withdraw-end`)[0].json()).toEqual({ rowVersion: "AAAA" });
+    });
+
+    it("says that somebody else changed the dividend, and reads it again", async () => {
+      const { requests } = open(waiting({ end: proposed(me) }), feeUser(), 409);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Withdraw the proposal" }));
+
+      expect(await screen.findByText("Someone else changed this corporate action.")).toBeInTheDocument();
+      await waitFor(() => expect(requestsTo(requests, "GET", itemPath).length).toBeGreaterThan(1));
+    });
+
+    it("shows an Adviser the proposal and no action", async () => {
+      open(waiting({ end: proposed() }), adviser());
+
+      expect(await screen.findByText(/^Tia Admin proposed to end this dividend/)).toBeInTheDocument();
+      for (const name of ["Approve the end", "Withdraw the proposal", "End this dividend"]) {
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      }
+    });
+
+    it("shows what was ended, by whom, and the income that stays counted", async () => {
+      const ended = { ...proposed(me), approvedBy: tia, endedAt: "2026-12-10T03:15:02Z" };
+      open(waiting({
+        status: "Cancelled", cancelledAt: ended.endedAt, cancelledBy: tia, cancelNote: ended.reason, payment: { ...unpaid, expectedAmount: 0 },
+        entitlements: { total: 3, posted: 0, pending: 0, notApplied: 3 }, end: ended,
+        fundPayments: [{ ...fundPayment, status: "NotApplied", expectedAmount: 0, income: { date: "2026-11-26", amount: 4050, imputationCredit: 1050, foreignTaxCredit: 12.5 } }],
+      }));
+
+      expect(await screen.findByText(/^Tia Admin ended this dividend, .*\. Pat Admin proposed it: Entered ten times too high$/)).toBeInTheDocument();
+      expect(screen.getByText("No payment is expected any more.")).toBeInTheDocument();
+      expect(screen.queryByText("Not received yet")).not.toBeInTheDocument();
+      expect(screen.queryByText("Cancel note")).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Example Balanced Fund" })).toHaveAttribute("href", "/managed-funds/f-1");
+      expect(screen.getByText("Not paid")).toBeInTheDocument();
+      expect(screen.getByText(
+        "Counted in the income of 2026-11-26: 4,050.00 NZD, imputation credit 1,050.00 NZD, foreign tax credit 12.50 NZD")).toBeInTheDocument();
+      expect(screen.getByText("This stays in the income of the fund and in its tax. Take it to the fund's tax adviser.")).toBeInTheDocument();
+      expect(await within(screen.getByRole("table", { name: "Entitlements" })).findByText("Ended, not paid")).toBeInTheDocument();
+    });
+
+    it("shows what each fund is owed and received", async () => {
+      open(waiting({ fundPayments: [fundPayment, { ...fundPayment, managedFundId: "f-2", managedFundName: "Growth Fund", status: "Posted", receivedAmount: 849.97 }] }));
+
+      const funds = (await screen.findByRole("heading", { name: "Managed funds" })).closest("section") as HTMLElement;
+      expect(within(funds).getAllByText("Owed 850.00 USD")).toHaveLength(2);
+      expect(within(funds).getByText("Not received yet")).toBeInTheDocument();
+      expect(within(funds).getByText("The custodian paid 849.97 USD")).toBeInTheDocument();
+      expect(within(funds).queryByText(/Counted in the income/)).not.toBeInTheDocument();
+    });
+  });
+
   it("gives the foreign tax rate and the dates of a dividend short fields (adviser-portal-control-widths CW2)", async () => {
     renderFees(feeUser(), [{ path: "/corporate-actions/new", element: <CorporateActionFormPage /> }], "/corporate-actions/new", (request) =>
       path(request) === "/api/instruments"
@@ -275,7 +398,12 @@ describe("Dividends (dividends D94–D101)", () => {
           return json(line);
         }
         if (path(request) === "/api/corporate-actions") {
-          return page([waiting, dividend({ id: "nzd", dividend: { ...dividend().dividend!, currency: "NZD" } })]);
+          return page([
+            waiting, dividend({ id: "nzd", dividend: { ...dividend().dividend!, currency: "NZD" } }),
+            // dividends R68: the Customers' part was ended; only the posting of a fund that was paid is still to come.
+            { ...waiting, id: "ended", entitlements: { total: 3, posted: 0, pending: 1, notApplied: 2 }, fundPayments: [
+              { managedFundId: "f-1", managedFundName: "Example Balanced Fund", status: "Pending", expectedAmount: 850, receivedAmount: 850, income: null }] },
+          ]);
         }
         if (path(request) === `/api/statement-lines/${lineId}/match`) {
           return new Response(null, { status: 204 });

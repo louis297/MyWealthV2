@@ -31,6 +31,17 @@ export type DividendFundPayment = {
   status: "Pending" | "Posted" | "NotApplied";
   expectedAmount: number;
   receivedAmount: number | null;
+  /** What the income of the fund counted from it, in NZD; null when no day counted anything. */
+  income?: { date: string; amount: number; imputationCredit: number; foreignTaxCredit: number } | null;
+};
+
+/** dividends R67, R68: the proposal to end a dividend, and the second person who ended it, null while it is open. */
+export type DividendEnd = {
+  reason: string;
+  proposedBy: PersonRef | null;
+  proposedAt: string;
+  approvedBy: PersonRef | null;
+  endedAt: string | null;
 };
 
 /** dividends R49: the reinvestment election with the custodian; null on a dividend with no plan. */
@@ -77,6 +88,8 @@ export type CorporateAction = {
   election?: DividendElection | null;
   /** dividends R49: one per managed fund with an entitlement; empty for an Adviser. */
   fundPayments?: DividendFundPayment[];
+  /** dividends R67: null without a proposal. */
+  end?: DividendEnd | null;
   rowVersion: string;
 };
 
@@ -90,7 +103,7 @@ export type CorporateActionEntitlement = {
   managedFundId?: string | null;
   managedFundName?: string | null;
   status: "Pending" | "Posted" | "NotApplied";
-  reason: "NoHolding" | "TooSmall" | "NothingToPay" | null;
+  reason: "NoHolding" | "TooSmall" | "NothingToPay" | "Ended" | null;
   quantityBefore: number | null;
   quantityAfter: number | null;
   transactionId: string | null;
